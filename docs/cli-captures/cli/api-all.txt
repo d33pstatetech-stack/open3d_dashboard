@@ -1,0 +1,504 @@
+GeoMeshy script API (.rhai). Meters, Y up, front is +Z, degrees.
+Points: [x, y, z] or vec3(x, y, z). Colors: 0xRRGGBB or [r, g, b] from 0 to 1 (sRGB).
+A model defines fn build() returning a mesh (join([...])), an object, or a list of objects.
+Mesh methods return a new mesh: chain them. Object methods change the object.
+Whole numbers divide to whole numbers: 1 / 4 == 0. Use frac(1, 4) or 1.0 / 4.
+Functions only see their arguments and global::CONSTANT, not outer variables.
+
+[scene]
+camera_fit(marks, size)  // reference camera: camera_fit([[x, y, z, px, py], ...], [width, height])
+on_ground(cam, pixels)  // pixels of the reference -> [[x, z], ...] on the ground
+
+[math]
+vec3.to_string()
+vec3.to_debug()
+dot(a: Vec3, b: Vec3)
+cross(a: Vec3, b: Vec3)
+length(a: Vec3)
+normalize(a: Vec3)
+to_array(a: Vec3)
+vec3(x, y, z)
+vec3(p)
+PI()
+radians(d)
+degrees(r)
+atan2(y, x)
+hypot(a, b)
+clamp(x, lo, hi)
+lerp(a, b, t)  // Between numbers or between points.
+smoothstep(a, b, x)
+linspace(a, b, n)
+interp(x, xs, ys)  // np.interp: piecewise linear through (xs, ys), clamped at the ends; xs ascending
+fmin(a, b)
+fmax(a, b)
+hx(c)  // colors
+mix(a, b, t)
+fbm(x, y, seed)  // noise and seeded randomness
+fbm(x, y, seed, oct)
+value_noise(x, y, seed)
+hash2(a, b)
+rng.f()
+rng.pick(a: list)
+rng.int(n: int)
+rng.range(a, b)
+rng(seed)
+
+[prims]
+box(width, height, depth)
+roundbox(width, height, depth, radius, color)
+box(width, height, depth, color)
+cylinder(radius, height)
+cylinder(radius, height, segments)
+cylinder(radius, height, segments, color)
+cone(radius, height)
+cone(radius, height, segments)
+cone(radius, height, segments, color)
+sphere(radius)
+sphere(radius, segments, rings)
+sphere(radius, segments, rings, color)
+torus(ring_radius, tube_radius)
+torus(ring_radius, tube_radius, segments)
+torus(ring_radius, tube_radius, segments, sides, color)
+lathe(profile, segments)
+lathe(profile, segments, color)
+lathe(profile, segments, color, cap)
+tube(points, radius)
+tube(points, radius, sides)
+tube(points, radius, sides, color)  // radius: one number or one per point
+icosphere(radius, subdivisions, color)
+capsule(radius, height, color)
+capsule(radius, height, segments, rings, color)
+plane(width, depth, color)
+mesh(v, f, c)  // raw mesh from points and triangles
+
+[mesh]
+mesh.to_string()
+mesh.to_debug()
+mesh.named(n: string)
+mesh.glowing()
+mesh.metallic()
+mesh.shade_smooth()
+mesh.mirror_x()
+mesh.copy()
+mesh.is_empty()
+mesh.volume()
+mesh.layer(n: string)
+mesh.layer_names()
+mesh.bounds()
+mesh.center()
+mesh.mean()  // mean of all vertices (numpy `m.v.mean(0)`)
+mesh.vertices()
+mesh.rotate(axis_name: string, degrees)
+mesh.rotate(a: string, deg, about)
+mesh.paint(c)
+mesh.move(x, y, z)
+mesh.move(p)
+mesh.scale(s)
+mesh.scale(x, y, z)
+mesh.paint_where(f: function, c)  // callbacks: f(centroid) for faces, f(point) for vertices
+mesh.drop_where(f: function)
+mesh.paint_by(f: function)  // f(centroid, normal) -> color
+mesh.flip_where(f: function)  // f(centroid, normal) -> bool: reverse winding of the matching faces
+mesh.map_vertices(f: function)  // f(point) -> point
+mesh.twist(a: string, degrees)  // Native mesh modifiers: all are non-mutating and return a new mesh.
+mesh.taper(a: string, scale)
+mesh.align(a: string, anchor: string, target)
+mesh.place_on(base: Mesh, gap)
+mesh.pattern_linear(n, step)
+mesh.pattern_radial(n, a: string, pivot)
+mesh.bend(a: string, toward: string, degrees)
+mesh.mirror_at(a: string, value)
+mesh.select_facing(d, angle)
+mesh.subdivide(levels, smooth: bool)
+mesh.extrude_facing(d, angle, distance)
+mesh.solidify(thickness)
+mesh.decimate_qem(target)
+mesh.boundary_loops()
+mesh.bridge_boundaries(first, second, color)
+mesh.weld_vertices(tolerance)
+mesh.validate_vertex_links()
+mesh.bridge_adaptive(first, second, color)
+mesh.recover_quads(angle, quality)
+mesh.fill_boundary(index, tolerance, color)
+mesh.split_long_edges(length)
+mesh.collapse_short_edges(length, angle)
+mesh.flip_edges(angle)
+mesh.tangential_relax(strength, n, angle)
+mesh.isotropic_remesh(#{...})  options: target_length, iterations, feature_angle, relax_strength, reproject
+mesh.mesh_quality()
+mesh.geodesic_distance(seeds: list, max)
+mesh.curvature_estimate()
+mesh.outward()
+join(parts: list)
+
+[sdf]
+mesh.mesh_to_sdf()
+mesh.mesh_to_udf()
+mesh.mesh_union(b: Mesh, #{...})  options: res, color, max_triangles
+mesh.mesh_difference(b: Mesh, #{...})  options: res, color, max_triangles
+mesh.mesh_intersection(b: Mesh, #{...})  options: res, color, max_triangles
+mesh.mesh_smooth_union(b: Mesh, k, #{...})  options: res, color, max_triangles
+mesh_union_many(ms: list, k, #{...})  options: res, color, max_triangles
+mesh.voxel_remesh(#{...})  options: res, color, max_triangles
+mesh.mesh_offset(d, #{...})  options: res, color, max_triangles
+mesh.mesh_shell(inner, outer, #{...})  options: res, color, max_triangles
+mesh.mesh_thicken(d, #{...})  options: res, color, max_triangles
+volumegrid.grid_eval(p)
+volumegrid.grid_volume(iso)
+volumegrid.grid_extract(iso, c, max)
+sdf.distance(p)  // `eval` is a reserved word in Rhai.
+sdf::volume_grid(f, lo, hi, step)
+sdf::muscle_volume(a, b, tendon, belly, peak, width)
+sdf::gaussian_offset(f, p, sigma, amount)
+sdf::sphere(center, radius)
+sdf::ellipsoid(center, radii)
+sdf::capsule(a, b, r)
+sdf::capsule(a, b, ra, rb)
+sdf::box(center, half_size)
+sdf::box(center, half_size, round)
+sdf::polygon_extrusion(pts: list, z, depth, curvature, wave, frequency)
+sdf::cone_y(c, r0, r1, h)
+sdf::torus(center, ring_radius, tube_radius)
+sdf::union(a: list)
+sdf::smooth(a: list, k)
+sdf::cut(f, g)
+sdf::intersect(f, g)
+sdf::mirror_x(f)
+sdf::shell(f, gap)
+sdf::slab_y(f, y0, y1)
+sdf::translate(f, t)
+sdf::twist_y(f, rate)  // twist around the Y axis: `rate` radians per meter
+sdf::part(f, c)
+sdf::part(f, c, name)
+sdf::part(f, c, name, k)
+sdf::scene(parts: list)
+sdf::scene(parts: list, k)
+sdf::mirror_scene(f)
+sdf::mesh(shape)  // searches [-1, -0.05, -1] to [1, 2.1, 1] with 1 cm cells; pass options for other sizes. closed: true fills gaps thinner than a cell, so the result can always be decimated
+sdf::mesh(f, #{...})
+
+[procedural]
+scenery::shell_scutes()
+scenery::tree(seed)
+scenery::tree(seed, cherry: bool)
+scenery::pine(seed)
+scenery::bamboo(seed)
+scenery::rocks(seed)
+scenery::rocks(seed, standing: bool)
+scenery::cloud(seed)
+scenery::house(seed)
+scenery::tower(seed)
+scenery::pagoda(t, b, tp, st)
+scenery::roof(w, d, h, c)
+scenery::roof(w, d, h, c, segs, curve)
+scenery::blob(c, r, pal: list, rng: Rng)
+scenery::bezier(ctrl, n)
+scenery::island(seed, radius)
+scenery::island(seed, radius, rings, slices)
+island.ground()
+island.cliffs()
+island.water()
+island.border(a)
+island.height(x, z)
+island.inside(x, z, m)
+island.occupied(x, z, c)
+island.path_dist(x, z)
+island.add_path(pts)
+island.add_pond(x, z, r)
+island.add_flat(x, z, r)
+arch::hall(seed)
+arch::hall(seed, team)
+arch::wall(l)
+arch::watchtower(h)
+arch::house(seed)
+arch::pagoda(floors)
+
+[checks]
+mesh.check()  // geometric report as a map (same keys as the build JSON)
+penetration(outer: Mesh, inner: Sdf, tol)  // clothing layer check for extra_checks(m): outer mesh vs inner sdf
+
+[surface]
+mesh.displace(f: function)  // f(point, normal) -> meters along the normal
+mesh.displace_noise(amount, scale, seed: int)  // Noise displacement: amplitude (m), features per meter, seed.
+noise3(p, seed: int)
+fbm3(p, seed: int, octaves: int)
+mesh.occlusion(radius, strength)
+mesh.grain(scale, amount, seed: int)
+
+[skeleton]
+bezier_curve(c, n)  // Curves -> point lists usable by tube(), sweep_profile() and loft().
+catmull_rom(c, n)
+bspline(c, d, n)
+resample_curve(c, n)
+curve_length(c)
+ellipse_profile(rx, ry, n)
+superellipse_profile(rx, ry, x, n)
+rect_profile(w, h)
+profile(pts)
+profile.resample(n: int)
+profile.lerp(b: Profile, t)
+sweep_profile(path, p: Profile, sc)
+sweep_profile(path, p: Profile, sc, twist)
+sweep_profile(path, p: Profile, sc, twist, c)
+sweep_profile_open(path, p: Profile, sc, twist, c)
+loft(path, profiles: list)  // One profile per path point, e.g. a limb that turns from a box into a cylinder.
+skeleton_graph(...)
+skeletongraph.node(name: string, p, r)
+skeletongraph.node(name: string, p, r, w, d)
+skeletongraph.profile(name: string, w, d)
+skeletongraph.edge(a: string, b: string)
+skeletongraph.chain(names: list)
+skeletongraph.mirror_x()
+skeletongraph.build()
+skeletongraph.build(#{...})  options: resolution, smoothness, offset, samples, relax, max_triangles, max_cells, sampling_budget, color, interpolation, linear, catmull_rom
+skeletongraph.skin_wrap()
+skeletongraph.skin_wrap(#{...})  options: resolution, smoothness, offset, samples, relax, max_triangles, max_cells, sampling_budget, color, interpolation, linear, catmull_rom
+skeletongraph.skin_field()
+skeletongraph.skin_field(#{...})  options: resolution, smoothness, offset, samples, relax, max_triangles, max_cells, sampling_budget, color, interpolation, linear, catmull_rom
+
+[sculpt]
+mesh.sculpt_inflate(p, r, amount)
+mesh.sculpt_grab(p, r, delta)
+mesh.sculpt_crease(a, b, r, depth)
+mesh.sculpt_smooth(p, r, s, n)
+mesh.gaussian_deform(p, sigma, delta)
+bezier_patch(ctrl, u, v, color)
+
+[spatial]
+mesh.bvh()
+mesh.solid_index()
+solidindex.signed_distance(p)
+solidindex.contains_point(p)
+bvh.unsigned_distance(p)
+bvh.raycast_all(o, d, max, cull: bool)
+bvh.nearest_surface(p, max)
+bvh.raycast(o, d, max, cull: bool)
+mesh.shrinkwrap(b: Bvh, #{...})  options: max_distance, offset, strength
+mesh.project_along(b: Bvh, d, both: bool, cull: bool, #{...})  options: max_distance, offset, strength
+mesh.surface_correspondence(b: Bvh, max)
+mesh.transfer_face_colors(target: Mesh, max)
+
+[deform]
+spine_field(path, lo, hi)
+mesh.spine_deform(f: SpineField)
+lattice(lo, hi, nx, ny, nz)
+lattice.set_offset(i, j, k, p)
+mesh.lattice_deform(l: Lattice)
+rbf_field(c, d, s, r)
+mesh.rbf_deform(f: RbfField)
+mesh.geodesic_grab(seeds: list, r, d)
+mesh.laplacian_deform(ids: list, offsets, n)
+
+[rig]
+rig(...)
+rig.bone(name: string, parent: string, p, tip)
+rig.bind_pose()
+pose.rotate_bone(name: string, axis, degrees)
+pose.translate_bone(name: string, d)
+pose.joint_position(name: string)
+mesh.bind_distance(r: Rig, radius, power)
+skin.skin_weights(i)
+skin.set_weights(i, joints: list, weights: list)
+skin.smooth_weights(strength, n)
+skin.transfer_weights(target: Mesh, max)
+skin.skin_pose(p: Pose)
+skin.rest_mesh()
+pose.pose_blend(other: Pose, t)
+skin.skin_pose_dual(p: Pose)
+mesh.bind_geodesic(r: Rig, seeds: list, radius, power, max)
+
+[animation]
+animation_clip(r: Rig, name: string, duration, mode: string)
+animationclip.keyframe(time, p: Pose)
+animationclip.sample_animation(time, looping: bool)
+pose.pose_additive(reference: Pose, layer: Pose, w)
+pose.tip_position(name: string)
+pose.look_at_constraint(name: string, target)
+pose.ik_two_bone(root: string, child: string, target, pole, tol)
+pose.ik_fabrik(root: string, effector: string, target, tol, n)
+pose.limit_hinge(bone: string, axis, lo, hi)
+pose.ik_ccd(root: string, effector: string, target, tol, n, step)
+
+[cloth]
+mesh.cloth_state()
+clothstate.pin_rest(i)
+clothstate.pin_vertex(i, p)
+clothstate.unpin_vertex(i)
+clothstate.cloth_position(i)
+clothstate.cloth_simulate(#{...})  options: dt, steps, iterations, gravity, damping, stretch, bend, clearance, strength, feature_angle, protect_layers, color_seam, layers, range_sigma, spike_threshold, max_displacement, compensation, plane_point, plane_normal
+clothstate.cloth_simulate(solid: SolidIndex, #{...})  options: dt, steps, iterations, gravity, damping, stretch, bend, clearance, strength, feature_angle, protect_layers, color_seam, layers, range_sigma, spike_threshold, max_displacement, compensation, plane_point, plane_normal
+clothstate.cloth_mesh()
+clothstate.cloth_metrics()
+
+[strands]
+blend_guides(a, b, w, n)
+curl_guide(p, r, t, n)
+project_guide_root(p, b: Bvh, max, offset, fade)
+hair_lock(p, #{...})  options: width, depth, tip_scale, samples, sides, twist_deg, color, count, spread, tip_spread, seed, max_triangles
+hair_ribbon(p, #{...})  options: width, depth, tip_scale, samples, sides, twist_deg, color, count, spread, tip_spread, seed, max_triangles
+strand_guides(p, #{...})  options: count, spread, tip_spread, seed, max_triangles
+hair_bundle(p, #{...})  options: count, spread, tip_spread, seed, max_triangles
+
+[face_surfaces]
+coons_patch(b, t, l, r, u, v, c)
+patch_network(...)
+patchnetwork.add_patch(name: string, p, c)
+patchnetwork.connect_patch(a, sa: string, b, sb: string, reverse: bool, c1: bool)
+patchnetwork.surface_continuity(a, sa: string, b, sb: string, reverse: bool)
+patchnetwork.build_patches(s, tol, c1: bool)
+
+[facial]
+calibrate_facial_camera(#{...}, #{...}, #{...}, #{...})  options: height, width, depth, jaw, cheek, brow, nose, lip, eye_open, eye_gap_ratio, eye_tilt_deg, ears, res, max_triangles, color, nasal_width, nasal_tip, nostril_radius, lip_width, lip_fullness, philtrum, jaw_plane, cheek_plane, muscle_definition, nostrils, yaw, pitch, roll, scale, cx, cy, distance, pivot, camera, normalization, weight, landmarks, crop, depth_samples
+render_facial_silhouette(#{...}, #{...}, #{...}, #{...})  options: height, width, depth, jaw, cheek, brow, nose, lip, eye_open, eye_gap_ratio, eye_tilt_deg, ears, res, max_triangles, color, nasal_width, nasal_tip, nostril_radius, lip_width, lip_fullness, philtrum, jaw_plane, cheek_plane, muscle_definition, nostrils, yaw, pitch, roll, scale, cx, cy, distance, pivot, camera, normalization, weight, landmarks, crop, depth_samples
+compare_facial_silhouette(#{...}, #{...}, #{...}, #{...}, rows)  options: height, width, depth, jaw, cheek, brow, nose, lip, eye_open, eye_gap_ratio, eye_tilt_deg, ears, res, max_triangles, color, nasal_width, nasal_tip, nostril_radius, lip_width, lip_fullness, philtrum, jaw_plane, cheek_plane, muscle_definition, nostrils, yaw, pitch, roll, scale, cx, cy, distance, pivot, camera, normalization, weight, landmarks, crop, depth_samples
+fit_facial_contours(#{...}, #{...}, views: list, #{...})  options: camera, raster, rows, weight, normalization, landmarks, passes, silhouette_weight, landmark_weight, regularization, sample_budget, height, width, depth, jaw, cheek, brow, nose, lip, eye_open, eye_gap_ratio, eye_tilt_deg, ears, res, max_triangles, color, nasal_width, nasal_tip, nostril_radius, lip_width, lip_fullness, philtrum, jaw_plane, cheek_plane, muscle_definition, nostrils, yaw, pitch, roll, scale, cx, cy, distance, pivot, crop, depth_samples
+project_facial_landmarks(#{...}, #{...}, #{...})  options: height, width, depth, jaw, cheek, brow, nose, lip, eye_open, eye_gap_ratio, eye_tilt_deg, ears, res, max_triangles, color, nasal_width, nasal_tip, nostril_radius, lip_width, lip_fullness, philtrum, jaw_plane, cheek_plane, muscle_definition, nostrils, yaw, pitch, roll, scale, cx, cy, distance, pivot, camera, normalization, weight, landmarks, crop, depth_samples
+triangulate_facial_point(views: list)
+fit_facial_multiview(#{...}, #{...}, views: list, #{...})  options: passes, huber, regularization, height, width, depth, jaw, cheek, brow, nose, lip, eye_open, eye_gap_ratio, eye_tilt_deg, ears, res, max_triangles, color, nasal_width, nasal_tip, nostril_radius, lip_width, lip_fullness, philtrum, jaw_plane, cheek_plane, muscle_definition, nostrils, yaw, pitch, roll, scale, cx, cy, distance, pivot, camera, normalization, weight, landmarks, crop, depth_samples
+anatomical_face_v5(#{...}, #{...}, passes)  options: height, width, depth, jaw, cheek, brow, nose, lip, eye_open, eye_gap_ratio, eye_tilt_deg, ears, res, max_triangles, color, nasal_width, nasal_tip, nostril_radius, lip_width, lip_fullness, philtrum, jaw_plane, cheek_plane, muscle_definition, nostrils, yaw, pitch, roll, scale, cx, cy, distance, pivot, camera, normalization, weight, landmarks, crop, depth_samples
+anatomical_face_v5(#{...}, #{...}, passes, sclera, iris)  options: height, width, depth, jaw, cheek, brow, nose, lip, eye_open, eye_gap_ratio, eye_tilt_deg, ears, res, max_triangles, color, nasal_width, nasal_tip, nostril_radius, lip_width, lip_fullness, philtrum, jaw_plane, cheek_plane, muscle_definition, nostrils, yaw, pitch, roll, scale, cx, cy, distance, pivot, camera, normalization, weight, landmarks, crop, depth_samples
+anatomical_face_v5_field(#{...}, #{...})  options: height, width, depth, jaw, cheek, brow, nose, lip, eye_open, eye_gap_ratio, eye_tilt_deg, ears, res, max_triangles, color, nasal_width, nasal_tip, nostril_radius, lip_width, lip_fullness, philtrum, jaw_plane, cheek_plane, muscle_definition, nostrils, yaw, pitch, roll, scale, cx, cy, distance, pivot, camera, normalization, weight, landmarks, crop, depth_samples
+anatomical_face_v5_landmarks(#{...}, #{...})  options: height, width, depth, jaw, cheek, brow, nose, lip, eye_open, eye_gap_ratio, eye_tilt_deg, ears, res, max_triangles, color, nasal_width, nasal_tip, nostril_radius, lip_width, lip_fullness, philtrum, jaw_plane, cheek_plane, muscle_definition, nostrils, yaw, pitch, roll, scale, cx, cy, distance, pivot, camera, normalization, weight, landmarks, crop, depth_samples
+facial_preset_v5(name: string)
+fit_facial_landmarks_v5(#{...}, #{...}, #{...}, passes)  options: height, width, depth, jaw, cheek, brow, nose, lip, eye_open, eye_gap_ratio, eye_tilt_deg, ears, res, max_triangles, color, nasal_width, nasal_tip, nostril_radius, lip_width, lip_fullness, philtrum, jaw_plane, cheek_plane, muscle_definition, nostrils, yaw, pitch, roll, scale, cx, cy, distance, pivot, camera, normalization, weight, landmarks, crop, depth_samples
+anatomical_face_v4(#{...}, passes)  options: height, width, depth, jaw, cheek, brow, nose, lip, eye_open, eye_gap_ratio, eye_tilt_deg, ears, res, max_triangles, color, nasal_width, nasal_tip, nostril_radius, lip_width, lip_fullness, philtrum, jaw_plane, cheek_plane, muscle_definition, nostrils, yaw, pitch, roll, scale, cx, cy, distance, pivot, camera, normalization, weight, landmarks, crop, depth_samples
+anatomical_face_v4(#{...}, passes, sclera, iris)  options: height, width, depth, jaw, cheek, brow, nose, lip, eye_open, eye_gap_ratio, eye_tilt_deg, ears, res, max_triangles, color, nasal_width, nasal_tip, nostril_radius, lip_width, lip_fullness, philtrum, jaw_plane, cheek_plane, muscle_definition, nostrils, yaw, pitch, roll, scale, cx, cy, distance, pivot, camera, normalization, weight, landmarks, crop, depth_samples
+anatomical_face_v4_field(#{...})  options: height, width, depth, jaw, cheek, brow, nose, lip, eye_open, eye_gap_ratio, eye_tilt_deg, ears, res, max_triangles, color, nasal_width, nasal_tip, nostril_radius, lip_width, lip_fullness, philtrum, jaw_plane, cheek_plane, muscle_definition, nostrils, yaw, pitch, roll, scale, cx, cy, distance, pivot, camera, normalization, weight, landmarks, crop, depth_samples
+mesh.implicit_surface_polish(f, step, passes, strength)
+primary_face_cage(#{...})  options: height, build, definition, color, smooth, width, depth, jaw, cheek, brow, nose, lip, eye_open, eye_gap_ratio, eye_tilt_deg, ears, res, max_triangles, nasal_width, nasal_tip, nostril_radius, lip_width, lip_fullness, philtrum, jaw_plane, cheek_plane, muscle_definition, nostrils, yaw, pitch, roll, scale, cx, cy, distance, pivot, camera, normalization, weight, landmarks, crop, depth_samples
+topographic_human_body_v3(#{...}, intensity)  options: height, build, definition, color, smooth
+topographic_body_continuity(#{...}, intensity)  options: height, build, definition, color, smooth
+mesh.body_continuity_mask(#{...})  options: height, build, definition, color, smooth
+topographic_human_body_v2(#{...})  options: height, build, definition, color, smooth
+topographic_body_landmarks(#{...})  options: height, build, definition, color, smooth
+topographic_human_body(h, b, c, smooth: bool)
+topographic_face_study(w, h, d, c, smooth: bool)
+anatomical_face_v3(#{...})  options: height, width, depth, jaw, cheek, brow, nose, lip, eye_open, eye_gap_ratio, eye_tilt_deg, ears, res, max_triangles, color, nasal_width, nasal_tip, nostril_radius, lip_width, lip_fullness, philtrum, jaw_plane, cheek_plane, muscle_definition, nostrils, yaw, pitch, roll, scale, cx, cy, distance, pivot, camera, normalization, weight, landmarks, crop, depth_samples
+anatomical_face_field(#{...})  options: height, width, depth, jaw, cheek, brow, nose, lip, eye_open, eye_gap_ratio, eye_tilt_deg, ears, res, max_triangles, color, nasal_width, nasal_tip, nostril_radius, lip_width, lip_fullness, philtrum, jaw_plane, cheek_plane, muscle_definition, nostrils, yaw, pitch, roll, scale, cx, cy, distance, pivot, camera, normalization, weight, landmarks, crop, depth_samples
+anatomical_face_v3_landmarks(#{...})  options: width, height, depth, jaw, cheek, brow, nose, eye_open, mouth_open, mathematical, skull_exponent, jaw_exponent, plane_strength, eye_gap_ratio, eye_scale, eye_tilt_deg, mouth_width_ratio, segments, rows, skin, lips, cavity, sclera, iris, ears, eyes, lip, res, max_triangles, color, nasal_width, nasal_tip, nostril_radius, lip_width, lip_fullness, philtrum, jaw_plane, cheek_plane, muscle_definition, nostrils, yaw, pitch, roll, scale, cx, cy, distance, pivot, camera, normalization, weight, landmarks, crop, depth_samples
+cranial_surface(#{...})  options: width, height, depth, jaw, cheek, brow, nose, eye_open, mouth_open, mathematical, skull_exponent, jaw_exponent, plane_strength, eye_gap_ratio, eye_scale, eye_tilt_deg, mouth_width_ratio, segments, rows, skin, lips, cavity, sclera, iris, ears, eyes
+facial_skin(#{...})  options: width, height, depth, jaw, cheek, brow, nose, eye_open, mouth_open, mathematical, skull_exponent, jaw_exponent, plane_strength, eye_gap_ratio, eye_scale, eye_tilt_deg, mouth_width_ratio, segments, rows, skin, lips, cavity, sclera, iris, ears, eyes
+facial_surface(#{...})  options: width, height, depth, jaw, cheek, brow, nose, eye_open, mouth_open, mathematical, skull_exponent, jaw_exponent, plane_strength, eye_gap_ratio, eye_scale, eye_tilt_deg, mouth_width_ratio, segments, rows, skin, lips, cavity, sclera, iris, ears, eyes
+facial_proportions(#{...})  options: width, height, depth, jaw, cheek, brow, nose, eye_open, mouth_open, mathematical, skull_exponent, jaw_exponent, plane_strength, eye_gap_ratio, eye_scale, eye_tilt_deg, mouth_width_ratio, segments, rows, skin, lips, cavity, sclera, iris, ears, eyes
+facial_landmarks(#{...})  options: width, height, depth, jaw, cheek, brow, nose, eye_open, mouth_open, mathematical, skull_exponent, jaw_exponent, plane_strength, eye_gap_ratio, eye_scale, eye_tilt_deg, mouth_width_ratio, segments, rows, skin, lips, cavity, sclera, iris, ears, eyes
+eyelid_surface(p, c, r, w, h, color)
+orbital_surface(p, c, r, w, h, color)
+lip_surface(#{...}, n)  options: width, height, depth, jaw, cheek, brow, nose, eye_open, mouth_open, mathematical, skull_exponent, jaw_exponent, plane_strength, eye_gap_ratio, eye_scale, eye_tilt_deg, mouth_width_ratio, segments, rows, skin, lips, cavity, sclera, iris, ears, eyes
+nasal_surface(#{...}, u, v)  options: width, height, depth, jaw, cheek, brow, nose, eye_open, mouth_open, mathematical, skull_exponent, jaw_exponent, plane_strength, eye_gap_ratio, eye_scale, eye_tilt_deg, mouth_width_ratio, segments, rows, skin, lips, cavity, sclera, iris, ears, eyes
+ear_surface(#{...}, s, n)  options: width, height, depth, jaw, cheek, brow, nose, eye_open, mouth_open, mathematical, skull_exponent, jaw_exponent, plane_strength, eye_gap_ratio, eye_scale, eye_tilt_deg, mouth_width_ratio, segments, rows, skin, lips, cavity, sclera, iris, ears, eyes
+
+[facial_edit]
+mesh.landmark_fit(a, b, s, r)
+mesh.facial_edge_loops(name: string)
+mesh.adaptive_subdivision(p, r, len, n, max)
+mesh.surface_fairing(p, r, s, n, protect: bool)
+mesh.facial_symmetry(p, t, s)
+mesh.morph_target(b: Mesh)
+morphtarget.apply_morph(w)
+blend_morphs(ts: list, ws)
+mesh.facial_quality(plane)
+
+[refinement]
+mesh.curvature_report(#{...})  options: dt, steps, iterations, gravity, damping, stretch, bend, clearance, strength, feature_angle, protect_layers, color_seam, layers, range_sigma, spike_threshold, max_displacement, compensation, plane_point, plane_normal
+mesh.curvature_mask(low, high, #{...})  options: dt, steps, iterations, gravity, damping, stretch, bend, clearance, strength, feature_angle, protect_layers, color_seam, layers, range_sigma, spike_threshold, max_displacement, compensation, plane_point, plane_normal
+mesh.curvature_relax(scale, #{...})  options: dt, steps, iterations, gravity, damping, stretch, bend, clearance, strength, feature_angle, protect_layers, color_seam, layers, range_sigma, spike_threshold, max_displacement, compensation, plane_point, plane_normal
+mesh.build_base_mesh(#{...})  options: target_triangles, max_sample_error, max_rms_error, max_bounds_error, max_anchor_error, min_quality, samples, polish_passes, anchors
+mesh.landmark_distance_mask(centers, inner, outer)
+mesh.constrained_joint_fairing(mask: RefineMask, anchors: list, #{...}, #{...})  options: normal_fraction, rest_screen, guard_contacts, contact_tolerance, dt, steps, iterations, gravity, damping, stretch, bend, clearance, strength, feature_angle, protect_layers, color_seam, layers, range_sigma, spike_threshold, max_displacement, compensation, plane_point, plane_normal
+mesh.sculpt_clay(mask: RefineMask, amount, #{...})  options: dt, steps, iterations, gravity, damping, stretch, bend, clearance, strength, feature_angle, protect_layers, color_seam, layers, range_sigma, spike_threshold, max_displacement, compensation, plane_point, plane_normal
+mesh.sculpt_flatten(mask: RefineMask, p, n, #{...})  options: dt, steps, iterations, gravity, damping, stretch, bend, clearance, strength, feature_angle, protect_layers, color_seam, layers, range_sigma, spike_threshold, max_displacement, compensation, plane_point, plane_normal
+mesh.sculpt_scrape(mask: RefineMask, p, n, #{...})  options: dt, steps, iterations, gravity, damping, stretch, bend, clearance, strength, feature_angle, protect_layers, color_seam, layers, range_sigma, spike_threshold, max_displacement, compensation, plane_point, plane_normal
+mesh.sculpt_pinch(mask: RefineMask, p, axis, #{...})  options: dt, steps, iterations, gravity, damping, stretch, bend, clearance, strength, feature_angle, protect_layers, color_seam, layers, range_sigma, spike_threshold, max_displacement, compensation, plane_point, plane_normal
+mesh.sculpt_sharpen(mask: RefineMask, gain, #{...})  options: dt, steps, iterations, gravity, damping, stretch, bend, clearance, strength, feature_angle, protect_layers, color_seam, layers, range_sigma, spike_threshold, max_displacement, compensation, plane_point, plane_normal
+mesh.sculpt_grooves(mask: RefineMask, p, across, wavelength, depth, #{...})  options: dt, steps, iterations, gravity, damping, stretch, bend, clearance, strength, feature_angle, protect_layers, color_seam, layers, range_sigma, spike_threshold, max_displacement, compensation, plane_point, plane_normal
+mesh.sculpt_layer(edited: Mesh, mask: RefineMask, gain, #{...})  options: dt, steps, iterations, gravity, damping, stretch, bend, clearance, strength, feature_angle, protect_layers, color_seam, layers, range_sigma, spike_threshold, max_displacement, compensation, plane_point, plane_normal
+mesh.material_boundary_mask(threshold, layers: bool, #{...})  options: dt, steps, iterations, gravity, damping, stretch, bend, clearance, strength, feature_angle, protect_layers, color_seam, layers, range_sigma, spike_threshold, max_displacement, compensation, plane_point, plane_normal
+mesh.paint_masked_hard(mask: RefineMask, color, cutoff, #{...})  options: dt, steps, iterations, gravity, damping, stretch, bend, clearance, strength, feature_angle, protect_layers, color_seam, layers, range_sigma, spike_threshold, max_displacement, compensation, plane_point, plane_normal
+mesh.subdivide_detail(mask: RefineMask, weight, edge, budget, #{...})  options: dt, steps, iterations, gravity, damping, stretch, bend, clearance, strength, feature_angle, protect_layers, color_seam, layers, range_sigma, spike_threshold, max_displacement, compensation, plane_point, plane_normal
+mesh.spatial_mask(p, r)
+mesh.geodesic_mask(seeds: list, r, #{...})  options: dt, steps, iterations, gravity, damping, stretch, bend, clearance, strength, feature_angle, protect_layers, color_seam, layers, range_sigma, spike_threshold, max_displacement, compensation, plane_point, plane_normal
+mesh.roughness_mask(lo, hi, #{...})  options: dt, steps, iterations, gravity, damping, stretch, bend, clearance, strength, feature_angle, protect_layers, color_seam, layers, range_sigma, spike_threshold, max_displacement, compensation, plane_point, plane_normal
+refinemask.mask_invert()
+refinemask.mask_combine(b: RefineMask, mode: string)
+refinemask.mask_rebind(b: Mesh)
+refinemask.mask_feather(r, #{...})  options: dt, steps, iterations, gravity, damping, stretch, bend, clearance, strength, feature_angle, protect_layers, color_seam, layers, range_sigma, spike_threshold, max_displacement, compensation, plane_point, plane_normal
+refinemask.mask_stats()
+refinemask.mask_weights()
+mesh.refine_masked(mode: string, mask: RefineMask, #{...})  options: dt, steps, iterations, gravity, damping, stretch, bend, clearance, strength, feature_angle, protect_layers, color_seam, layers, range_sigma, spike_threshold, max_displacement, compensation, plane_point, plane_normal
+mesh.geodesic_polish(seeds: list, r, #{...})  options: dt, steps, iterations, gravity, damping, stretch, bend, clearance, strength, feature_angle, protect_layers, color_seam, layers, range_sigma, spike_threshold, max_displacement, compensation, plane_point, plane_normal
+mesh.adaptive_polish(lo, hi, r, #{...})  options: dt, steps, iterations, gravity, damping, stretch, bend, clearance, strength, feature_angle, protect_layers, color_seam, layers, range_sigma, spike_threshold, max_displacement, compensation, plane_point, plane_normal
+mesh.inflate_masked(mask: RefineMask, amount, #{...})  options: dt, steps, iterations, gravity, damping, stretch, bend, clearance, strength, feature_angle, protect_layers, color_seam, layers, range_sigma, spike_threshold, max_displacement, compensation, plane_point, plane_normal
+mesh.normal_polish(sigma, passes, #{...})  options: dt, steps, iterations, gravity, damping, stretch, bend, clearance, strength, feature_angle, protect_layers, color_seam, layers, range_sigma, spike_threshold, max_displacement, compensation, plane_point, plane_normal
+mesh.normal_polish(mask: RefineMask, sigma, passes, #{...})  options: dt, steps, iterations, gravity, damping, stretch, bend, clearance, strength, feature_angle, protect_layers, color_seam, layers, range_sigma, spike_threshold, max_displacement, compensation, plane_point, plane_normal
+mesh.mask_preview(mask: RefineMask)
+mesh.multiscale_polish(levels: list, gains: list, normal: bool, #{...})  options: dt, steps, iterations, gravity, damping, stretch, bend, clearance, strength, feature_angle, protect_layers, color_seam, layers, range_sigma, spike_threshold, max_displacement, compensation, plane_point, plane_normal
+mesh.multiscale_polish(mask: RefineMask, levels: list, gains: list, normal: bool, #{...})  options: dt, steps, iterations, gravity, damping, stretch, bend, clearance, strength, feature_angle, protect_layers, color_seam, layers, range_sigma, spike_threshold, max_displacement, compensation, plane_point, plane_normal
+mesh.detail_energy(levels: list, #{...})  options: dt, steps, iterations, gravity, damping, stretch, bend, clearance, strength, feature_angle, protect_layers, color_seam, layers, range_sigma, spike_threshold, max_displacement, compensation, plane_point, plane_normal
+mesh.repair_patch(mask: RefineMask, n, screen, #{...})  options: dt, steps, iterations, gravity, damping, stretch, bend, clearance, strength, feature_angle, protect_layers, color_seam, layers, range_sigma, spike_threshold, max_displacement, compensation, plane_point, plane_normal
+mesh.restore_patch(reference: Mesh, mask: RefineMask, #{...})  options: dt, steps, iterations, gravity, damping, stretch, bend, clearance, strength, feature_angle, protect_layers, color_seam, layers, range_sigma, spike_threshold, max_displacement, compensation, plane_point, plane_normal
+mesh.refine_mask(w: list)
+mesh.refinement_report(reference: Mesh, #{...})  options: dt, steps, iterations, gravity, damping, stretch, bend, clearance, strength, feature_angle, protect_layers, color_seam, layers, range_sigma, spike_threshold, max_displacement, compensation, plane_point, plane_normal
+mesh.surface_deviation(reference: Mesh, n)
+mesh.refine_surface(mode: string, #{...})  options: dt, steps, iterations, gravity, damping, stretch, bend, clearance, strength, feature_angle, protect_layers, color_seam, layers, range_sigma, spike_threshold, max_displacement, compensation, plane_point, plane_normal
+mesh.brush_stroke(mode: string, p, radius, #{...})  options: dt, steps, iterations, gravity, damping, stretch, bend, clearance, strength, feature_angle, protect_layers, color_seam, layers, range_sigma, spike_threshold, max_displacement, compensation, plane_point, plane_normal
+mesh.bilateral_smooth(s, n)
+mesh.taubin_smooth(s, mu, n)
+mesh.preserve_volume(reference: Mesh, amount, #{...})  options: dt, steps, iterations, gravity, damping, stretch, bend, clearance, strength, feature_angle, protect_layers, color_seam, layers, range_sigma, spike_threshold, max_displacement, compensation, plane_point, plane_normal
+mesh.remove_spikes(t)
+mesh.smooth_colors(s, n)
+mesh.smooth_colors(#{...}, sigma)  options: rays, spacing, ground, backfaces, dt, steps, iterations, gravity, damping, stretch, bend, clearance, strength, feature_angle, protect_layers, color_seam, layers, range_sigma, spike_threshold, max_displacement, compensation, plane_point, plane_normal
+
+[optimize]
+mesh.remove_hidden()  // Faces no ray from outside can reach: buried in other parts or sealed inside.
+mesh.remove_hidden(#{...})  options: rays, spacing, ground, backfaces
+mesh.hidden_faces(#{...})  options: rays, spacing, ground, backfaces
+
+[uv]
+mesh.uv_report()  // Quality of the automatic atlas `geomeshy bake` would make; the mesh does not change.
+mesh.uv_report(#{...})  options: size, padding, hard_angle, max_stretch
+
+[repair]
+mesh.excise_faces(ids: list)
+mesh.face_indices_facing(d, a)
+mesh.self_intersections(tol, max)
+mesh.intersection_preview(tol, max)
+mesh.boundary_info()
+mesh.fill_small_holes(#{...})  options: max_perimeter, max_vertices, planarity, max_holes, contact_tolerance, color
+mesh.repair_audit(area)
+mesh.sanitize_mesh(area)
+mesh.repair_winding(outward: bool)
+mesh.remove_small_components(n, area)
+
+[asset]
+vary(name: string, value)  // `geomeshy vary` replaces this one to try other values.
+rot(x, y, z)
+random_seed(seed: int)
+random(lo, hi)
+random_pick(items: list)
+frac(a, b)  // Whole numbers divide to whole numbers in Rhai (1 / 4 == 0); this never does.
+shade(color, k)
+perlin3(p)
+voronoi3(p)
+object(name: string)
+object.copy(name: string)
+object.bounds()
+object.box(center, size, material: string, [#{...}])  options: bevel, jitter, taper, at, rot, color, colors, flat, flip
+object.lathe(profile, material: string, [#{...}])  options: segs, wobble, at, rot, color, colors, flat, flip
+object.tube(points, radius, material: string, [#{...}])  options: segs, cap, at, rot, color, colors, flat, flip
+object.plate(outline, depth, material: string, [#{...}])  options: bevel, at, rot, color, colors, flat, flip
+object.crystal(base, radius, height, material: string, [#{...}])  options: sides, at, rot, color, colors, flat, flip
+object.feather(base, dir, up, length, width, material: string, [#{...}])  options: to, tip, droop, camber, steps, at, rot, color, colors, flat, flip
+object.raw(vertices, faces, material: string, [#{...}])  options: at, rot, color, colors, flat, flip
+object.grid(rows, material: string, [#{...}])  options: away, toward, along, at, rot, color, colors, flat, flip
+object.mesh(mesh: Mesh, material: string)
+object.mesh(mesh: Mesh, material: string, #{...})  options: at, rot, color, colors, flat, flip, scale  // color: one color or |position, normal| color
+object.add(other: Object)
+object.add(other: Object, #{...})  options: at, rot, scale
+object.place(position)  // Where this node sits in the exported scene. Model the piece around its own pivot.
+object.mirror(axis: string)  // Mirrored copy of everything added so far, across the plane axis = 0.
+object.cut(point, normal)  // Remove what lies on the side the normal points to.
+object.finish(#{...})  options: ao, ao_distance, rays, sharp_angle, ground, ao_scale
+object.remove_hidden()  // Drop triangles nobody can see once the object is finished, whatever is added later.
+object.remove_hidden(#{...})  options: rays, spacing, ground, backfaces
+blob(balls: list, voxel, #{...})  options: smooth, triangles  // balls: [center, radii] or [center, radii, rot]
+extrude(outline: list, depth, color)  // Mesh version of plate: 2D outline in XY, extruded along Z.

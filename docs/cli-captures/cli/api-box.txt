@@ -1,0 +1,12 @@
+
+[prims]
+box(width, height, depth)
+roundbox(width, height, depth, radius, color)
+box(width, height, depth, color)
+
+[sdf]
+sdf::box(center, half_size)
+sdf::box(center, half_size, round)
+
+[asset]
+object.box(center, size, material: string, [#{...}])  options: bevel, jitter, taper, at, rot, color, colors, flat, flip

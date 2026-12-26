@@ -1,0 +1,124 @@
+### build stdout for a single model
+robot.geo: 36 tris, {"width":0.6,"height":1.0,"depth":0.5}, parts=3, open_edges=0, checks=OK -> /home/dev/artifacts/probes2/a
+
+### build stdout for two models in one call
+robot.geo: 36 tris, {"width":0.6,"height":1.0,"depth":0.5}, parts=3, open_edges=0, checks=OK -> /home/dev/artifacts/probes2/b
+robot_detail.geo: 4,728 tris, {"width":0.64,"height":1.351,"depth":0.52}, parts=11, open_edges=0, checks=OK -> /home/dev/artifacts/probes2/b
+
+### missing model file
+error: /home/dev/artifacts/probes2/nope.rhai: No such file or directory (os error 2)
+exit=1
+
+### look stdout
+/home/dev/artifacts/probes2/look.png: 36 triangles
+exit=0
+
+### compare two reports of different sources (geo vs rhai)
+{
+  "ok": true,
+  "removed": [],
+  "added": [],
+  "changed": [],
+  "unchanged": [
+    "base_joint",
+    "foot",
+    "foot_trim",
+    "gripper_mount",
+    "left_finger",
+    "lower_link",
+    "right_finger",
+    "shoulder_joint",
+    "turntable",
+    "upper_link",
+    "wrist_joint"
+  ],
+  "errors": [],
+  "warnings": []
+}
+exit=0
+
+### compare with an allowance
+{
+  "ok": true,
+  "removed": [],
+  "added": [],
+  "changed": [],
+  "unchanged": [
+    "base_joint",
+    "foot",
+    "foot_trim",
+    "gripper_mount",
+    "left_finger",
+    "lower_link",
+    "right_finger",
+    "shoulder_joint",
+    "turntable",
+    "upper_link",
+    "wrist_joint"
+  ],
+  "errors": [],
+  "warnings": []
+}
+exit=0
+
+### uv report keys
+{
+  "ok": true,
+  "size": 1024,
+  "faces": 4728,
+  "charts": 33,
+  "coverage": 0.65,
+  "gutter_texels": 4,
+  "texels_per_meter": {
+    "mean": 534.601,
+    "p2": 502.923,
+    "p98": 574.053
+  },
+  "stretch": {
+    "mean": 1.033,
+    "p95": 1.134,
+    "max": 2.266
+  },
+  "overlap_texels": 0,
+  "flipped_faces": 0,
+  "outside_faces": 0,
+  "collapsed_faces": 0,
+  "faces_below_a_texel": 0,
+  "errors": [],
+  "warnings": []
+}
+exit=0
+
+### tools JSON keys
+{
+  "query": "box",
+  "kind": "rhai_registration_source_index",
+  "note": "Signatures come from the registration source of this build. Parameters without a type accept numbers, points or colors as named; see the linked docs and example for limits.",
+  "categories": [
+    {
+      "id": "asset",
+      "purpose": "Game asset objects with named materials",
+      "function_count": 29,
+      "docs": "docs/game-assets.md",
+      "examples": [
+        "examples/game_assets/supply_airship.rhai",
+        "examples/game_assets/sky_rock.rhai"
+      ],
+      "source": "crates/geomeshy-lang/src/asset.rs",
+ 
+
+### api filter behaviour (group name and substring)
+nothing matches "nonexistentfunction"
+exit=0
+
+[prims]
+box(width, height, depth)
+roundbox(width, height, depth, radius, color)
+box(width, height, depth, color)
+
+### mcp refuses writes without --allow-build (JSON-RPC handshake)
+{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18","capabilities":{"tools":{"listChanged":false}},"serverInfo":{"name":"GeoMeshy","version":"0.1.0"},"instructions":"Read api_reference once, write a complete .rhai model, look at it with preview_model, zoom with focus, fix what you see, then build_model. discover_tools finds examples for faces, bodies, cloth, hair and scenery. Paths are workspace-relative."}}
+{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"discover_tools","description":"Discover native Rhai geometry capabilities before writing a model. Search by intent (face, smoothing, repair, hair, cloth, animation) or exact function name; returns documentation, examples and registration lines. Empty query lists categories. Read-only; does not execute geometry.","inputSchema":{"type":"object","properties":{"query":{"type":"string"}},"required":[],"additionalProperties":false}},{"name":"api_reference","description":"Exact signatures and options of the .rhai script API, taken from the source. Filter by function name or category (box, sdf, asset, refinement); empty returns everything (about 10k tokens), which is worth reading once before writing a model.","inputSchema":{"type":"object","properties":{"query":{"type":"string"}},"required":[],"additionalProperties":false}},{"name":"run_status","description":"Inspect the accepted and pending revisions of a local run.","inputSchema":{"type":"object","properties":{"run":{"type":"string"}},"required":["run"],"additionalProperties":false}},{"name":"inspect_revision","description":"Read the geometric report and diagnostics for a revision.","inputSchema":{"type":"object","properties":{"run":{"type":"string"},"revision":{"type":"string"}},"required":["run","revision"],"additionalProperties":false}}]}}
+{"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"this server is read-only; start it with --allow-build"}],"isError":true}}
+
+exit=0

@@ -1,0 +1,181 @@
+{
+  "_comment": [
+    "3d-control-plane glossary and tooltip overlay.",
+    "This is the ONLY supported way to add or reword tooltip text. The three frozen inputs",
+    "listed below are never edited by this project (specs/06-tooltip-glossary.md section 1).",
+    "Shipped state: additions only. The nine active terms are app concepts that the UI renders",
+    "and that are absent from the 56 CAP glossary entries; there are no active parameter",
+    "overrides and no term-id overrides."
+  ],
+  "schema_version": "1.0.0",
+  "overlay_id": "3dcp-glossary-overlay",
+  "owner": "spec-architect",
+  "frozen_inputs": [
+    { "path": "docs/geomeshy-capabilities.json", "role": "capability schema: every parameter-like object plus the 56 glossary entries", "editable": false },
+    { "path": "tools/data/glossary.mjs", "role": "GLOSSARY and REQUIRED_TERM_IDS", "editable": false },
+    { "path": "docs/geomeshy-md-index.md", "role": "Markdown doc index", "editable": false }
+  ],
+  "activation": {
+    "term_override_enabled": false,
+    "parameter_overrides_enabled": false,
+    "why": "specs/06-tooltip-glossary.md section 1 defines this overlay for glossary additions only: an overlay entry may not redefine an existing id, and section 4.1.4 makes such an entry a test failure. specs/06 defines no parameter_overrides mechanism at all, so no test layer validates merged parameter tooltips.",
+    "while_false": "terms[] contributes additions only. parameter_overrides[] is ignored entirely, including its examples, and the coverage gate keeps validating the raw CAP tooltips."
+  },
+  "load_rules": {
+    "reader": "Read-only. The server and tests/unit/tooltip-coverage.test.ts load this file and never write it. An unreadable, unparsable or unknown-schema_version file fails the tooltip coverage gate (fail closed) and the UI falls back to CAP.glossary alone.",
+    "annotations": "Keys beginning with an underscore are annotations. The loader strips them before validating an entry, so no annotation text can reach the UI.",
+    "examples": "An entry carrying _example true is documentation only: it is never loaded, never counted and never rendered.",
+    "ids": "ids are unique inside this file. A term id that already exists in CAP.glossary requires override true, which is disabled (see activation and contract_gaps).",
+    "term_entry_contract": "Exactly the six fields of specs/06 section 2.1: id (kebab-case, unique), term (at least 2 characters), aliases (array of strings, may be empty), short_definition, plain_english and notes (each a string with at least 15 non-space characters).",
+    "aliases_policy": "The nine app terms ship with empty aliases on purpose. The static UI layer of specs/06 section 4.2.2 scans web/src string literals for every alias of 3 or more characters and fails a bare un-glossed match, so a short alias such as root, job or tier would make ordinary UI copy fail the gate. Wrap occurrences in a Term component with an explicit id instead.",
+    "parameter_override_contract": "id must exist among the 2243 parameter-like objects of CAP. fields may contain only the five tooltip keys. reason and source are required strings of at least 15 non-space characters, and every supplied field string must itself have at least 15 non-space characters.",
+    "never_overridable": [
+      "id", "command", "flag_or_var", "kind", "repeatable", "type", "default",
+      "allowed_values_or_range", "required", "category", "accepts_image_input",
+      "source_md_files", "source_code", "mode_tier", "tooltip_quality"
+    ],
+    "hard_rejections": [
+      "an override target id that does not exist in CAP",
+      "a field key outside the five tooltip keys",
+      "a target whose CAP tooltip_quality is not curated (doc-mined and registration-derived tooltips are provenance-bound: specs/06 sections 2.2 and 4.1.5)",
+      "wording that states a default or range CAP records as unknown, or that claims core GeoMeshy builds geometry from an image (specs/06 section 2.3)",
+      "any field string shorter than 15 non-space characters",
+      "duplicate ids inside this file",
+      "a term that redefines a CAP glossary id while term_override_enabled is false"
+    ]
+  },
+  "precedence": {
+    "effective_glossary": "CAP.glossary union the active overlay terms. The overlay never removes or reorders a CAP entry, and the 56 REQUIRED_TERM_IDS of tools/data/glossary.mjs must still resolve from CAP.",
+    "effective_tooltip": "For a parameter-like object id, start from the CAP object and replace only the tooltip fields named by a matching active parameter_overrides entry. Every other field of the object is frozen.",
+    "order": [
+      "1. Frozen input docs/geomeshy-capabilities.json supplies every parameter-like object, its metadata fields and the five tooltip fields.",
+      "2. Active overlay parameter_overrides replace named tooltip fields only, and only while parameter_overrides_enabled is true.",
+      "3. The honesty rules of specs/06 sections 2.3 and 4.1.5 are applied last and cannot be overridden: violating text is rejected at load time, never rendered.",
+      "4. Examples and disabled sections never contribute text."
+    ],
+    "conflict_rules": [
+      "Overlay versus CAP: CAP wins for every field the overlay does not name; the overlay wins only for the named tooltip fields of a curated object.",
+      "Overlay versus overlay: two entries with the same id make the file invalid (fail closed). There is no last-one-wins.",
+      "Term id already in CAP: requires override true, which is disabled, and would fail the frozen gate in specs/06 section 4.1.4. The shipped file therefore contains additions only.",
+      "Unknown override target id: rejected, because the target must exist among the 2243 parameter-like objects."
+    ],
+    "ui_resolution": "The Term component and the tooltip renderer resolve ids against CAP.glossary union overlay. The overlay is loaded once at boot and re-read when its mtime changes."
+  },
+  "shipped_state": {
+    "active_terms": 9,
+    "active_parameter_overrides": 0,
+    "note": "Snapshot of the shipped file, not a constraint on future additions. Tests may assert that no active term id collides with a CAP id and that the active override count stays 0 until the contract_gaps below are closed."
+  },
+  "terms": [
+    {
+      "id": "allowlisted-root",
+      "term": "Allowlisted root",
+      "aliases": [],
+      "short_definition": "A directory the user explicitly added in Settings, File roots; every server path input is resolved against this list.",
+      "plain_english": "Nothing is readable or writable until you point the app at the folder that holds it.",
+      "notes": "Roots are canonicalized with realpath and re-checked on every request, may not nest inside or contain another root, and default to writable false (specs/03 section 1)."
+    },
+    {
+      "id": "writable-root",
+      "term": "Writable root",
+      "aliases": [],
+      "short_definition": "An allowlisted root the user marked writable; the only place this app may create, overwrite or delete files.",
+      "plain_english": "Job outputs, uploads and drafted model files must land here; a read-only root refuses every write.",
+      "notes": "writable defaults to false, and a job always receives an explicit --out inside a writable root instead of relying on the tool's implicit output directory (specs/01 section 10.4)."
+    },
+    {
+      "id": "protected-path",
+      "term": "Protected path",
+      "aliases": [],
+      "short_definition": "A directory this app may never write to, listed in config/protected-paths.json and matched on canonical realpath.",
+      "plain_english": "The GeoMeshy clone and this project's own frozen files are read-only at best; any write attempt is refused.",
+      "notes": "Writes, job --out, uploads, mkdir, delete and job cwd are refused with 403 protected_path; a protected path can be browsed only as a read-only root and only when reads are allowed (specs/01 section 11)."
+    },
+    {
+      "id": "job",
+      "term": "Job",
+      "aliases": [],
+      "short_definition": "One spawned tool process together with its argv, working directory, logs, artifacts and terminal state.",
+      "plain_english": "Everything the app runs is a job you can watch, cancel and inspect afterwards.",
+      "notes": "States run queued, starting, running, cancelling and then a terminal state; exit 0 succeeds, exit 1 is a failed check with artifacts still written, exit 2 is a usage error (specs/01 section 9.1)."
+    },
+    {
+      "id": "artifact",
+      "term": "Artifact",
+      "aliases": [],
+      "short_definition": "A file a finished job wrote into a root, scanned by the server and listed with kind, bytes, mtime and sha256.",
+      "plain_english": "The mesh, image, report or log that the tool produced.",
+      "notes": "Artifacts are still reported when a check fails and the job exits non-zero, and deleting a job record never deletes its artifacts (specs/01 section 8.3)."
+    },
+    {
+      "id": "tier",
+      "term": "Tier",
+      "aliases": [],
+      "short_definition": "Fast, Balanced or Advanced: how many commands and controls a command panel exposes.",
+      "plain_english": "A tier hides the rarely needed controls so the form stays usable; it never changes what the tool can do.",
+      "notes": "A control appears when rank(param.mode_tier) is at or below the current tier; the fast and balanced parameter lists are deltas, and Advanced exposes all 18 commands and 100 CLI parameters (specs/02 section 2, specs/01 section 7.2)."
+    },
+    {
+      "id": "lock",
+      "term": "Field lock",
+      "aliases": [],
+      "short_definition": "A per-field padlock that excludes a value from System 1 suggestions and from reset-all.",
+      "plain_english": "Lock a field to keep the value you chose; an auto-set suggestion can never overwrite it.",
+      "notes": "Locked ids are sent as locked: [param_id] on every suggestion request, and a field the user edited becomes source user and is not overwritten unless unlocked (specs/02 section 5)."
+    },
+    {
+      "id": "confidence",
+      "term": "Confidence",
+      "aliases": [],
+      "short_definition": "How sure the System 1 provider is about a choice or suggestion, in [0,1] unless the request scale widens it.",
+      "plain_english": "A percentage-like score shown next to an auto-set value so you can judge whether to keep it.",
+      "notes": "The deterministic heuristic returns the same confidence for the same input, and with an unconfigured provider the badge shows the fallback instead of a model name (specs/04 sections 4.2 and 4.5)."
+    },
+    {
+      "id": "fallback",
+      "term": "Fallback",
+      "aliases": [],
+      "short_definition": "The deterministic heuristic System 1 uses when a provider is unconfigured, slow, failing or malformed.",
+      "plain_english": "The app still answers with a fixed rule-based result instead of an error, and says that it did.",
+      "notes": "fallback_used is true whenever the configured provider did not answer, and provider always names what actually produced the result (specs/04 section 4.2)."
+    }
+  ],
+  "parameter_overrides": [
+    {
+      "_example": true,
+      "_example_note": "Worked example 1 of 2. Inert: examples are never loaded, and parameter_overrides_enabled is false anyway.",
+      "id": "render.ss",
+      "fields": {
+        "tradeoffs_or_notes": "EXAMPLE ONLY - replaced note slot. Keep every verified constraint from the capabilities file, such as the pixel path requiring ss 1."
+      },
+      "reason": "Demonstrates a field-level replacement on a curated CLI parameter: the other four tooltip fields stay exactly as the capabilities file has them.",
+      "source": "specs/06-tooltip-glossary.md section 2.2 (field list); specs/01-architecture.md section 10.3 (pixel path requires --ss 1)"
+    },
+    {
+      "_example": true,
+      "_example_note": "Worked example 2 of 2. Inert: examples are never loaded, and parameter_overrides_enabled is false anyway.",
+      "id": "env-geomeshy-browser",
+      "fields": {
+        "tradeoffs_or_notes": "EXAMPLE ONLY - replaced note slot for the environment entry. The app passes this path through to the child process and never writes it."
+      },
+      "reason": "Demonstrates that an environment entry, which is a curated parameter-like object in the capabilities file, can be reworded by id.",
+      "source": "docs/verified-geomeshy-facts.md section 7 (GEOMESHY_BROWSER and the legacy MESHCRAFT_BROWSER); specs/01-architecture.md section 14 (child env allowlist)"
+    }
+  ],
+  "contract_gaps": [
+    {
+      "id": "parameter-overrides-not-in-spec-06",
+      "status": "open",
+      "detail": "specs/06-tooltip-glossary.md section 1 defines this overlay for glossary additions only. It defines no parameter_overrides mechanism, and the schema layer of section 4.1 validates the raw CAP tooltips rather than merged ones.",
+      "required_change": "An addendum to specs/06 (sections 1, 2.2 and 4.1) plus a change-control entry in specs/01 section 16 that lets the coverage test validate merged tooltips, before parameter_overrides_enabled may be set to true.",
+      "until_then": "parameter_overrides_enabled stays false, the active override count stays 0, and the coverage gate validates CAP tooltips unchanged."
+    },
+    {
+      "id": "term-id-override-forbidden-by-frozen-gate",
+      "status": "open",
+      "detail": "specs/06 section 1 states that an overlay entry may not redefine an existing id, and section 4.1.4 turns that into a test failure.",
+      "required_change": "The same addendum must relax section 4.1.4 before term_override_enabled may be set to true.",
+      "until_then": "terms[] holds additions only, which is what GM-092 ships."
+    }
+  ]
+}

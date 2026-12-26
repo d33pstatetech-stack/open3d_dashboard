@@ -1,0 +1,401 @@
+{
+  "_comment": [
+    "3d-control-plane protected-path policy (deny list).",
+    "Consumed by the single path resolver (specs/01-architecture.md section 11), and therefore by",
+    "every path input: positional refs, job --out and cwd, file roots CRUD, files listing, preview,",
+    "raw, text and download, write/upload/mkdir/delete, the MCP bridge --workspace and the OpenCode",
+    "export target check (specs/03 section 1, specs/04 section 2, specs/05 section 6.4).",
+    "Scope: the running server only. It does not restrict npm scripts, git, the test runner or any",
+    "other process. Nothing here grants access: reads are still gated by the allowlisted-roots model",
+    "(specs/03 section 1), and a protected path may be registered as a root with writable false only",
+    "when its reads_forbidden is false."
+  ],
+  "schema_version": "1.0.0",
+  "policy_id": "3dcp-protected-paths",
+  "fail_closed": true,
+  "matching": {
+    "canonicalization": "Both the candidate path and the entry pattern go through the resolver algorithm of specs/01 section 11 steps 1-2: reject NUL bytes, empty strings and any '..' segment before resolution; make the path absolute; fs.realpath the deepest existing ancestor and re-append the remaining segments, so a not-yet-created output path is still checked.",
+    "pattern_base": {
+      "absolute": "Use the pattern as written.",
+      "home": "A leading '~' expands to the server process home directory (os.homedir()).",
+      "app_root": "Join the pattern to the canonical app root, i.e. the directory that contains config/protected-paths.json.",
+      "env": "The pattern is the NAME of an environment variable; its value is expanded and canonicalized. If the variable is unset or empty the entry does not apply, and that is not an error."
+    },
+    "match_kinds": {
+      "prefix": "canonical === canonicalPattern, or canonical starts with canonicalPattern + path.sep.",
+      "exact": "canonical === canonicalPattern."
+    },
+    "no_globs": "Patterns are literal prefix/exact tests. There is deliberately no wildcard, glob or regex support, so neither a crafted path nor a crafted pattern can widen the check.",
+    "case": "Case-insensitive on win32, case-sensitive elsewhere. The canonical path from fs.realpath is authoritative and comparisons use path APIs, never string splitting (specs/07 sections 2 and 11).",
+    "decision": "The first entry that matches decides for the requested operation. A match denies every operation in its denied_operations; a match on an entry with reads_forbidden true additionally denies reads and refuses registration as a root.",
+    "revalidation": "Entries are loaded at startup and re-canonicalized on every request, because a directory can be replaced by a symlink after registration (specs/01 section 11 step 6).",
+    "error": {
+      "status": 403,
+      "code": "protected_path",
+      "note": "Frozen error code from specs/01 section 5. A read into a reads_forbidden entry uses the same code because the frozen set has no separate read-protected code; see contract_gaps."
+    },
+    "failure_mode": "An unknown schema_version, an unparsable file, a missing required entry field or a duplicate entry id must fail closed: the server refuses to serve the file endpoints instead of silently dropping protection."
+  },
+  "entries": [
+    {
+      "id": "geomeshy-clone-windows",
+      "kind": "geomeshy-clone",
+      "platforms": ["win32"],
+      "pattern": "C:\\Users\\noobdenial\\Documents\\AI_Tools\\OpenCode\\GeoMeshy\\GeoMeshy",
+      "pattern_base": "absolute",
+      "match": "prefix",
+      "reads_forbidden": false,
+      "denied_operations": ["write", "out", "upload", "mkdir", "delete", "cwd"],
+      "reason": "The GeoMeshy clone must stay byte-identical: this project reads it and never writes it. Every write, job --out, upload, mkdir and delete into it is refused, and a job cwd is never placed inside it.",
+      "docs_ref": "specs/01 sections 4 and 11; specs/07 sections 2 and 10.3",
+      "source": "docs/environment-log.md section 0 (clone path, git root)",
+      "reads_note": "Reads stay possible because the geomeshy binary may resolve inside this tree (<GEOMESHY_REPO>/target/debug|release/geomeshy, specs/01 section 13.1) and the health probe executes it. Browsing still requires the user to add the clone as a root with writable false (specs/03 section 1)."
+    },
+    {
+      "id": "geomeshy-clone-linux",
+      "kind": "geomeshy-clone",
+      "platforms": ["linux"],
+      "pattern": "~/projects/geomeshy-src",
+      "pattern_base": "home",
+      "match": "prefix",
+      "reads_forbidden": false,
+      "denied_operations": ["write", "out", "upload", "mkdir", "delete", "cwd"],
+      "reason": "Linux build and verification clone of GeoMeshy; same rule as the Windows clone, so a job cannot write into it on the host where the binary actually exists.",
+      "docs_ref": "specs/01 sections 4 and 11; specs/07 sections 2 and 11",
+      "source": "docs/environment-log.md section 1 (git clone into ~/projects/geomeshy-src); on the Linux host in this environment the home directory is /home/dev",
+      "reads_note": "Same read carve-out as the Windows entry: the debug binary lives at <clone>/target/debug/geomeshy and must stay executable."
+    },
+    {
+      "id": "app-config",
+      "kind": "app-owned",
+      "platforms": ["any"],
+      "pattern": "config",
+      "pattern_base": "app_root",
+      "match": "prefix",
+      "reads_forbidden": false,
+      "denied_operations": ["write", "out", "upload", "mkdir", "delete", "cwd"],
+      "reason": "App-owned configuration that the server itself loads (this file and the glossary overlay); only spec-architect edits it.",
+      "docs_ref": "specs/01 section 4; specs/06 section 1",
+      "source": "specs/01-architecture.md section 4 directory ownership"
+    },
+    {
+      "id": "app-docs",
+      "kind": "app-owned",
+      "platforms": ["any"],
+      "pattern": "docs",
+      "pattern_base": "app_root",
+      "match": "prefix",
+      "reads_forbidden": false,
+      "denied_operations": ["write", "out", "upload", "mkdir", "delete", "cwd"],
+      "reason": "Frozen inputs: capabilities JSON, Markdown index, verified facts and CLI captures. The server reads docs/geomeshy-capabilities.json read-only and never mutates it.",
+      "docs_ref": "specs/01 sections 4 and 7.1",
+      "source": "specs/01-architecture.md section 7.1 (server never mutates the capabilities file)"
+    },
+    {
+      "id": "app-specs",
+      "kind": "app-owned",
+      "platforms": ["any"],
+      "pattern": "specs",
+      "pattern_base": "app_root",
+      "match": "prefix",
+      "reads_forbidden": false,
+      "denied_operations": ["write", "out", "upload", "mkdir", "delete", "cwd"],
+      "reason": "The frozen contract set. It is reference material for docs_ref links and must never be rewritten by the running app.",
+      "docs_ref": "specs/01 sections 4 and 16",
+      "source": "specs/01-architecture.md section 4 directory ownership"
+    },
+    {
+      "id": "app-tools",
+      "kind": "app-owned",
+      "platforms": ["any"],
+      "pattern": "tools",
+      "pattern_base": "app_root",
+      "match": "prefix",
+      "reads_forbidden": false,
+      "denied_operations": ["write", "out", "upload", "mkdir", "delete", "cwd"],
+      "reason": "Frozen capabilities generator and glossary source (tools/data/glossary.mjs). The overlay mechanism exists precisely so that nobody needs to edit this tree.",
+      "docs_ref": "specs/01 section 4; specs/06 section 1",
+      "source": "specs/06-tooltip-glossary.md section 1 (frozen input, mutable: no)"
+    },
+    {
+      "id": "app-opencode",
+      "kind": "app-owned",
+      "platforms": ["any"],
+      "pattern": ".opencode",
+      "pattern_base": "app_root",
+      "match": "prefix",
+      "reads_forbidden": true,
+      "denied_operations": ["write", "out", "upload", "mkdir", "delete", "cwd"],
+      "reason": "Agent and subagent definitions plus harness configuration. No server surface needs them, so reads are refused as well as writes.",
+      "docs_ref": "specs/01 section 4",
+      "source": "specs/01-architecture.md section 4 directory ownership"
+    },
+    {
+      "id": "app-kanban",
+      "kind": "app-owned",
+      "platforms": ["any"],
+      "pattern": "kanban",
+      "pattern_base": "app_root",
+      "match": "prefix",
+      "reads_forbidden": false,
+      "denied_operations": ["write", "out", "upload", "mkdir", "delete", "cwd"],
+      "reason": "Board state owned by spec-architect and the orchestrator; specs/07 section 10 forbids any test from writing into kanban/.",
+      "docs_ref": "specs/01 section 4; specs/07 section 10",
+      "source": "specs/07-security-and-testing.md section 10"
+    },
+    {
+      "id": "app-kanban-md",
+      "kind": "app-owned",
+      "platforms": ["any"],
+      "pattern": "KANBAN.md",
+      "pattern_base": "app_root",
+      "match": "exact",
+      "reads_forbidden": false,
+      "denied_operations": ["write", "out", "upload", "mkdir", "delete", "cwd"],
+      "reason": "Human-readable board at the app root; same ownership rule as kanban/.",
+      "docs_ref": "specs/01 section 4; specs/07 section 10",
+      "source": "specs/07-security-and-testing.md section 10"
+    },
+    {
+      "id": "system-win-windows",
+      "kind": "system",
+      "platforms": ["win32"],
+      "pattern": "C:\\Windows",
+      "pattern_base": "absolute",
+      "match": "prefix",
+      "reads_forbidden": true,
+      "denied_operations": ["write", "out", "upload", "mkdir", "delete", "cwd"],
+      "reason": "OS directory: never a valid allowlisted root and never a browse target. The prefix match also covers C:\\Windows\\System32, the traversal target used by the boundary test in specs/07 section 10.3.",
+      "docs_ref": "specs/07 sections 2 and 10.3",
+      "source": "specs/07-security-and-testing.md section 10.3"
+    },
+    {
+      "id": "system-win-program-files",
+      "kind": "system",
+      "platforms": ["win32"],
+      "pattern": "C:\\Program Files",
+      "pattern_base": "absolute",
+      "match": "prefix",
+      "reads_forbidden": true,
+      "denied_operations": ["write", "out", "upload", "mkdir", "delete", "cwd"],
+      "reason": "OS install directory: never a valid allowlisted root and never a browse target.",
+      "docs_ref": "specs/07 section 2",
+      "source": "specs/07-security-and-testing.md section 2 (explicit allowlist only, no drive roots)"
+    },
+    {
+      "id": "system-win-program-files-x86",
+      "kind": "system",
+      "platforms": ["win32"],
+      "pattern": "C:\\Program Files (x86)",
+      "pattern_base": "absolute",
+      "match": "prefix",
+      "reads_forbidden": true,
+      "denied_operations": ["write", "out", "upload", "mkdir", "delete", "cwd"],
+      "reason": "OS install directory: never a valid allowlisted root and never a browse target.",
+      "docs_ref": "specs/07 section 2",
+      "source": "specs/07-security-and-testing.md section 2"
+    },
+    {
+      "id": "system-win-programdata",
+      "kind": "system",
+      "platforms": ["win32"],
+      "pattern": "C:\\ProgramData",
+      "pattern_base": "absolute",
+      "match": "prefix",
+      "reads_forbidden": true,
+      "denied_operations": ["write", "out", "upload", "mkdir", "delete", "cwd"],
+      "reason": "OS shared data directory: never a valid allowlisted root and never a browse target.",
+      "docs_ref": "specs/07 section 2",
+      "source": "specs/07-security-and-testing.md section 2"
+    },
+    {
+      "id": "system-win-systemroot-env",
+      "kind": "system",
+      "platforms": ["win32"],
+      "pattern": "SYSTEMROOT",
+      "pattern_base": "env",
+      "match": "prefix",
+      "reads_forbidden": true,
+      "denied_operations": ["write", "out", "upload", "mkdir", "delete", "cwd"],
+      "reason": "Protects whatever %SYSTEMROOT% resolves to on this machine, so the C:\\Windows literal above is not the only thing standing between a traversed path and the OS. Inert when the variable is unset.",
+      "docs_ref": "specs/01 section 14 (SYSTEMROOT is in the child env allowlist); specs/07 section 10.3",
+      "source": "specs/01-architecture.md section 14; specs/07-security-and-testing.md section 10.3"
+    },
+    {
+      "id": "system-linux-etc",
+      "kind": "system",
+      "platforms": ["linux"],
+      "pattern": "/etc",
+      "pattern_base": "absolute",
+      "match": "prefix",
+      "reads_forbidden": true,
+      "denied_operations": ["write", "out", "upload", "mkdir", "delete", "cwd"],
+      "reason": "OS configuration directory: never a valid allowlisted root and never a browse target; the prefix match covers /etc/passwd, the traversal target used by the boundary test in specs/07 section 10.3.",
+      "docs_ref": "specs/07 sections 2 and 10.3",
+      "source": "specs/07-security-and-testing.md section 10.3"
+    },
+    {
+      "id": "system-linux-proc",
+      "kind": "system",
+      "platforms": ["linux"],
+      "pattern": "/proc",
+      "pattern_base": "absolute",
+      "match": "prefix",
+      "reads_forbidden": true,
+      "denied_operations": ["write", "out", "upload", "mkdir", "delete", "cwd"],
+      "reason": "Kernel pseudo-filesystem: never a valid allowlisted root and never a browse target.",
+      "docs_ref": "specs/07 section 2",
+      "source": "specs/07-security-and-testing.md section 2"
+    },
+    {
+      "id": "system-linux-sys",
+      "kind": "system",
+      "platforms": ["linux"],
+      "pattern": "/sys",
+      "pattern_base": "absolute",
+      "match": "prefix",
+      "reads_forbidden": true,
+      "denied_operations": ["write", "out", "upload", "mkdir", "delete", "cwd"],
+      "reason": "Kernel pseudo-filesystem: never a valid allowlisted root and never a browse target.",
+      "docs_ref": "specs/07 section 2",
+      "source": "specs/07-security-and-testing.md section 2"
+    },
+    {
+      "id": "system-linux-dev",
+      "kind": "system",
+      "platforms": ["linux"],
+      "pattern": "/dev",
+      "pattern_base": "absolute",
+      "match": "prefix",
+      "reads_forbidden": true,
+      "denied_operations": ["write", "out", "upload", "mkdir", "delete", "cwd"],
+      "reason": "Device nodes: never a valid allowlisted root and never a browse target.",
+      "docs_ref": "specs/07 section 2",
+      "source": "specs/07-security-and-testing.md section 2"
+    },
+    {
+      "id": "system-linux-boot",
+      "kind": "system",
+      "platforms": ["linux"],
+      "pattern": "/boot",
+      "pattern_base": "absolute",
+      "match": "prefix",
+      "reads_forbidden": true,
+      "denied_operations": ["write", "out", "upload", "mkdir", "delete", "cwd"],
+      "reason": "Boot artifacts: never a valid allowlisted root and never a browse target.",
+      "docs_ref": "specs/07 section 2",
+      "source": "specs/07-security-and-testing.md section 2"
+    },
+    {
+      "id": "system-linux-usr",
+      "kind": "system",
+      "platforms": ["linux"],
+      "pattern": "/usr",
+      "pattern_base": "absolute",
+      "match": "prefix",
+      "reads_forbidden": true,
+      "denied_operations": ["write", "out", "upload", "mkdir", "delete", "cwd"],
+      "reason": "OS program and library tree: never a valid allowlisted root and never a browse target.",
+      "docs_ref": "specs/07 section 2",
+      "source": "specs/07-security-and-testing.md section 2"
+    },
+    {
+      "id": "system-linux-bin",
+      "kind": "system",
+      "platforms": ["linux"],
+      "pattern": "/bin",
+      "pattern_base": "absolute",
+      "match": "prefix",
+      "reads_forbidden": true,
+      "denied_operations": ["write", "out", "upload", "mkdir", "delete", "cwd"],
+      "reason": "OS binaries: never a valid allowlisted root and never a browse target.",
+      "docs_ref": "specs/07 section 2",
+      "source": "specs/07-security-and-testing.md section 2"
+    },
+    {
+      "id": "system-linux-sbin",
+      "kind": "system",
+      "platforms": ["linux"],
+      "pattern": "/sbin",
+      "pattern_base": "absolute",
+      "match": "prefix",
+      "reads_forbidden": true,
+      "denied_operations": ["write", "out", "upload", "mkdir", "delete", "cwd"],
+      "reason": "OS system binaries: never a valid allowlisted root and never a browse target.",
+      "docs_ref": "specs/07 section 2",
+      "source": "specs/07-security-and-testing.md section 2"
+    },
+    {
+      "id": "system-linux-lib",
+      "kind": "system",
+      "platforms": ["linux"],
+      "pattern": "/lib",
+      "pattern_base": "absolute",
+      "match": "prefix",
+      "reads_forbidden": true,
+      "denied_operations": ["write", "out", "upload", "mkdir", "delete", "cwd"],
+      "reason": "OS libraries: never a valid allowlisted root and never a browse target. /lib64 is a sibling directory on glibc layouts and is NOT covered by this prefix, so a resolver that must also deny it needs its own entry.",
+      "docs_ref": "specs/07 section 2",
+      "source": "specs/07-security-and-testing.md section 2"
+    }
+  ],
+  "dynamic_sources": [
+    {
+      "id": "geomeshy-repo-env",
+      "env_var": "GEOMESHY_REPO",
+      "applies_when": "the variable is set and non-empty",
+      "treated_as": "prefix",
+      "reads_forbidden": false,
+      "denied_operations": ["write", "out", "upload", "mkdir", "delete", "cwd"],
+      "reason": "specs/01 section 11 step 5 protects the resolved GEOMESHY_REPO even when its canonical path is not one of the geomeshy-clone patterns above, so pointing the variable at a different clone cannot reopen writes.",
+      "docs_ref": "specs/01 section 11"
+    }
+  ],
+  "explicitly_not_protected": [
+    {
+      "path": ".3dcp/",
+      "reason": "App-owned runtime state (jobs, registry, secrets, uploads, cache, exports, logs), written by design.",
+      "docs_ref": "specs/01 section 15"
+    },
+    {
+      "path": "workspace/",
+      "reason": "App-owned, gitignored test corpus and intended default output root.",
+      "docs_ref": "docs/environment-log.md section 7"
+    },
+    {
+      "path": "user-allowlisted writable roots",
+      "reason": "Job --out, uploads and drafted model files land here by design; the writable flag and the output-path policy govern them.",
+      "docs_ref": "specs/01 section 10.4; specs/03 section 1"
+    },
+    {
+      "path": "app source and test trees (server/, web/, shared/, tests/, reviews/)",
+      "reason": "Not listed: this file is the running server's filesystem policy, and specs/01 section 15 already forbids the app from writing anywhere except .3dcp/, writable roots and a confirmed export target.",
+      "docs_ref": "specs/01 sections 4 and 15"
+    },
+    {
+      "path": "app_root/.git",
+      "reason": "Deliberately not read-denied: the clone detection of specs/01 section 11 step 5 inspects .git markers inside candidate clone paths, and denying reads on VCS metadata would break that detection.",
+      "docs_ref": "specs/01 section 11"
+    },
+    {
+      "path": "OpenCode config targets (OPENCODE_PROJECT_CONFIG, OPENCODE_GLOBAL_CONFIG, ~/.config/opencode/opencode.jsonc)",
+      "reason": "Deliberately not write-denied: export is governed by specs/05 section 6 (diff preview, backup, expected_sha256, acknowledge_global_write for the global file). Denying it here would make the exporter's protected_path block reason unreachable.",
+      "docs_ref": "specs/05 sections 6.1 and 6.4"
+    },
+    {
+      "path": "temporary directories (TMPDIR, TEMP, TMP)",
+      "reason": "Deliberately unprotected: specs/07 section 10 requires fixtures to be copied into a temp directory, and the integration and security suites register that temp directory as a writable root.",
+      "docs_ref": "specs/07 section 10"
+    }
+  ],
+  "contract_gaps": [
+    {
+      "id": "read-forbidden-error-code-and-coverage",
+      "status": "open",
+      "detail": "specs/01 section 5 freezes the error-code set and has no dedicated code for a denied read, and specs/07 section 10.3 lists no boundary case for a read into a reads_forbidden entry.",
+      "chosen_behaviour": "A read into a reads_forbidden entry returns 403 protected_path, the same code as a denied write, and the path cannot be registered as a root.",
+      "required_change": "A specs/07 section 10.3 row plus a test in the security suite, added through the specs/01 section 16 change-control process, before this behaviour is treated as contract-complete.",
+      "until_then": "Builders must implement the chosen behaviour and QA must add the negative test; the shipped entries keep reads_forbidden true only where the server needs nothing from the tree (.opencode, system directories)."
+    }
+  ]
+}

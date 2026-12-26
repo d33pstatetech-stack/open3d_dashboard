@@ -1,0 +1,47 @@
+geomeshy — the 3D geometry engine built for AI agents
+
+USAGE
+  geomeshy build <model.geo|model.rhai>... [--out DIR]
+      Build models: GLB/OBJ/STL, HTML viewer, PNG contact sheet, JSON checks.
+  geomeshy skin <model.rhai> -o <file.glb>
+      Export a bind skeleton, vertex weights and optional build_animations() clips.
+  geomeshy eval <expression> -o <file.glb|obj|stl> [--png FILE]
+      Evaluate a one-off expression, e.g. 'box(1, 0.6, 0.08).named("plate")'.
+  geomeshy render <model.geo|model.rhai> -o <file.png> [--view NAME|YAW,PITCH] [--size W[xH]]
+                  [--style studio|toon|toon-advanced] [--sun X,Y,Z] [--bg R,G,B]
+                  [--line 0..4] [--ink 0..1] (toon-advanced controls)
+                  [--preset dark-fantasy] [--pixel-scale 1..8]
+  geomeshy showcase <actor.geo|rhai> <scene.geo|rhai> -o <file.png> [--pixel-scale 1..8]
+      One horizontal strip: front, side, back, three-quarter and game view.
+  geomeshy beauty <model.geo|model.rhai> -o <file.png> [--yaw D] [--pitch D] [--size WxH] [--device cpu|gpu]
+      PBR presentation shot via headless Chrome/Edge (GEOMESHY_BROWSER).
+      Also takes a .glb, for example a baked one, and shows its textures.
+  geomeshy run <dir> init <plan.json>
+  geomeshy run <dir> candidate <model.geo|model.rhai> [--change PART]... [--remove PART]...
+  geomeshy run <dir> accept|reject <evidence>
+  geomeshy run <dir> status|finish|studio
+  geomeshy compare <before.json> <after.json> [--allow-change P]... [--allow-removal P]...
+                   [--min-triangle-ratio R] [--out FILE]
+  geomeshy critic <reference.png> <candidate.png> [--view NAME] [--landmarks FILE]
+  geomeshy look <model.geo|model.rhai> -o <file.png> [--views A,B] [--angle YAW,PITCH]... [--focus PART] [--size N]
+      Fast contact sheet without exports. --focus zooms on matching parts.
+  geomeshy photo <model.geo|model.rhai> -o <file.png> [--yaw D] [--pitch D] [--size WxH] [--samples N]
+                 [--zoom K] [--fov D] [--bg R,G,B] [--sun X,Y,Z] [--exposure K] [--object NAME] [--focus PART] [--no-floor]
+      Presentation render on the CPU: soft shadows, sky light, metals, glow.
+  geomeshy turntable <model.geo|model.rhai> -o <file.gif> [--frames N] [--seconds S] [photo options]
+      Looping GIF of the model turning.
+  geomeshy vary <model.rhai> -o <sheet.png> --set NAME=A,B,C|LOW..HIGH ... [--count N] [photo options]
+      Build many versions at once and compare them on one sheet. The script marks
+      its knobs with vary("name", default). Lists are combined; ranges are sampled.
+  geomeshy uv <model.geo|model.rhai> -o <layout.png> [--size N] [--padding N] [--hard-angle D] [--max-stretch K]
+      Automatic UV atlas: saves the layout and prints its quality report.
+  geomeshy bake <model.geo|model.rhai> [--out DIR] [--size N] [--maps color,ao,normal] [--remove-hidden]
+                [--ao-in-color] [--rays N] [--ao-distance M] [--cage M] [--samples 1..4] [uv options]
+      Textured GLB plus PNG maps, UV layout and report. The normal map needs a
+      detailed version of the model in the same file: fn build_high().
+  geomeshy api [TEXT]
+      Exact signatures of the script API, all of it or what matches TEXT.
+  geomeshy tools [--query TEXT]
+      Discover native Rhai capabilities, source locations and example recipes.
+  geomeshy mcp --workspace <dir> [--allow-build]
+  geomeshy --version | --help

@@ -1,0 +1,37 @@
+### critic without landmarks (baseline)
+{
+  "view": "front",
+  "metrics": {
+    "iou": 1.0,
+    "missing_fraction": 0.0,
+    "extra_fraction": 0.0
+  },
+  "landmarks": {},
+  "issues": [],
+  "requires_visual_review": true
+}
+exit=0
+
+### critic with landmark OBJECTS (name -> [x,y])
+{
+  "view": "front",
+  "metrics": {
+    "iou": 1.0,
+    "missing_fraction": 0.0,
+    "extra_fraction": 0.0
+  },
+  "landmarks": {
+    "chin": 0.010000000000000009
+  },
+  "issues": [],
+  "requires_visual_review": true
+}
+exit=0
+
+### critic with landmark ARRAYS
+error: landmarks must be objects
+exit=2
+
+### critic with mismatched landmark keys
+error: landmark names must match
+exit=2

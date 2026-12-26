@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Bad · GeoMeshy</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+html,body{margin:0;height:100%;background:#24201c;color:#efe4c8;font:14px system-ui,sans-serif}
+#info{position:fixed;left:14px;top:12px;pointer-events:none}
+#info b{font-size:17px} #info span{opacity:.7}
+</style>
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.170.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.170.0/examples/jsm/"}}</script>
+</head><body>
+<div id="info"><b>Bad</b><br><span>12 triangles · drag to orbit · scroll to zoom</span></div>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+const r=new THREE.WebGLRenderer({antialias:true});r.setPixelRatio(devicePixelRatio);
+r.setSize(innerWidth,innerHeight);document.body.appendChild(r.domElement);
+const s=new THREE.Scene();s.background=new THREE.Color(0x24201c);
+const c=new THREE.PerspectiveCamera(35,innerWidth/innerHeight,0.01,100);
+s.add(new THREE.HemisphereLight(0xfff4e0,0x403020,1.6));
+const d=new THREE.DirectionalLight(0xffffff,2.2);d.position.set(-2,3,3);s.add(d);
+const g=new THREE.GridHelper(4,40,0x6a5a48,0x3a3028);s.add(g);
+const o=new OrbitControls(c,r.domElement);o.enableDamping=true;
+const clock=new THREE.Clock();let mixer=null;
+const bin=Uint8Array.from(atob("Z2xURgIAAAAsCAAAAAMAAEpTT057ImFzc2V0Ijp7InZlcnNpb24iOiIyLjAiLCJnZW5lcmF0b3IiOiJHZW9NZXNoeSJ9LCJzY2VuZSI6MCwic2NlbmVzIjpbeyJub2RlcyI6WzBdfV0sIm5vZGVzIjpbeyJtZXNoIjowLCJuYW1lIjoiYiJ9XSwibWVzaGVzIjpbeyJuYW1lIjoiYiIsImV4dHJhcyI6eyJzbW9vdGgiOmZhbHNlfSwicHJpbWl0aXZlcyI6W3siYXR0cmlidXRlcyI6eyJQT1NJVElPTiI6MCwiTk9STUFMIjoxLCJDT0xPUl8wIjoyfSwibWF0ZXJpYWwiOjB9XX1dLCJtYXRlcmlhbHMiOlt7InBick1ldGFsbGljUm91Z2huZXNzIjp7Im1ldGFsbGljRmFjdG9yIjowLjAsInJvdWdobmVzc0ZhY3RvciI6MC44NX19XSwiYnVmZmVycyI6W3siYnl0ZUxlbmd0aCI6MTI5Nn1dLCJidWZmZXJWaWV3cyI6W3siYnVmZmVyIjowLCJieXRlT2Zmc2V0IjowLCJieXRlTGVuZ3RoIjo0MzJ9LHsiYnVmZmVyIjowLCJieXRlT2Zmc2V0Ijo0MzIsImJ5dGVMZW5ndGgiOjQzMn0seyJidWZmZXIiOjAsImJ5dGVPZmZzZXQiOjg2NCwiYnl0ZUxlbmd0aCI6NDMyfV0sImFjY2Vzc29ycyI6W3siYnVmZmVyVmlldyI6MCwiY29tcG9uZW50VHlwZSI6NTEyNiwiY291bnQiOjM2LCJ0eXBlIjoiVkVDMyIsIm1pbiI6Wy0wLjUsMC4wLC0wLjVdLCJtYXgiOlswLjUsMS4wLDAuNV19LHsiYnVmZmVyVmlldyI6MSwiY29tcG9uZW50VHlwZSI6NTEyNiwiY291bnQiOjM2LCJ0eXBlIjoiVkVDMyJ9LHsiYnVmZmVyVmlldyI6MiwiY29tcG9uZW50VHlwZSI6NTEyNiwiY291bnQiOjM2LCJ0eXBlIjoiVkVDMyJ9XX0gICAQBQAAQklOAAAAAL8AAAAAAAAAvwAAAD8AAIA/AAAAvwAAAD8AAAAAAAAAvwAAAL8AAAAAAAAAvwAAAL8AAIA/AAAAvwAAAD8AAIA/AAAAvwAAAL8AAAAAAAAAPwAAAD8AAAAAAAAAPwAAAD8AAIA/AAAAPwAAAL8AAAAAAAAAPwAAAD8AAIA/AAAAPwAAAL8AAIA/AAAAPwAAAL8AAAAAAAAAvwAAAD8AAAAAAAAAvwAAAD8AAAAAAAAAPwAAAL8AAAAAAAAAvwAAAD8AAAAAAAAAPwAAAL8AAAAAAAAAPwAAAL8AAIA/AAAAvwAAAL8AAIA/AAAAPwAAAD8AAIA/AAAAPwAAAL8AAIA/AAAAvwAAAD8AAIA/AAAAPwAAAD8AAIA/AAAAvwAAAL8AAAAAAAAAvwAAAL8AAAAAAAAAPwAAAL8AAIA/AAAAPwAAAL8AAAAAAAAAvwAAAL8AAIA/AAAAPwAAAL8AAIA/AAAAvwAAAD8AAAAAAAAAvwAAAD8AAIA/AAAAvwAAAD8AAIA/AAAAPwAAAD8AAAAAAAAAvwAAAD8AAIA/AAAAPwAAAD8AAAAAAAAAPwAAAAAAAAAAAACAvwAAAAAAAAAAAACAvwAAAAAAAAAAAACAvwAAAAAAAAAAAACAvwAAAAAAAAAAAACAvwAAAAAAAAAAAACAvwAAAAAAAAAAAACAPwAAAAAAAAAAAACAPwAAAAAAAAAAAACAPwAAAAAAAAAAAACAPwAAAAAAAAAAAACAPwAAAAAAAAAAAACAPwAAAAAAAIC/AAAAAAAAAAAAAIC/AAAAAAAAAAAAAIC/AAAAAAAAAAAAAIC/AAAAAAAAAAAAAIC/AAAAAAAAAAAAAIC/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAgL8AAAAAAAAAAAAAgL8AAAAAAAAAAAAAgL8AAAAAAAAAAAAAgL8AAAAAAAAAAAAAgL8AAAAAAAAAAAAAgL8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAAFWwHD9VsBw/VbAcP1WwHD9VsBw/VbAcP1WwHD9VsBw/VbAcP1WwHD9VsBw/VbAcP1WwHD9VsBw/VbAcP1WwHD9VsBw/VbAcP1WwHD9VsBw/VbAcP1WwHD9VsBw/VbAcP1WwHD9VsBw/VbAcP1WwHD9VsBw/VbAcP1WwHD9VsBw/VbAcP1WwHD9VsBw/VbAcP1WwHD9VsBw/VbAcP1WwHD9VsBw/VbAcP1WwHD9VsBw/VbAcP1WwHD9VsBw/VbAcP1WwHD9VsBw/VbAcP1WwHD9VsBw/VbAcP1WwHD9VsBw/VbAcP1WwHD9VsBw/VbAcP1WwHD9VsBw/VbAcP1WwHD9VsBw/VbAcP1WwHD9VsBw/VbAcP1WwHD9VsBw/VbAcP1WwHD9VsBw/VbAcP1WwHD9VsBw/VbAcP1WwHD9VsBw/VbAcP1WwHD9VsBw/VbAcP1WwHD9VsBw/VbAcP1WwHD9VsBw/VbAcP1WwHD9VsBw/VbAcP1WwHD9VsBw/VbAcP1WwHD9VsBw/VbAcP1WwHD9VsBw/VbAcP1WwHD9VsBw/VbAcP1WwHD9VsBw/VbAcPw=="),ch=>ch.charCodeAt(0)).buffer;
+new GLTFLoader().parse(bin,'',gl=>{
+  gl.scene.traverse(m=>{if(m.isMesh&&m.geometry.attributes.color){m.material.vertexColors=true;}});
+  s.add(gl.scene);
+  if(gl.animations.length){mixer=new THREE.AnimationMixer(gl.scene);mixer.clipAction(gl.animations[0]).play();}
+  const b=new THREE.Box3().setFromObject(gl.scene),z=b.getSize(new THREE.Vector3()),m=b.getCenter(new THREE.Vector3());
+  o.target.copy(m);c.position.set(m.x+z.y*1.1,m.y+z.y*0.3,m.z+z.y*1.9);o.update();
+});
+addEventListener('resize',()=>{c.aspect=innerWidth/innerHeight;c.updateProjectionMatrix();r.setSize(innerWidth,innerHeight);});
+(function f(){requestAnimationFrame(f);if(mixer)mixer.update(clock.getDelta());o.update();r.render(s,c);})();
+</script></body></html>

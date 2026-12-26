@@ -1,0 +1,115 @@
+{
+  "triangles": 36,
+  "size_m": {
+    "width": 0.6,
+    "height": 1.0,
+    "depth": 0.5
+  },
+  "ground_y": 0.0,
+  "open_edges": 0,
+  "nonmanifold_edges": 0,
+  "parts": 3,
+  "degenerate_tris": 0,
+  "colors": 3,
+  "checks": {
+    "height": {
+      "value": 1.0,
+      "range": [
+        0.8,
+        1.2
+      ],
+      "ok": true
+    }
+  },
+  "quality": {
+    "schema": 2,
+    "components": {
+      "arm": {
+        "triangles": 12,
+        "bounds_m": [
+          [
+            -0.1,
+            0.2,
+            -0.1
+          ],
+          [
+            0.1,
+            0.8,
+            0.1
+          ]
+        ],
+        "size_m": {
+          "width": 0.2,
+          "height": 0.6,
+          "depth": 0.2
+        },
+        "connected_components": 1,
+        "open_edges": 0,
+        "nonmanifold_edges": 0,
+        "degenerate_tris": 0,
+        "fingerprint": "785edc2f8bbebd410a4710611f32c5c0a998b06f06c128ba6573113904fda669",
+        "smooth": false,
+        "metal": false,
+        "glow": false
+      },
+      "base": {
+        "triangles": 12,
+        "bounds_m": [
+          [
+            -0.3,
+            0.0,
+            -0.25
+          ],
+          [
+            0.3,
+            0.2,
+            0.25
+          ]
+        ],
+        "size_m": {
+          "width": 0.6,
+          "height": 0.2,
+          "depth": 0.5
+        },
+        "connected_components": 1,
+        "open_edges": 0,
+        "nonmanifold_edges": 0,
+        "degenerate_tris": 0,
+        "fingerprint": "f58ea89a2c1abbcec696af6eb5058a379cff64dfddcc383d051b1e379eaa5f19",
+        "smooth": false,
+        "metal": false,
+        "glow": false
+      },
+      "claw": {
+        "triangles": 12,
+        "bounds_m": [
+          [
+            -0.175,
+            0.8,
+            -0.1
+          ],
+          [
+            0.175,
+            1.0,
+            0.1
+          ]
+        ],
+        "size_m": {
+          "width": 0.35,
+          "height": 0.2,
+          "depth": 0.2
+        },
+        "connected_components": 1,
+        "open_edges": 0,
+        "nonmanifold_edges": 0,
+        "degenerate_tris": 0,
+        "fingerprint": "ba4b6b26444d1936890ba57ee93b42e8582e9d187ffcec6b1cddc442195e07d3",
+        "smooth": false,
+        "metal": false,
+        "glow": false
+      }
+    }
+  },
+  "asset_exports": {},
+  "build_seconds": 0.0
+}

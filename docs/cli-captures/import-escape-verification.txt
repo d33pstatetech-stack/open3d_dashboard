@@ -1,0 +1,28 @@
+### 1. relative import with .. that leaves the model directory
+model.rhai: 12 tris, {"width":1.0,"height":1.0,"depth":1.0}, parts=1, open_edges=0, checks=OK -> /tmp/rhiescape/out1
+exit=0
+--- report part names (did the outside module load?) ---
+"escaped-outside-model-dir"
+
+### 2. absolute import path
+absolute.rhai: 12 tris, {"width":1.0,"height":1.0,"depth":1.0}, parts=1, open_edges=0, checks=OK -> /tmp/rhiescape/out2
+exit=0
+"escaped-outside-model-dir"
+
+### 3. --help as a flag value (SP-12)
+geomeshy — the 3D geometry engine built for AI agents
+
+USAGE
+exit=0
+
+### 4. -h as a free-text positional
+geomeshy — the 3D geometry engine built for AI agents
+
+USAGE
+exit=0
+
+### 5. --help inside a run subcommand
+geomeshy — the 3D geometry engine built for AI agents
+
+USAGE
+exit=0

@@ -1,0 +1,27 @@
+﻿# dependencies
+node_modules/
+.pnpm-store/
+
+# build output
+dist/
+.build/
+*.tsbuildinfo
+
+# runtime state and secrets
+.3dcp/
+.env
+.env.local
+*.secret
+secrets/
+config/*.local.json
+config/state.json
+
+# app-owned working data (models and generated outputs)
+workspace/
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.log
+.idea/
+.vscode/

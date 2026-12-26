@@ -1,0 +1,35 @@
+{
+  "query": "bake",
+  "kind": "rhai_registration_source_index",
+  "note": "Signatures come from the registration source of this build. Parameters without a type accept numbers, points or colors as named; see the linked docs and example for limits.",
+  "categories": [
+    {
+      "id": "uv",
+      "purpose": "Automatic UV atlas and texture baking",
+      "function_count": 1,
+      "docs": "docs/texture-baking.md",
+      "examples": [
+        "examples/game_assets/baked_shield.rhai"
+      ],
+      "source": "crates/geomeshy-lang/src/api.rs",
+      "functions": [
+        "uv_report"
+      ]
+    }
+  ],
+  "matches": [],
+  "category_total": 1,
+  "match_total": 0,
+  "truncated": false,
+  "guides": [
+    "docs/tool-discovery.md",
+    "docs/agent-tools.md",
+    "docs/mesh-modifiers.md"
+  ],
+  "cli": [
+    "geomeshy --help",
+    "geomeshy tools",
+    "geomeshy tools --query facial_surface",
+    "geomeshy api"
+  ]
+}

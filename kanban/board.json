@@ -1,0 +1,2018 @@
+{
+  "schema_version": "1.0.0",
+  "project": "3d-control-plane",
+  "updated_at": "2026-12-26",
+  "columns": [
+    "Backlog",
+    "Ready",
+    "In Progress",
+    "In Review",
+    "Blocked",
+    "Done"
+  ],
+  "assignees": [
+    "spec-architect",
+    "backend-builder",
+    "frontend-builder",
+    "qa-tester",
+    "code-reviewer",
+    "orchestrator"
+  ],
+  "conventions": {
+    "ticket_granularity": "one subagent finishes a ticket in one session",
+    "acceptance_criteria": "each bullet is independently checkable",
+    "status_flow": "Backlog -> Ready -> In Progress -> In Review -> Done (Blocked when an external dependency is missing)",
+    "depends_on": "hard dependencies only; a ticket may not start before every dependency is Done",
+    "sources_of_truth": [
+      "specs/01-architecture.md",
+      "specs/02-geomeshy-gui.md",
+      "specs/03-file-browser-and-preview.md",
+      "specs/04-harness-and-system1.md",
+      "specs/05-mcp-skills-registry.md",
+      "specs/06-tooltip-glossary.md",
+      "specs/07-security-and-testing.md",
+      "docs/verified-geomeshy-facts.md",
+      "docs/geomeshy-capabilities.json"
+    ]
+  },
+  "tickets": [
+    {
+      "id": "GM-001",
+      "title": "Freeze architecture and API contract (specs/01-architecture.md)",
+      "status": "Done",
+      "assignee": "spec-architect",
+      "depends_on": [],
+      "artifacts": [
+        "specs/01-architecture.md"
+      ],
+      "acceptance_criteria": [
+        "Stack choice justified against this machine (Node on both hosts, no Rust on Windows, no GPU).",
+        "Directory layout and ownership table present.",
+        "Tool Adapter interface, registry, states, Add-Tool flow and blender-mcp placeholder documented.",
+        "Full endpoint list with request/response shapes, error envelope, SSE event names, job states, cancel semantics.",
+        "Validation/argv table, timeout table, env vars, binary resolution, setup states, data dir, change control present."
+      ],
+      "notes": "Includes the MCP bridge endpoint addendum (section 8.10)."
+    },
+    {
+      "id": "GM-002",
+      "title": "Write schema-driven GUI spec (specs/02-geomeshy-gui.md)",
+      "status": "Done",
+      "assignee": "spec-architect",
+      "depends_on": [
+        "GM-001"
+      ],
+      "artifacts": [
+        "specs/02-geomeshy-gui.md"
+      ],
+      "acceptance_criteria": [
+        "Tier rules stated (per-command and per-parameter rank test) including the fast-tier out-parameter trap.",
+        "Balanced tier justified by the 12-control panel budget and the 2167/2243 advanced surface.",
+        "Exact per-command parameter lists for Fast, Balanced and Advanced.",
+        "Live argv preview, reset-to-default, System 1 badges with confidence/reason and lock/override specified.",
+        "Image routes A/B/C specified with the labeling contract that never presents core GeoMeshy as image-to-3D."
+      ]
+    },
+    {
+      "id": "GM-003",
+      "title": "Write file browser and preview spec (specs/03-file-browser-and-preview.md)",
+      "status": "Done",
+      "assignee": "spec-architect",
+      "depends_on": [
+        "GM-001"
+      ],
+      "artifacts": [
+        "specs/03-file-browser-and-preview.md"
+      ],
+      "acceptance_criteria": [
+        "Root model (allowlist, canonical realpath, symlink policy, protected paths, writable flag) specified.",
+        "Per-tool and consolidated browsers with all filters specified.",
+        "Previewers specified for glb/obj/stl, png/gif plus baseline-vs-candidate, html sandbox, json pass/fail, geo/rhai read-only with untrusted warning.",
+        "Caps, download rules and acceptance criteria present."
+      ]
+    },
+    {
+      "id": "GM-004",
+      "title": "Write harness and System 1 spec (specs/04-harness-and-system1.md)",
+      "status": "Done",
+      "assignee": "spec-architect",
+      "depends_on": [
+        "GM-001"
+      ],
+      "artifacts": [
+        "specs/04-harness-and-system1.md"
+      ],
+      "acceptance_criteria": [
+        "Deterministic mode: spawn policy, structured error capture, result capture, artifact detection, log caps.",
+        "MCP bridge mode: verified tool counts, protocol, limits, session lifecycle, cancel caveat.",
+        "LLM mode: providers, server-side keys, draft contract, hallucination guard, iterate-critique-repair loop, diagnosis.",
+        "System 1: normalized contract, provider table with UNVERIFIED upstream shapes, deterministic heuristic table, runtime rules."
+      ]
+    },
+    {
+      "id": "GM-005",
+      "title": "Write MCP/skills registry and OpenCode V2 export spec (specs/05-mcp-skills-registry.md)",
+      "status": "Done",
+      "assignee": "spec-architect",
+      "depends_on": [
+        "GM-001"
+      ],
+      "artifacts": [
+        "specs/05-mcp-skills-registry.md"
+      ],
+      "acceptance_criteria": [
+        "Local/remote server field contracts with disabled (never enabled), protocol, codemode, pool, timeout object.",
+        "Permissions as an ordered array with last-match-wins, wildcard semantics, base policy, V1 name rejection.",
+        "Export: project-local default, diff preview, backup, global acknowledgement, blocked reasons, JSONC preservation.",
+        "GeoMeshy MCP pre-registered (protocol legacy, disabled) and a labelled disabled blender-mcp stub."
+      ]
+    },
+    {
+      "id": "GM-006",
+      "title": "Write tooltip and glossary contract (specs/06-tooltip-glossary.md)",
+      "status": "Done",
+      "assignee": "spec-architect",
+      "depends_on": [
+        "GM-002"
+      ],
+      "artifacts": [
+        "specs/06-tooltip-glossary.md"
+      ],
+      "acceptance_criteria": [
+        "Glossary entry contract and the five-field parameter tooltip contract specified.",
+        "tooltip_quality presentation rules (curated, doc-mined, registration-derived) and honesty rules specified.",
+        "Accessibility requirements (hover + focus, aria-describedby, Escape, fixed section order) specified.",
+        "Three-layer coverage test specified with the 100% gate and an overlay mechanism that respects the frozen tools/docs."
+      ]
+    },
+    {
+      "id": "GM-007",
+      "title": "Write security model and test matrix (specs/07-security-and-testing.md)",
+      "status": "Done",
+      "assignee": "spec-architect",
+      "depends_on": [
+        "GM-003",
+        "GM-004",
+        "GM-005"
+      ],
+      "artifacts": [
+        "specs/07-security-and-testing.md"
+      ],
+      "acceptance_criteria": [
+        "Loopback bind, Origin/CSRF, headers, app CSP, outbound allowlist specified.",
+        "Filesystem, process-spawn, untrusted-confirmation, SSRF, secret, MCP and dependency rules specified.",
+        "Test matrix with the six npm scripts and per-area cases specified, including the real geomeshy smoke and the UI smoke.",
+        "Cross-platform differences (binary, browser, process-tree kill, Node path, Playwright) documented."
+      ]
+    },
+    {
+      "id": "GM-008",
+      "title": "Produce verified GeoMeshy inputs (facts, capabilities, md index, captures)",
+      "status": "Done",
+      "assignee": "spec-architect",
+      "depends_on": [],
+      "artifacts": [
+        "docs/verified-geomeshy-facts.md",
+        "docs/geomeshy-capabilities.json",
+        "docs/geomeshy-md-index.md",
+        "docs/cli-captures/cli/"
+      ],
+      "acceptance_criteria": [
+        "Capabilities JSON validates: 18 commands, 100 CLI parameters, 1 env var, 9 constants, 7 model functions, 403 functions, 1723 options, 56 glossary terms.",
+        "Every parameter has the twelve required fields and a complete five-field tooltip.",
+        "Facts and index agree with the captured CLI output for commit e8dbc00."
+      ],
+      "notes": "Frozen inputs; nobody regenerates or edits them in this project."
+    },
+    {
+      "id": "GM-009",
+      "title": "Publish kanban board and ticket set",
+      "status": "Done",
+      "assignee": "spec-architect",
+      "depends_on": [
+        "GM-001",
+        "GM-002",
+        "GM-003",
+        "GM-004",
+        "GM-005",
+        "GM-006",
+        "GM-007"
+      ],
+      "artifacts": [
+        "KANBAN.md",
+        "kanban/board.json"
+      ],
+      "acceptance_criteria": [
+        "All six columns present and every ticket has id, title, status, assignee, depends_on and acceptance criteria.",
+        "Dependencies form a DAG with no cycles.",
+        "Granularity is one-session-per-ticket."
+      ]
+    },
+    {
+      "id": "GM-010",
+      "title": "Scaffold the server (Hono app, config, error envelope, health/meta, static serving)",
+      "status": "In Progress",
+      "assignee": "backend-builder",
+      "depends_on": [
+        "GM-001"
+      ],
+      "artifacts": [
+        "server/",
+        "shared/src/api.ts",
+        "config/.env.example"
+      ],
+      "acceptance_criteria": [
+        "App boots on 127.0.0.1:4317 by default and refuses a non-loopback host without CONTROL_PLANE_TOKEN.",
+        "GET /api/health and GET /api/meta return the documented shapes; request ids are attached to every response.",
+        "Every non-2xx response uses the frozen error envelope with a code from the frozen set.",
+        "Frozen contract types live in shared/ and are imported by both server and web.",
+        "Static SPA serving works in production mode; Vite proxy documented for dev."
+      ]
+    },
+    {
+      "id": "GM-011",
+      "title": "Capabilities loader, shape self-check and sectioned endpoint",
+      "status": "Backlog",
+      "assignee": "backend-builder",
+      "depends_on": [
+        "GM-010"
+      ],
+      "artifacts": [
+        "server/src/capabilities/"
+      ],
+      "acceptance_criteria": [
+        "Reads docs/geomeshy-capabilities.json read-only, caches it, and serves ?sections= and ?command= subsets with ETag/304 and gzip.",
+        "Startup asserts the counts in specs/01 section 7.2 and the per-parameter required fields; a violation moves the adapter to unavailable with a setup state instead of crashing.",
+        "The full document is never required by any client; omitted keys are listed in meta.omitted.",
+        "The file is never written."
+      ]
+    },
+    {
+      "id": "GM-012",
+      "title": "Adapter types, registry, built-in geomeshy adapter and disabled blender-mcp stub",
+      "status": "Backlog",
+      "assignee": "backend-builder",
+      "depends_on": [
+        "GM-010",
+        "GM-011"
+      ],
+      "artifacts": [
+        "server/src/adapters/"
+      ],
+      "acceptance_criteria": [
+        "ToolSummary matches specs/01 section 8.2 exactly.",
+        "Registry persists to .3dcp/registry/tools.json atomically and validates on load.",
+        "geomeshy adapts to the frozen capabilities document; blender-mcp registers with capabilities null and disabled, and job creation returns 409 tool_disabled.",
+        "Derived states ready/degraded/unavailable/disabled follow specs/01 section 6.3."
+      ]
+    },
+    {
+      "id": "GM-013",
+      "title": "Add-Tool registration flow (POST/PATCH/DELETE /api/tools)",
+      "status": "Backlog",
+      "assignee": "backend-builder",
+      "depends_on": [
+        "GM-012"
+      ],
+      "artifacts": [
+        "server/src/adapters/register.ts"
+      ],
+      "acceptance_criteria": [
+        "All eight manifest validation steps in specs/01 section 6.5 are enforced with 422 invalid_capabilities / 422 validation_failed and details.violations.",
+        "A capabilities URL must be https and is cached with a sha256 pin when supplied.",
+        "New adapters are stored disabled until the first green health check.",
+        "Built-in adapters cannot be deleted (409 conflict)."
+      ]
+    },
+    {
+      "id": "GM-014",
+      "title": "Binary resolution, health check and diagnostics/setup states",
+      "status": "Backlog",
+      "assignee": "backend-builder",
+      "depends_on": [
+        "GM-012"
+      ],
+      "artifacts": [
+        "server/src/adapters/resolve.ts",
+        "server/src/diagnostics.ts"
+      ],
+      "acceptance_criteria": [
+        "Resolution order follows specs/01 section 13.1 with no shell lookup; the resolved path, its source and the probed candidates are returned.",
+        "Health probe is geomeshy --version, expects exit 0 and the version regex; captured value geomeshy 0.1.0.",
+        "GET /api/diagnostics and POST /api/diagnostics/run return every documented setup state with remedy text.",
+        "A version mismatch is a warning, not a failure."
+      ]
+    },
+    {
+      "id": "GM-015",
+      "title": "Argv builder, per-type validators, cross-field table and argv-preview endpoint",
+      "status": "Backlog",
+      "assignee": "backend-builder",
+      "depends_on": [
+        "GM-011",
+        "GM-012"
+      ],
+      "artifacts": [
+        "server/src/adapters/argv.ts",
+        "server/src/validation/"
+      ],
+      "acceptance_criteria": [
+        "Every row of specs/01 sections 10.2 and 10.3 is enforced before any spawn, with 400 unknown_parameter / unknown_command and 422 validation_failed.",
+        "Switches emit no value; non-repeatable flags emit once; repeatable flags emit one pair per element in order; long flag form only.",
+        "Output paths are always explicit and inside a writable root (section 10.4); 409 no_writable_root otherwise.",
+        "POST /api/tools/:toolId/argv-preview returns the exact argv that job creation would spawn and performs no side effects."
+      ]
+    },
+    {
+      "id": "GM-016",
+      "title": "Path resolver and file roots CRUD (allowlist, realpath, symlink, protected paths)",
+      "status": "Backlog",
+      "assignee": "backend-builder",
+      "depends_on": [
+        "GM-010"
+      ],
+      "artifacts": [
+        "server/src/files/roots.ts",
+        "server/src/security/paths.ts"
+      ],
+      "acceptance_criteria": [
+        "One resolver handles every path input and implements specs/01 section 11 (rejections, realpath of the deepest existing ancestor, containment, symlink escape, protected paths, re-validation per request).",
+        "Roots CRUD enforces no-nesting and no-duplicate rules and never deletes files.",
+        "Writable defaults to false; protected roots are read-only and reject every write path with 403 protected_path.",
+        "Windows semantics covered: case-insensitive containment, reserved names, trailing dots/spaces."
+      ]
+    },
+    {
+      "id": "GM-017",
+      "title": "Job runner: spawn policy, env allowlist, timeouts, exit mapping, persistence",
+      "status": "Backlog",
+      "assignee": "backend-builder",
+      "depends_on": [
+        "GM-015",
+        "GM-016"
+      ],
+      "artifacts": [
+        "server/src/runner/"
+      ],
+      "acceptance_criteria": [
+        "spawn uses shell:false, an allowlisted env, an allowlisted cwd and stdin ignore; a static grep for shell: true finds nothing.",
+        "Timeout table from specs/01 section 12 enforced with a hard kill and state timed_out.",
+        "Exit mapping and failure_kind/details follow specs/04 section 1.3, including the schema-drift warning on unknown option.",
+        "Job state is persisted atomically per state change; steady-state concurrency respects CONTROL_PLANE_MAX_JOBS with a FIFO queue."
+      ]
+    },
+    {
+      "id": "GM-018",
+      "title": "Job store, SSE streaming and log endpoint",
+      "status": "Backlog",
+      "assignee": "backend-builder",
+      "depends_on": [
+        "GM-017"
+      ],
+      "artifacts": [
+        "server/src/runner/sse.ts",
+        "server/src/runner/store.ts"
+      ],
+      "acceptance_criteria": [
+        "SSE emits exactly the frozen event names and payloads, with monotonic ids and a 15 s ping.",
+        "after_seq/Last-Event-ID resume never duplicates a line; a terminal job replays snapshot plus done.",
+        "Logs are written to .3dcp/jobs/<id>/{stdout,stderr}.log with the documented caps and a truncation marker.",
+        "GET /api/jobs/:id/log pages the same lines from disk."
+      ]
+    },
+    {
+      "id": "GM-019",
+      "title": "Cancel, process-tree kill, orphan reaping and shutdown",
+      "status": "Backlog",
+      "assignee": "backend-builder",
+      "depends_on": [
+        "GM-017"
+      ],
+      "artifacts": [
+        "server/src/runner/kill.ts"
+      ],
+      "acceptance_criteria": [
+        "Cancel on queued marks cancelled immediately; on running it goes through cancelling and the documented terminate sequence.",
+        "Linux kills the process group (SIGTERM then SIGKILL after 5 s); Windows uses taskkill /T then /T /F.",
+        "Terminal states are final; cancel on a terminal job returns 409 job_terminal.",
+        "Shutdown terminates every live child and marks jobs interrupted; startup marks stale jobs interrupted and never kills an unknown PID."
+      ]
+    },
+    {
+      "id": "GM-020",
+      "title": "Artifact detection and artifacts endpoint",
+      "status": "Backlog",
+      "assignee": "backend-builder",
+      "depends_on": [
+        "GM-016",
+        "GM-017"
+      ],
+      "artifacts": [
+        "server/src/runner/artifacts.ts"
+      ],
+      "acceptance_criteria": [
+        "Directory outputs are polled and artifacts emitted for new or changed files, capped at 500 per job.",
+        "File outputs emit one artifact on appearance and again on change.",
+        "sha256 is computed for artifacts up to 32 MiB and null above.",
+        "Exit-1 jobs still report their artifacts."
+      ]
+    },
+    {
+      "id": "GM-021",
+      "title": "File listing: per-root, consolidated filters, tree and stat",
+      "status": "Backlog",
+      "assignee": "backend-builder",
+      "depends_on": [
+        "GM-016"
+      ],
+      "artifacts": [
+        "server/src/files/list.ts"
+      ],
+      "acceptance_criteria": [
+        "FileEntry matches the frozen shape, including kind, ext, previewable and writable.",
+        "All documented filters work, including the metadata filters checks and triangles_min/max with an unparsable_json marker instead of silent drops.",
+        "Consolidated mode omits root_id and tags every entry with root_id and tool_id plus the contributing roots list.",
+        "Default ignore list applies unless include_ignored=true; pagination defaults to 200 with a max of 1000."
+      ]
+    },
+    {
+      "id": "GM-022",
+      "title": "Preview descriptor, raw/text/download endpoints, HTML sandbox modes, write/upload/mkdir/delete",
+      "status": "Backlog",
+      "assignee": "backend-builder",
+      "depends_on": [
+        "GM-021"
+      ],
+      "artifacts": [
+        "server/src/files/preview.ts",
+        "server/src/files/write.ts"
+      ],
+      "acceptance_criteria": [
+        "PreviewDescriptor returns kind, mime, url, warnings and the verified report meta projection, with unknown JSON keys left to the raw view.",
+        "raw sets nosniff, no-store and the correct disposition; HTML responses carry the sandbox CSP by default and the network CSP only on explicit request.",
+        "write/upload/mkdir/delete enforce writable roots, size caps, reserved-name rejection and overwrite:false semantics.",
+        "No endpoint writes outside an allowlisted writable root."
+      ]
+    },
+    {
+      "id": "GM-023",
+      "title": "Images: upload, SSRF-guarded fetch, route registry and route A runner (disabled unless configured)",
+      "status": "Backlog",
+      "assignee": "backend-builder",
+      "depends_on": [
+        "GM-016"
+      ],
+      "artifacts": [
+        "server/src/images/",
+        "server/src/security/ssrf.ts"
+      ],
+      "acceptance_criteria": [
+        "All eleven SSRF rules in specs/07 section 5 are implemented, including IP pinning and per-hop redirect re-validation.",
+        "ImageRef matches the frozen shape; bytes are validated by magic number and stored under a server-generated name in .3dcp/uploads/images/.",
+        "GET /api/images/routes reports A as unavailable with the exact setup steps unless NEURAL_LAB_PYTHON/SF3D_PYTHON resolve; B and C follow the spec.",
+        "Route A execution requires confirm_untrusted, uses argv arrays and app-owned output roots, and never writes into the GeoMeshy clone."
+      ]
+    },
+    {
+      "id": "GM-024",
+      "title": "Secrets store and settings endpoints",
+      "status": "Backlog",
+      "assignee": "backend-builder",
+      "depends_on": [
+        "GM-010"
+      ],
+      "artifacts": [
+        "server/src/security/secrets.ts",
+        "server/src/settings.ts"
+      ],
+      "acceptance_criteria": [
+        "GET /api/secrets returns presence and source only; values are stored 0600 on POSIX and never logged.",
+        "Only the three documented secret names are accepted.",
+        "PATCH /api/settings accepts only the mutable subset and never persists a secret value.",
+        "Config caches holding a key are invalidated on change."
+      ]
+    },
+    {
+      "id": "GM-025",
+      "title": "MCP servers, skills, tools and permissions registry with validation and simulator",
+      "status": "Backlog",
+      "assignee": "backend-builder",
+      "depends_on": [
+        "GM-010"
+      ],
+      "artifacts": [
+        "server/src/mcp/registry.ts",
+        "server/src/mcp/permissions.ts"
+      ],
+      "acceptance_criteria": [
+        "CRUD for all four collections with stable ids; built-ins cannot be deleted.",
+        "Server entries reject enabled, a scalar timeout, a non-array command and a relative remote URL.",
+        "POST /api/mcp/permissions/validate implements every rejection and warning in specs/05 section 5.3.",
+        "The last-match simulator implements the documented wildcard, normalization and multi-resource semantics."
+      ]
+    },
+    {
+      "id": "GM-026",
+      "title": "OpenCode V2 JSONC export: targets, diff preview, apply with backup, blocked reasons",
+      "status": "Backlog",
+      "assignee": "backend-builder",
+      "depends_on": [
+        "GM-025"
+      ],
+      "artifacts": [
+        "server/src/mcp/export.ts",
+        "server/src/mcp/jsonc.ts"
+      ],
+      "acceptance_criteria": [
+        "Preview writes nothing and returns before_jsonc, after_jsonc, structured diff ops, warnings and blocked/block_reason.",
+        "Apply requires confirm and expected_sha256, writes atomically and creates a backup whose content equals the pre-write target.",
+        "Every block_reason in specs/05 section 6.4 is implemented, including ambiguous_global_config and raw_secret_detected.",
+        "Only mcp.servers, permissions and skills are touched; comments, formatting and unrelated keys survive (golden-file test)."
+      ]
+    },
+    {
+      "id": "GM-027",
+      "title": "MCP server test and MCP bridge sessions (call, cancel, events)",
+      "status": "Backlog",
+      "assignee": "backend-builder",
+      "depends_on": [
+        "GM-019",
+        "GM-025"
+      ],
+      "artifacts": [
+        "server/src/mcp/test.ts",
+        "server/src/mcp/bridge.ts"
+      ],
+      "acceptance_criteria": [
+        "A disabled entry is never spawned and returns 409 tool_disabled.",
+        "Local test spawns the command array with shell:false, performs initialize plus tools/list and terminates the child.",
+        "Bridge sessions expose exactly 4 tools without --allow-build and 12 with it, reject parent traversal in arguments, and convert image blocks to image references.",
+        "Cancel terminates the child; whether GeoMeshy honours MCP cancellation notifications stays marked UNVERIFIED."
+      ]
+    },
+    {
+      "id": "GM-028",
+      "title": "System 1: normalized contract, deterministic heuristic, provider adapters, decide and suggest-params",
+      "status": "Backlog",
+      "assignee": "backend-builder",
+      "depends_on": [
+        "GM-024"
+      ],
+      "artifacts": [
+        "server/src/system1/"
+      ],
+      "acceptance_criteria": [
+        "SystemOneResponse invariants hold (result types per kind, yes+no=1, ranges).",
+        "The heuristic is pure and reproduces every value in the specs/04 section 4.4 table, with the not-auto-settable rejections.",
+        "Every non-heuristic provider is disabled unless configured, and any provider error or timeout falls back with fallback_used true and a code-only warning.",
+        "Provider field maps ship with verified: false and the verification note."
+      ]
+    },
+    {
+      "id": "GM-029",
+      "title": "LLM provider layer and config endpoints (keys server-side only)",
+      "status": "Backlog",
+      "assignee": "backend-builder",
+      "depends_on": [
+        "GM-024"
+      ],
+      "artifacts": [
+        "server/src/llm/providers.ts"
+      ],
+      "acceptance_criteria": [
+        "Supports openai-compatible, openrouter, anthropic and llama-cpp, plus none which returns 409 llm_unconfigured.",
+        "Config endpoints never echo a key and report key_present plus key_source only.",
+        "Keys never reach a child process env, a job record or a log line.",
+        "Prompts are built only from verified sources listed in specs/04 section 3.2."
+      ]
+    },
+    {
+      "id": "GM-030",
+      "title": "LLM draft with hallucination guard and route B image references",
+      "status": "Backlog",
+      "assignee": "backend-builder",
+      "depends_on": [
+        "GM-022",
+        "GM-029"
+      ],
+      "artifacts": [
+        "server/src/llm/draft.ts"
+      ],
+      "acceptance_criteria": [
+        "Draft writes through the file API with overwrite:false and returns file, content, rationale, warnings and usage.",
+        "Every Rhai call is checked against the 403 script_api functions and the .geo statement set; an unknown call returns 422 with details.unknown_calls and writes nothing.",
+        "Image references are passed as visual references with the boundary sentence; no image ever reaches a geomeshy argv.",
+        "The prompt includes the script_api preamble, the model contract and the .geo grammar."
+      ]
+    },
+    {
+      "id": "GM-031",
+      "title": "LLM critique and diagnosis endpoints",
+      "status": "Backlog",
+      "assignee": "backend-builder",
+      "depends_on": [
+        "GM-018",
+        "GM-029"
+      ],
+      "artifacts": [
+        "server/src/llm/critique.ts",
+        "server/src/llm/diagnose.ts"
+      ],
+      "acceptance_criteria": [
+        "Diagnose consumes job argv, exit code, failure_kind, details, the report JSON and the capped model source.",
+        "Proposals carry patch and/or argv_hint and are never applied automatically.",
+        "A proposal naming a flag absent from the capabilities document for that command is rejected with details.unknown_flags.",
+        "The stale STYLE error string is not treated as proof that toon-advanced is invalid."
+      ]
+    },
+    {
+      "id": "GM-032",
+      "title": "LLM iterate session: draft, build, read PNG plus report, critique, repair, compare",
+      "status": "Backlog",
+      "assignee": "backend-builder",
+      "depends_on": [
+        "GM-019",
+        "GM-030",
+        "GM-031"
+      ],
+      "artifacts": [
+        "server/src/llm/iterate.ts"
+      ],
+      "acceptance_criteria": [
+        "Each iteration writes iter_NN_<slug>.<ext>, builds it with an explicit out path, reads <stem>.png and <stem>.json, critiques, and repairs.",
+        "compare runs against the baseline report with the documented flags and requires quality.schema 2 on both sides.",
+        "Session SSE emits the frozen event names; cancel stops after the current job.",
+        "Budgets (max_iterations 8, max_wall_ms, per-call tokens) are enforced and every write and geomeshy call goes through the existing APIs."
+      ]
+    },
+    {
+      "id": "GM-033",
+      "title": "Security hardening pass: Origin/CSRF, headers, app CSP, caps, log redaction",
+      "status": "Backlog",
+      "assignee": "backend-builder",
+      "depends_on": [
+        "GM-017",
+        "GM-022"
+      ],
+      "artifacts": [
+        "server/src/security/"
+      ],
+      "acceptance_criteria": [
+        "Mutating requests require application/json plus a same-origin Origin header; foreign or missing Origin returns 403.",
+        "Response headers and the app CSP match specs/07 section 1.",
+        "Body, upload, text and image caps are enforced with 413.",
+        "Log redaction removes secret values and payloads at info level; blocked security events log reason codes only."
+      ]
+    },
+    {
+      "id": "GM-040",
+      "title": "Scaffold the web app (Vite, React, TypeScript, Tailwind, api client, SSE client)",
+      "status": "In Progress",
+      "assignee": "frontend-builder",
+      "depends_on": [
+        "GM-001"
+      ],
+      "artifacts": [
+        "web/"
+      ],
+      "acceptance_criteria": [
+        "Dark developer UI, no CDN dependency, three bundled locally.",
+        "API client handles the frozen error envelope and surfaces error.code plus details.",
+        "SSE client supports resume with after_seq and Last-Event-ID.",
+        "App boots with a mocked API and renders the tool tab shell."
+      ]
+    },
+    {
+      "id": "GM-041",
+      "title": "Tool tabs, adapter status and setup-state cards, diagnostics panel",
+      "status": "Backlog",
+      "assignee": "frontend-builder",
+      "depends_on": [
+        "GM-014",
+        "GM-040"
+      ],
+      "artifacts": [
+        "web/src/features/tools/"
+      ],
+      "acceptance_criteria": [
+        "Each adapter shows state, resolved binary, version, health and setup states with remedy text.",
+        "Unavailable or disabled adapters replace the command panel with a setup card.",
+        "Diagnostics panel lists every item with severity and a link to the docs reference.",
+        "Add-Tool flow renders the full manifest form with server-side validation errors."
+      ]
+    },
+    {
+      "id": "GM-042",
+      "title": "Schema-driven command form and tier switch",
+      "status": "Backlog",
+      "assignee": "frontend-builder",
+      "depends_on": [
+        "GM-011",
+        "GM-040"
+      ],
+      "artifacts": [
+        "web/src/features/commands/"
+      ],
+      "acceptance_criteria": [
+        "Controls are generated only from the capabilities sections; no parameter literal exists in web/src outside tests.",
+        "Tier visibility follows the per-command and per-parameter rank rules, with no orphan controls for hidden commands.",
+        "Counts match the spec: Fast 4 commands / 3 parameters, Balanced 8 / 26, Advanced 18 / 100.",
+        "Each control type renders per specs/02 section 3, and unknown types never render as inputs."
+      ]
+    },
+    {
+      "id": "GM-043",
+      "title": "Tooltip and glossary rendering (Term component, five sections, accessibility)",
+      "status": "Backlog",
+      "assignee": "frontend-builder",
+      "depends_on": [
+        "GM-042"
+      ],
+      "artifacts": [
+        "web/src/components/tooltip/",
+        "web/src/lib/glossary/"
+      ],
+      "acceptance_criteria": [
+        "Five fixed sections render for every control, with the tooltip_quality honesty rules applied.",
+        "Hover and keyboard focus both open; aria-describedby resolves; Escape closes and returns focus.",
+        "Glossary terms resolve through CAP glossary plus the overlay and unknown ids fail the build.",
+        "Script options never render a numeric default or range."
+      ]
+    },
+    {
+      "id": "GM-044",
+      "title": "Live argv preview, reset-to-default, dirty tracking and validation surfacing",
+      "status": "Backlog",
+      "assignee": "frontend-builder",
+      "depends_on": [
+        "GM-015",
+        "GM-042"
+      ],
+      "artifacts": [
+        "web/src/features/commands/argv-preview.tsx"
+      ],
+      "acceptance_criteria": [
+        "The preview comes from the server endpoint, debounced, and shows argv, resolved paths, out path and warnings.",
+        "Per-field reset returns a field to flag-omitted; reset-all respects locks.",
+        "Dirty state and the pending command name are visible; validation violations render inline per param_id.",
+        "Cross-field warnings from specs/01 section 10.3 appear before submit."
+      ]
+    },
+    {
+      "id": "GM-045",
+      "title": "System 1 badges, confidence and reason, per-field lock and override",
+      "status": "Backlog",
+      "assignee": "frontend-builder",
+      "depends_on": [
+        "GM-028",
+        "GM-044"
+      ],
+      "artifacts": [
+        "web/src/features/system1/"
+      ],
+      "acceptance_criteria": [
+        "Suggestions render a badge with confidence and reason and mark the field source as system1.",
+        "Apply writes only unlocked fields; user-edited and locked fields are never overwritten.",
+        "Rejected suggestions show the reason and no value.",
+        "The footer names the provider and shows fallback_used honestly."
+      ]
+    },
+    {
+      "id": "GM-046",
+      "title": "Jobs drawer: submit, live SSE log, cancel, artifacts, exit mapping",
+      "status": "Backlog",
+      "assignee": "frontend-builder",
+      "depends_on": [
+        "GM-018",
+        "GM-040"
+      ],
+      "artifacts": [
+        "web/src/features/jobs/"
+      ],
+      "acceptance_criteria": [
+        "Streams stdout and stderr with sequence numbers and never duplicates a line after reconnect.",
+        "Shows state, failure_kind and exit code, including exit 1 with artifacts still present.",
+        "Cancel is available while running and disabled on terminal jobs.",
+        "Artifacts link to the matching previewer."
+      ]
+    },
+    {
+      "id": "GM-047",
+      "title": "File browser: per-tool view and consolidated view with filters",
+      "status": "Backlog",
+      "assignee": "frontend-builder",
+      "depends_on": [
+        "GM-021",
+        "GM-040"
+      ],
+      "artifacts": [
+        "web/src/features/files/"
+      ],
+      "acceptance_criteria": [
+        "Both modes work and every documented filter is exposed.",
+        "Breadcrumbs show root label plus relative path.",
+        "Entries show kind, size, mtime, previewable and writable, plus the producing job link when known.",
+        "Root management (add, edit, remove) lives in Settings and shows server errors verbatim."
+      ]
+    },
+    {
+      "id": "GM-048",
+      "title": "Mesh previewer (three.js glb/obj/stl): orbit, wireframe, reset camera, bounding box stats",
+      "status": "Backlog",
+      "assignee": "frontend-builder",
+      "depends_on": [
+        "GM-040"
+      ],
+      "artifacts": [
+        "web/src/features/preview/mesh/"
+      ],
+      "acceptance_criteria": [
+        "Loads glb, obj and stl from the raw endpoint with no network request to any CDN.",
+        "Orbit, pan, zoom, wireframe toggle, reset camera, fit, axes/grid and background toggles work.",
+        "Stats show triangles, vertices, bounding box min/max and size in metres with Y up.",
+        "A corrupt or oversized file shows an error card, not a blank canvas."
+      ]
+    },
+    {
+      "id": "GM-049",
+      "title": "Image and GIF previewer plus baseline-vs-candidate with Run critic",
+      "status": "Backlog",
+      "assignee": "frontend-builder",
+      "depends_on": [
+        "GM-046",
+        "GM-048"
+      ],
+      "artifacts": [
+        "web/src/features/preview/image/"
+      ],
+      "acceptance_criteria": [
+        "png, jpg, webp and gif preview with zoom, fit, 1:1, pixel dimensions and a checkerboard for transparency.",
+        "Baseline-vs-candidate offers side-by-side, blink and overlay, with the documented default pairing heuristic.",
+        "Run critic creates a critic job with the two paths and the selected view.",
+        "Critic findings render generically, labelling only the verified constants."
+      ]
+    },
+    {
+      "id": "GM-050",
+      "title": "JSON pass/fail viewer and geo/rhai read-only view with the untrusted-script warning",
+      "status": "Backlog",
+      "assignee": "frontend-builder",
+      "depends_on": [
+        "GM-047"
+      ],
+      "artifacts": [
+        "web/src/features/preview/report/",
+        "web/src/features/preview/script/"
+      ],
+      "acceptance_criteria": [
+        "Report verdict, measurements, quality components and extras render from verified keys only; unknown keys go to a raw tree.",
+        "A quality.schema other than 2 shows the compare rejection warning.",
+        "Absent optional keys are not reported as errors.",
+        "The script view is read-only, syntax highlighted, and shows the untrusted-script warning plus the .geo engine note."
+      ]
+    },
+    {
+      "id": "GM-051",
+      "title": "Sandboxed HTML previewer with the CDN warning",
+      "status": "Backlog",
+      "assignee": "frontend-builder",
+      "depends_on": [
+        "GM-022",
+        "GM-047"
+      ],
+      "acceptance_criteria": [
+        "The iframe sandbox attribute is exactly allow-scripts; no allow-same-origin or other token appears.",
+        "The CDN warning from gltf_html_safety is always visible, in both sandbox and network modes.",
+        "Network mode is opt-in per preview and shows an extra warning.",
+        "The HTML is never executed in the app origin."
+      ]
+    },
+    {
+      "id": "GM-052",
+      "title": "MCP, skills and tools panel with the ordered permissions editor and simulator",
+      "status": "Backlog",
+      "assignee": "frontend-builder",
+      "depends_on": [
+        "GM-025",
+        "GM-040"
+      ],
+      "artifacts": [
+        "web/src/features/mcp/"
+      ],
+      "acceptance_criteria": [
+        "Servers, skills and tools are editable with server-side validation surfaced inline.",
+        "The permissions editor is an ordered list with move up/down and shows that the last match wins.",
+        "The simulator shows the winning rule and the evaluated chain.",
+        "The OpenCode base policy is shown as read-only context and never written."
+      ]
+    },
+    {
+      "id": "GM-053",
+      "title": "Export diff preview modal and apply confirmation",
+      "status": "Backlog",
+      "assignee": "frontend-builder",
+      "depends_on": [
+        "GM-026",
+        "GM-052"
+      ],
+      "artifacts": [
+        "web/src/features/mcp/export/"
+      ],
+      "acceptance_criteria": [
+        "The modal shows the target path, before/after JSONC, structured ops and warnings.",
+        "Project is the default target; global requires an explicit acknowledgement checkbox and shows the absolute path.",
+        "Blocked exports show block_reason and offer no apply action.",
+        "After apply, the backup path is shown."
+      ]
+    },
+    {
+      "id": "GM-054",
+      "title": "Settings, secrets and file-root management UI",
+      "status": "Backlog",
+      "assignee": "frontend-builder",
+      "depends_on": [
+        "GM-016",
+        "GM-024",
+        "GM-040"
+      ],
+      "artifacts": [
+        "web/src/features/settings/"
+      ],
+      "acceptance_criteria": [
+        "Binary path, browser env, features, limits and roots are editable per the mutable subset.",
+        "Secrets are write-only: the UI never displays a stored value and shows only presence and source.",
+        "Root add/remove shows canonicalization results and protection status.",
+        "A non-loopback token banner appears when a token is configured."
+      ]
+    },
+    {
+      "id": "GM-055",
+      "title": "LLM harness UI: draft, diagnose and iterate session view",
+      "status": "Backlog",
+      "assignee": "frontend-builder",
+      "depends_on": [
+        "GM-030",
+        "GM-046"
+      ],
+      "artifacts": [
+        "web/src/features/llm/"
+      ],
+      "acceptance_criteria": [
+        "Draft shows the generated file, rationale and warnings, and never claims image-to-3D.",
+        "Diagnosis shows failure_kind, likely causes and proposals; a patch is applied only after an explicit confirmation.",
+        "The session view streams steps, drafts, jobs, reports and critiques, with cancel.",
+        "An unconfigured provider shows the llm-unconfigured state instead of a fake result."
+      ]
+    },
+    {
+      "id": "GM-056",
+      "title": "Image routes UI (A disabled and annotated, B reference attach, C placeholder)",
+      "status": "Backlog",
+      "assignee": "frontend-builder",
+      "depends_on": [
+        "GM-023",
+        "GM-044"
+      ],
+      "artifacts": [
+        "web/src/features/images/"
+      ],
+      "acceptance_criteria": [
+        "Route A renders disabled with the exact setup steps and requirements when undetected.",
+        "Route B attaches an uploaded or fetched image to an LLM draft as a visual reference.",
+        "Route C renders as not implemented.",
+        "Every image affordance in a GeoMeshy panel carries the comparison-or-rendering-only wording."
+      ]
+    },
+    {
+      "id": "GM-060",
+      "title": "Unit tests: validators, argv, paths, SSRF, JSONC export, permissions, System 1, redaction",
+      "status": "Backlog",
+      "assignee": "qa-tester",
+      "depends_on": [
+        "GM-015",
+        "GM-016",
+        "GM-026",
+        "GM-028"
+      ],
+      "artifacts": [
+        "tests/unit/"
+      ],
+      "acceptance_criteria": [
+        "One accept and one reject case per parameter type plus every cross-field constraint row.",
+        "Path resolver covers traversal, symlink escape, protected path, Windows semantics and post-registration symlink swap.",
+        "SSRF suite covers every blocked range, redirect re-validation, content type, size and timeout.",
+        "Export suite covers comment preservation, every block_reason, sha mismatch and backup equality.",
+        "Redaction test proves a sentinel secret never appears in a response, job record or log line."
+      ]
+    },
+    {
+      "id": "GM-061",
+      "title": "Tooltip coverage tests (schema layer, static UI layer, mutation tests)",
+      "status": "Backlog",
+      "assignee": "qa-tester",
+      "depends_on": [
+        "GM-011",
+        "GM-043"
+      ],
+      "artifacts": [
+        "tests/unit/tooltip-coverage.test.ts",
+        "tests/unit/ui-term-coverage.test.ts"
+      ],
+      "acceptance_criteria": [
+        "Verifies all 2243 parameter-like objects, the 56 required glossary ids and the overlay contract.",
+        "Fails with the offending ids when a tooltip field is blanked or shortened below 15 characters.",
+        "Static layer fails on an un-glossed CAD term or a parameter literal in web/src.",
+        "Registration-derived tooltips must carry the not-stated marker."
+      ]
+    },
+    {
+      "id": "GM-062",
+      "title": "API integration tests with a mocked runner",
+      "status": "Backlog",
+      "assignee": "qa-tester",
+      "depends_on": [
+        "GM-018",
+        "GM-019",
+        "GM-022"
+      ],
+      "artifacts": [
+        "tests/integration/"
+      ],
+      "acceptance_criteria": [
+        "Every endpoint in specs/01 section 8 is exercised for its documented success and failure shapes.",
+        "SSE order, resume without duplicates, cancel on queued/running/terminal, timeout and concurrency queueing are covered.",
+        "Every frozen error.code is produced by at least one test.",
+        "MCP bridge runs against a stub stdio server advertising 4 and 12 tools."
+      ]
+    },
+    {
+      "id": "GM-063",
+      "title": "Real geomeshy smoke test on Linux",
+      "status": "Backlog",
+      "assignee": "qa-tester",
+      "depends_on": [
+        "GM-017"
+      ],
+      "artifacts": [
+        "tests/smoke/"
+      ],
+      "acceptance_criteria": [
+        "Version, passing build, failing-check build (exit 1 with artifacts), unknown flag (exit 2), tools positional rejection, discovery JSON and api dump all assert the captured behaviour.",
+        "Fixtures are copied into a temp dir; nothing is written into the clone or docs.",
+        "A protected-path out is rejected before any spawn.",
+        "A long job streams and cancels with no surviving descendant process.",
+        "On a host without geomeshy the script reports SKIPPED explicitly and does not count as green."
+      ]
+    },
+    {
+      "id": "GM-064",
+      "title": "Security boundary test suite",
+      "status": "Backlog",
+      "assignee": "qa-tester",
+      "depends_on": [
+        "GM-022",
+        "GM-023",
+        "GM-033"
+      ],
+      "artifacts": [
+        "tests/security/"
+      ],
+      "acceptance_criteria": [
+        "Every row of specs/07 section 10.3 has a negative test returning the documented code.",
+        "Argv-injection attempts stay inside a single argv element and spawn nothing extra.",
+        "Origin and content-type enforcement is covered.",
+        "The suite asserts shell: true appears nowhere in server/."
+      ]
+    },
+    {
+      "id": "GM-065",
+      "title": "Frontend gates: typecheck, lint, build and static assertions",
+      "status": "Backlog",
+      "assignee": "qa-tester",
+      "depends_on": [
+        "GM-042",
+        "GM-048"
+      ],
+      "artifacts": [
+        "tests/frontend/"
+      ],
+      "acceptance_criteria": [
+        "npm run typecheck, npm run lint and npm run build pass.",
+        "No parameter id or flag literal exists in web/src outside tests.",
+        "The built bundle contains no CDN URL.",
+        "The iframe sandbox attribute assertion passes."
+      ]
+    },
+    {
+      "id": "GM-066",
+      "title": "Headless UI smoke test (Playwright + Chromium, Linux)",
+      "status": "Backlog",
+      "assignee": "qa-tester",
+      "depends_on": [
+        "GM-046",
+        "GM-048",
+        "GM-049",
+        "GM-050",
+        "GM-051"
+      ],
+      "artifacts": [
+        "tests/ui-smoke/"
+      ],
+      "acceptance_criteria": [
+        "Covers boot, tier counts, argv preview parity, a real build job, mesh/image/report/html previews, cancel, tooltips, file browser filters and the export modal.",
+        "Asserts zero console errors and no unexpected network request.",
+        "Reports SKIPPED explicitly when Playwright is absent."
+      ]
+    },
+    {
+      "id": "GM-067",
+      "title": "Cross-platform check: Windows degraded path, path semantics and kill stub",
+      "status": "Blocked",
+      "assignee": "qa-tester",
+      "depends_on": [
+        "GM-014",
+        "GM-019"
+      ],
+      "artifacts": [
+        "tests/cross-platform/"
+      ],
+      "acceptance_criteria": [
+        "On Windows with no geomeshy binary the app starts, shows the documented setup state and every job endpoint returns 409 tool_unavailable without spawning.",
+        "Path semantics tests run with win32 rules.",
+        "Process-tree kill is verified against a stub spawner, not against geomeshy."
+      ],
+      "notes": "Blocked for the real-binary portion: there is no Rust toolchain and no geomeshy build on the Windows host. The degraded-path and stub parts can proceed."
+    },
+    {
+      "id": "GM-070",
+      "title": "Review the spec set for invented GeoMeshy facts and contract consistency",
+      "status": "Done",
+      "assignee": "code-reviewer",
+      "depends_on": [
+        "GM-001",
+        "GM-002",
+        "GM-003",
+        "GM-004",
+        "GM-005",
+        "GM-006",
+        "GM-007",
+        "GM-009"
+      ],
+      "artifacts": [
+        "reviews/specs-review.md"
+      ],
+      "acceptance_criteria": [
+        "Every GeoMeshy-specific number in the specs traces to docs/verified-geomeshy-facts.md, the capabilities JSON or the captures; anything else is flagged.",
+        "Endpoint, SSE, job-state and error-code tables are identical across specs 01, 04 and 07.",
+        "Tier counts and parameter lists match the capabilities JSON exactly.",
+        "Every UNVERIFIED item names a concrete verification step.",
+        "Findings only; no files are modified."
+      ]
+    },
+    {
+      "id": "GM-071",
+      "title": "Review the backend for injection, traversal, SSRF, secrets and schema drift",
+      "status": "Backlog",
+      "assignee": "code-reviewer",
+      "depends_on": [
+        "GM-033"
+      ],
+      "artifacts": [
+        "reviews/backend-review.md"
+      ],
+      "acceptance_criteria": [
+        "No shell usage, no string-built argv, no path used without the resolver.",
+        "SSRF rules and redirect re-validation are present and complete.",
+        "Secrets never reach responses, logs, job records or child env.",
+        "Validation covers the whole constraint table; drift detection is present.",
+        "Findings only; no files are modified."
+      ]
+    },
+    {
+      "id": "GM-072",
+      "title": "Review the frontend for XSS, iframe sandbox, schema purity and accessibility",
+      "status": "Backlog",
+      "assignee": "code-reviewer",
+      "depends_on": [
+        "GM-055",
+        "GM-056"
+      ],
+      "artifacts": [
+        "reviews/frontend-review.md"
+      ],
+      "acceptance_criteria": [
+        "No hard-coded parameter or flag; controls come from the capabilities document.",
+        "The HTML preview sandbox and CSP are exactly as specified; no dangerouslySetInnerHTML path renders untrusted content.",
+        "Tooltip accessibility contract holds (focus, aria-describedby, Escape).",
+        "Findings only; no files are modified."
+      ]
+    },
+    {
+      "id": "GM-073",
+      "title": "Review the OpenCode V2 export against the published schema",
+      "status": "Backlog",
+      "assignee": "code-reviewer",
+      "depends_on": [
+        "GM-026"
+      ],
+      "artifacts": [
+        "reviews/export-review.md"
+      ],
+      "acceptance_criteria": [
+        "Emitted JSONC validates against https://opencode.ai/config.json for every fixture.",
+        "No enabled key, no scalar timeout, no V1 permission names, no doom_loop or lsp.",
+        "permissions is an ordered array and its order survives export.",
+        "Global writes require acknowledgement and always create a backup.",
+        "Findings only; no files are modified."
+      ]
+    },
+    {
+      "id": "GM-080",
+      "title": "Remediate backend review findings",
+      "status": "Backlog",
+      "assignee": "backend-builder",
+      "depends_on": [
+        "GM-071"
+      ],
+      "artifacts": [
+        "server/",
+        "tests/"
+      ],
+      "acceptance_criteria": [
+        "Every accepted finding in reviews/backend-review.md is fixed or explicitly deferred with a reason in the ticket.",
+        "Each fix has a regression test.",
+        "The security and integration suites stay green."
+      ]
+    },
+    {
+      "id": "GM-081",
+      "title": "Remediate frontend review findings",
+      "status": "Backlog",
+      "assignee": "frontend-builder",
+      "depends_on": [
+        "GM-072"
+      ],
+      "artifacts": [
+        "web/",
+        "tests/"
+      ],
+      "acceptance_criteria": [
+        "Every accepted finding in reviews/frontend-review.md is fixed or explicitly deferred with a reason.",
+        "Each fix has a regression test or a static assertion.",
+        "Typecheck, lint and build stay green."
+      ]
+    },
+    {
+      "id": "GM-082",
+      "title": "Remediate spec and export review findings",
+      "status": "Backlog",
+      "assignee": "spec-architect",
+      "depends_on": [
+        "GM-070",
+        "GM-073"
+      ],
+      "artifacts": [
+        "specs/",
+        "config/",
+        "server/src/mcp/"
+      ],
+      "acceptance_criteria": [
+        "Every accepted finding in reviews/specs-review.md and reviews/export-review.md is fixed.",
+        "Contract changes are recorded as an addendum with the api_version impact.",
+        "The kanban board reflects any ticket split or dependency change."
+      ]
+    },
+    {
+      "id": "GM-090",
+      "title": "Final verification: full matrix green, protected clone untouched, docs and log updated",
+      "status": "Backlog",
+      "assignee": "orchestrator",
+      "depends_on": [
+        "GM-063",
+        "GM-066",
+        "GM-080",
+        "GM-081",
+        "GM-082"
+      ],
+      "artifacts": [
+        "docs/environment-log.md",
+        "KANBAN.md",
+        "kanban/board.json"
+      ],
+      "acceptance_criteria": [
+        "All six npm scripts in specs/07 section 10 pass on the Linux host, with the geomeshy smoke and UI smoke not skipped.",
+        "The GeoMeshy clone is byte-identical before and after (git status --porcelain unchanged).",
+        "No UNVERIFIED item is silently promoted to a claim; each remaining item still names its verification step.",
+        "The environment log records every process launched and every file created outside .3dcp.",
+        "The board is updated to Done for every completed ticket."
+      ]
+    },
+    {
+      "id": "GM-092",
+      "title": "Create config/glossary-overlay.json and config/protected-paths.json",
+      "status": "Done",
+      "assignee": "spec-architect",
+      "depends_on": [
+        "GM-001",
+        "GM-006"
+      ],
+      "artifacts": [
+        "config/glossary-overlay.json",
+        "config/protected-paths.json",
+        "config/.env.example"
+      ],
+      "acceptance_criteria": [
+        "The overlay holds only additions: no id may redefine a capabilities glossary entry, and every entry satisfies the six-field contract (id, term, aliases, short_definition, plain_english, notes).",
+        "App-specific terms used in the UI (allowlisted root, writable root, protected path, job, artifact, tier, lock, confidence, fallback) are defined.",
+        "protected-paths.json lists the GeoMeshy clone paths for both hosts and is consumed by the path resolver.",
+        ".env.example matches specs/01 section 14 with no secret values."
+      ],
+      "notes": "Referenced by specs/01 section 11 and specs/06 section 1; the frontend Term component and the coverage tests read them."
+    },
+    {
+      "id": "FIX-001",
+      "title": "High SP-01 — XSS / HTML preview",
+      "status": "In Progress",
+      "assignee": "spec-architect",
+      "depends_on": [],
+      "artifacts": [
+        "specs/03-file-browser-and-preview.md",
+        "specs/01-architecture.md",
+        "specs/07-security-and-testing.md",
+        "server/src/"
+      ],
+      "source_review": "SP-01",
+      "source_location": "specs/03-file-browser-and-preview.md:135-152; specs/01-architecture.md:428-431; specs/07-security-and-testing.md:14",
+      "acceptance_criteria": [
+        "Add the `sandbox allow-scripts` directive to both raw-HTML CSPs so even top-level loads get an opaque origin. Return `Content-Disposition: attachment` when `Sec-Fetch-Dest` is `document`. Keep `frame-ancestors 'self'`. Add tests for direct navigation and a static gate on `dangerouslySetInnerHTML`/`innerHTML`/`eval` in `web/src` and `server/src`.",
+        "Evidence recorded in reviews/ and the ticket moved out of Ready."
+      ]
+    },
+    {
+      "id": "FIX-002",
+      "title": "High SP-02 — Untrusted-script matrix",
+      "status": "In Progress",
+      "assignee": "spec-architect",
+      "depends_on": [],
+      "artifacts": [
+        "specs/07-security-and-testing.md",
+        "specs/01-architecture.md",
+        "server/src/security/trust.ts"
+      ],
+      "source_review": "SP-02",
+      "source_location": "specs/01-architecture.md:354-357 vs specs/07-security-and-testing.md:58-65; specs/02-geomeshy-gui.md:155-158; specs/04-harness-and-system1.md:196-201,233-235",
+      "acceptance_criteria": [
+        "Make 07 §4 the only normative matrix and delete the 01 restatement. Track file origin server-side (root, rel, sha256 → `app-written` / `uploaded` / `llm-drafted` / `pre-existing`). State that untrusted wins on conflict. Decide LLM drafts are untrusted, with one confirmation covering an iterate session. Use one term for app-owned roots.",
+        "Evidence recorded in reviews/ and the ticket moved out of Ready."
+      ]
+    },
+    {
+      "id": "FIX-003",
+      "title": "High SP-03 — Sandbox claim / imports",
+      "status": "In Progress",
+      "assignee": "spec-architect",
+      "depends_on": [],
+      "artifacts": [
+        "specs/07-security-and-testing.md",
+        "specs/03-file-browser-and-preview.md",
+        "server/src/validation/"
+      ],
+      "source_review": "SP-03",
+      "source_location": "specs/07-security-and-testing.md:67-70; specs/03-file-browser-and-preview.md:175-179",
+      "acceptance_criteria": [
+        "Correct the copy and record the claim as verified-false with the citation. Before spawn, statically scan the positional and every transitively imported `.rhai`; reject or list imports with `..` or absolute components (`422 validation_failed`). Add a Linux smoke test using `import \"../sibling\"`.",
+        "Evidence recorded in reviews/ and the ticket moved out of Ready."
+      ]
+    },
+    {
+      "id": "FIX-004",
+      "title": "High SP-04 — JobRequest contract",
+      "status": "In Progress",
+      "assignee": "spec-architect",
+      "depends_on": [],
+      "artifacts": [
+        "specs/01-architecture.md",
+        "specs/02-geomeshy-gui.md",
+        "shared/contract.ts"
+      ],
+      "source_review": "SP-04",
+      "source_location": "specs/01-architecture.md:343-349; specs/02-geomeshy-gui.md:204,208,210; specs/07-security-and-testing.md:58-65",
+      "acceptance_criteria": [
+        "Define a positional union with `kind` = `file` / `dir` / `text` / `choice`, with per-command rules from `commands[].positionals.kind`. Add `eval` expressions to the matrix as always requiring `confirm_untrusted`, and `run … accept\\",
+        "Evidence recorded in reviews/ and the ticket moved out of Ready."
+      ]
+    },
+    {
+      "id": "FIX-005",
+      "title": "High SP-05 — Shared types vs spec shapes",
+      "status": "In Progress",
+      "assignee": "spec-architect",
+      "depends_on": [],
+      "artifacts": [
+        "specs/01-architecture.md",
+        "shared/contract.ts"
+      ],
+      "source_review": "SP-05",
+      "source_location": "shared/contract.ts:368-387,441-464,466-480,495-504 vs specs/01-architecture.md:359-379,388,403-420,447",
+      "acceptance_criteria": [
+        "Regenerate `shared/contract.ts` from the spec 01 tables, or amend the spec through a §16 addendum, so each shape has one definition. Add a contract test that diffs the TS types against the JSON examples in specs/01 §8.",
+        "Evidence recorded in reviews/ and the ticket moved out of Ready."
+      ]
+    },
+    {
+      "id": "FIX-006",
+      "title": "High SP-06 — Capabilities sections",
+      "status": "In Progress",
+      "assignee": "spec-architect",
+      "depends_on": [],
+      "artifacts": [
+        "specs/01-architecture.md",
+        "shared/contract.ts"
+      ],
+      "source_review": "SP-06",
+      "source_location": "specs/01-architecture.md:236-242; shared/contract.ts:226-243 vs specs/01-architecture.md:243-245; specs/02-geomeshy-gui.md:13",
+      "acceptance_criteria": [
+        "Add `commands` to both lists and to the §7.2 key table. Add a test that every top-level key of the served document is an accepted section.",
+        "Evidence recorded in reviews/ and the ticket moved out of Ready."
+      ]
+    },
+    {
+      "id": "FIX-007",
+      "title": "Medium SP-07 — Secrets / repo hygiene",
+      "status": "Done",
+      "assignee": "orchestrator",
+      "depends_on": [],
+      "artifacts": [
+        ".gitignore"
+      ],
+      "source_review": "SP-07",
+      "source_location": ".gitignore:1-28 vs specs/01-architecture.md:86,897-899; specs/07-security-and-testing.md §6",
+      "acceptance_criteria": [
+        "Add `.3dcp/` to `.gitignore` and drop the undefined entries. Add a QA check with `git check-ignore`.",
+        "Evidence recorded in reviews/ and the ticket moved out of Ready."
+      ]
+    },
+    {
+      "id": "FIX-008",
+      "title": "Medium SP-08 — Tooltip gate vs frozen input",
+      "status": "In Progress",
+      "assignee": "spec-architect",
+      "depends_on": [],
+      "artifacts": [
+        "specs/06-tooltip-glossary.md",
+        "tools/data/cli-spec.mjs"
+      ],
+      "source_review": "SP-08",
+      "source_location": "specs/06-tooltip-glossary.md:55,105-108 vs tools/build-capabilities.mjs:629; tools/data/cli-spec.mjs:1175",
+      "acceptance_criteria": [
+        "Restate the rule exactly as implemented (trimmed length ≥ 15) for tooltips and glossary fields, and fix the field-count wording.",
+        "Evidence recorded in reviews/ and the ticket moved out of Ready."
+      ]
+    },
+    {
+      "id": "FIX-009",
+      "title": "Medium SP-09 — Tooltip gate vs frozen input",
+      "status": "In Progress",
+      "assignee": "spec-architect",
+      "depends_on": [],
+      "artifacts": [
+        "specs/06-tooltip-glossary.md"
+      ],
+      "source_review": "SP-09",
+      "source_location": "specs/06-tooltip-glossary.md:62,114-115 vs tools/build-capabilities.mjs:341-372",
+      "acceptance_criteria": [
+        "Scope the marker test to script options, or accept \"not printed\" for functions. Describe functions and options separately in §2.2.",
+        "Evidence recorded in reviews/ and the ticket moved out of Ready."
+      ]
+    },
+    {
+      "id": "FIX-010",
+      "title": "Medium SP-10 — Origin / CSRF",
+      "status": "In Progress",
+      "assignee": "spec-architect",
+      "depends_on": [],
+      "artifacts": [
+        "specs/01-architecture.md",
+        "specs/07-security-and-testing.md"
+      ],
+      "source_review": "SP-10",
+      "source_location": "specs/01-architecture.md:117-119; specs/07-security-and-testing.md:13 vs specs/01-architecture.md:66,400,440",
+      "acceptance_criteria": [
+        "Require the `Origin` match for all mutating requests. Require `application/json` only for JSON bodies and `multipart/form-data` for the two uploads. Allow the Vite dev origins only in dev mode, or specify the proxy `Origin` rewrite and test both.",
+        "Evidence recorded in reviews/ and the ticket moved out of Ready."
+      ]
+    },
+    {
+      "id": "FIX-011",
+      "title": "Medium SP-11 — Argv provenance / manifest validation",
+      "status": "In Progress",
+      "assignee": "spec-architect",
+      "depends_on": [],
+      "artifacts": [
+        "specs/01-architecture.md",
+        "specs/07-security-and-testing.md"
+      ],
+      "source_review": "SP-11",
+      "source_location": "specs/07-security-and-testing.md:42 vs specs/01-architecture.md:136,174,178,187-199",
+      "acceptance_criteria": [
+        "Add §6.5 rules: `argvTemplate` and probe argv must start with the adapter's resolved binary or the configured `NEURAL_LAB_PYTHON`/`SF3D_PYTHON`, with placeholders from a closed set. Reject interpreter basenames (`sh`, `bash`, `cmd`, `powershell`, `pwsh`). Validate `command`, `flag_or_var`, `type` and `min ≤ max`. Reword the `health.argv` rule and state when probe argv runs.",
+        "Evidence recorded in reviews/ and the ticket moved out of Ready."
+      ]
+    },
+    {
+      "id": "FIX-012",
+      "title": "Medium SP-12 — argv injection / false success",
+      "status": "In Progress",
+      "assignee": "spec-architect",
+      "depends_on": [],
+      "artifacts": [
+        "specs/01-architecture.md",
+        "specs/07-security-and-testing.md"
+      ],
+      "source_review": "SP-12",
+      "source_location": "specs/01-architecture.md:688,343-357; specs/07-security-and-testing.md:213-214 (main.rs:791-794)",
+      "acceptance_criteria": [
+        "Reject any argv element equal to `--help` or `-h`, and any `string` or text value starting with `-`, with `422 validation_failed`. Add the boundary row. Treat \"exit 0, stdout equals HELP, no artifacts\" as a warning.",
+        "Evidence recorded in reviews/ and the ticket moved out of Ready."
+      ]
+    },
+    {
+      "id": "FIX-013",
+      "title": "Medium SP-13 — Exit-code mapping",
+      "status": "In Progress",
+      "assignee": "spec-architect",
+      "depends_on": [],
+      "artifacts": [
+        "specs/01-architecture.md",
+        "specs/04-harness-and-system1.md"
+      ],
+      "source_review": "SP-13",
+      "source_location": "specs/01-architecture.md:591-595,710; specs/04-harness-and-system1.md:34-46 (main.rs:170-173,562-567)",
+      "acceptance_criteria": [
+        "Define `check_failed` only when a report with failing checks exists. Otherwise use `failed` with `unknown`, or a new `model_error` kind, plus `error_line`. Document the all-variants-failed exit 2 case (`error: vary: no variant could be built`). Note that `critic` I/O errors also exit 2.",
+        "Evidence recorded in reviews/ and the ticket moved out of Ready."
+      ]
+    },
+    {
+      "id": "FIX-014",
+      "title": "Medium SP-14 — SSRF scope",
+      "status": "In Progress",
+      "assignee": "spec-architect",
+      "depends_on": [],
+      "artifacts": [
+        "specs/07-security-and-testing.md",
+        "specs/05-mcp-skills-registry.md"
+      ],
+      "source_review": "SP-14",
+      "source_location": "specs/07-security-and-testing.md:77,89-92,104-106,127; specs/05-mcp-skills-registry.md:299-309",
+      "acceptance_criteria": [
+        "State which outbound classes get the address blocklist; validate remote MCP and LLM/System 1 base URLs at save time with an explicit per-entry opt-in for loopback. Define a total deadline. Require SNI and certificate checks against the original hostname.",
+        "Evidence recorded in reviews/ and the ticket moved out of Ready."
+      ]
+    },
+    {
+      "id": "FIX-015",
+      "title": "Medium SP-15 — MCP remote credentials",
+      "status": "In Progress",
+      "assignee": "spec-architect",
+      "depends_on": [],
+      "artifacts": [
+        "specs/05-mcp-skills-registry.md",
+        "specs/07-security-and-testing.md"
+      ],
+      "source_review": "SP-15",
+      "source_location": "specs/05-mcp-skills-registry.md:46,68,117,307-308; specs/07-security-and-testing.md:112,117 vs specs/01-architecture.md:552",
+      "acceptance_criteria": [
+        "Accept only `{env:NAME}` references at `POST`/`PATCH` (`422 validation_failed` for literals). Resolve `NAME` against the secret allowlist plus the server env for test and bridge. Document that the user must supply the same variable to OpenCode, and allow more than one remote token name.",
+        "Evidence recorded in reviews/ and the ticket moved out of Ready."
+      ]
+    },
+    {
+      "id": "FIX-016",
+      "title": "Medium SP-16 — OpenCode export field allowlist",
+      "status": "In Progress",
+      "assignee": "spec-architect",
+      "depends_on": [],
+      "artifacts": [
+        "specs/05-mcp-skills-registry.md",
+        "shared/contract.ts"
+      ],
+      "source_review": "SP-16",
+      "source_location": "specs/05-mcp-skills-registry.md:181-196,244-264; shared/contract.ts:582-600",
+      "acceptance_criteria": [
+        "Define the exported key allowlist. Local: `type, command, cwd, environment, disabled, codemode, timeout, protocol, pool`. Remote: `type, url, headers, oauth, identity, disabled, codemode, timeout, protocol, pool`. Strip everything else. Type `notes` consistently. Add a golden test validating exported JSONC against the published schema.",
+        "Evidence recorded in reviews/ and the ticket moved out of Ready."
+      ]
+    },
+    {
+      "id": "FIX-017",
+      "title": "Medium SP-17 — Export data-loss semantics",
+      "status": "In Progress",
+      "assignee": "spec-architect",
+      "depends_on": [],
+      "artifacts": [
+        "specs/05-mcp-skills-registry.md"
+      ],
+      "source_review": "SP-17",
+      "source_location": "specs/05-mcp-skills-registry.md:184-185,193-196",
+      "acceptance_criteria": [
+        "On first preview, import existing `permissions`, `skills` and server objects into the registry, marked `foreign`. Replace only entries the app previously wrote, tracking written names in `.3dcp/registry`. Block when a deprecated `skills` object cannot be converted losslessly.",
+        "Evidence recorded in reviews/ and the ticket moved out of Ready."
+      ]
+    },
+    {
+      "id": "FIX-018",
+      "title": "Medium SP-18 — Export blocked reasons / status codes",
+      "status": "In Progress",
+      "assignee": "spec-architect",
+      "depends_on": [],
+      "artifacts": [
+        "specs/05-mcp-skills-registry.md"
+      ],
+      "source_review": "SP-18",
+      "source_location": "specs/05-mcp-skills-registry.md:204-216,230-232,323-324; specs/01-architecture.md:536-537,542; specs/07-security-and-testing.md:219-221",
+      "acceptance_criteria": [
+        "Return `409 export_blocked` for `sha_mismatch` everywhere, or `409 conflict` everywhere. Apply `global_ack_missing` only to apply, or add `acknowledge_global_write` to the preview query. Move `no_changes` out of the block table. Define `expected_sha256: null` (or the SHA-256 of an empty file) for a missing target.",
+        "Evidence recorded in reviews/ and the ticket moved out of Ready."
+      ]
+    },
+    {
+      "id": "FIX-019",
+      "title": "Medium SP-19 — Request timeouts",
+      "status": "In Progress",
+      "assignee": "spec-architect",
+      "depends_on": [],
+      "artifacts": [
+        "specs/01-architecture.md"
+      ],
+      "source_review": "SP-19",
+      "source_location": "specs/01-architecture.md:69 vs 283,456-458,778",
+      "acceptance_criteria": [
+        "Add a per-route timeout table giving LLM and diagnostics routes the provider and health timeouts, or make draft/critique/diagnose asynchronous SSE jobs. Test a 45 s mock provider call.",
+        "Evidence recorded in reviews/ and the ticket moved out of Ready."
+      ]
+    },
+    {
+      "id": "FIX-020",
+      "title": "Medium SP-20 — Debug logging of prompts",
+      "status": "In Progress",
+      "assignee": "spec-architect",
+      "depends_on": [],
+      "artifacts": [
+        "specs/04-harness-and-system1.md",
+        "specs/07-security-and-testing.md"
+      ],
+      "source_review": "SP-20",
+      "source_location": "specs/04-harness-and-system1.md:154-155 vs specs/07-security-and-testing.md:149-150",
+      "acceptance_criteria": [
+        "Pick one: debug logs provider request/response shapes and prompt hashes only. Full prompt logging goes behind a separate opt-in, off by default.",
+        "Evidence recorded in reviews/ and the ticket moved out of Ready."
+      ]
+    },
+    {
+      "id": "FIX-021",
+      "title": "Medium SP-21 — Bearer token in URLs and logs",
+      "status": "In Progress",
+      "assignee": "spec-architect",
+      "depends_on": [],
+      "artifacts": [
+        "specs/01-architecture.md",
+        "specs/07-security-and-testing.md"
+      ],
+      "source_review": "SP-21",
+      "source_location": "specs/01-architecture.md:68; specs/07-security-and-testing.md:12,146-147,153-154",
+      "acceptance_criteria": [
+        "Log only the pathname, stripping or redacting `token`. Prefer a header-capable fetch stream over `EventSource`, or issue a short-lived single-use SSE ticket. Add a log-scan test.",
+        "Evidence recorded in reviews/ and the ticket moved out of Ready."
+      ]
+    },
+    {
+      "id": "FIX-022",
+      "title": "Medium SP-22 — Tier model",
+      "status": "In Progress",
+      "assignee": "spec-architect",
+      "depends_on": [],
+      "artifacts": [
+        "specs/02-geomeshy-gui.md"
+      ],
+      "source_review": "SP-22",
+      "source_location": "specs/02-geomeshy-gui.md:57-60",
+      "acceptance_criteria": [
+        "Name one initial tier — Balanced is recommended, since Fast offers only `build`, `look`, `tools`, `api`. Reword the justification to what the data supports: view, size, style, samples and comparison gates.",
+        "Evidence recorded in reviews/ and the ticket moved out of Ready."
+      ]
+    },
+    {
+      "id": "FIX-023",
+      "title": "Medium SP-23 — File API contract",
+      "status": "In Progress",
+      "assignee": "spec-architect",
+      "depends_on": [],
+      "artifacts": [
+        "specs/01-architecture.md",
+        "specs/03-file-browser-and-preview.md",
+        "shared/contract.ts"
+      ],
+      "source_review": "SP-23",
+      "source_location": "specs/03-file-browser-and-preview.md:22-25,45-65,69-81 vs specs/01-architecture.md:381-382,392,403-420; shared/contract.ts:268",
+      "acceptance_criteria": [
+        "Add the parameters and fields to specs/01 §8.4. Define one `FileKind` enum including `txt` and `log`, plus an explicit mapping for `.jpg`/`.webp`, and use it for entries, artifacts and descriptors in the spec and in contract.ts.",
+        "Evidence recorded in reviews/ and the ticket moved out of Ready."
+      ]
+    },
+    {
+      "id": "FIX-024",
+      "title": "Medium SP-24 — Shared enums and MCP/LLM shapes",
+      "status": "In Progress",
+      "assignee": "spec-architect",
+      "depends_on": [],
+      "artifacts": [
+        "specs/01-architecture.md",
+        "specs/04-harness-and-system1.md",
+        "specs/05-mcp-skills-registry.md",
+        "shared/contract.ts"
+      ],
+      "source_review": "SP-24",
+      "source_location": "shared/contract.ts:279,510,521-537,543,563-568,602-617,629-644 vs specs/01-architecture.md:282,310,454-456,477,860,867; specs/04-harness-and-system1.md:147,288-290; specs/05-mcp-skills-registry.md:72,87",
+      "acceptance_criteria": [
+        "Resolve in the same pass as SP-05: one definition per shape and enum, mirrored in contract.ts, with a contract test.",
+        "Evidence recorded in reviews/ and the ticket moved out of Ready."
+      ]
+    },
+    {
+      "id": "FIX-025",
+      "title": "Medium SP-25 — Validators stricter than source",
+      "status": "In Progress",
+      "assignee": "spec-architect",
+      "depends_on": [],
+      "artifacts": [
+        "specs/01-architecture.md",
+        "specs/02-geomeshy-gui.md"
+      ],
+      "source_review": "SP-25",
+      "source_location": "specs/01-architecture.md:704,690; specs/02-geomeshy-gui.md:83,340-342; docs/geomeshy-capabilities.json:3008-3015 (main.rs:240-250,726,572)",
+      "acceptance_criteria": [
+        "Present (a)–(c) as control-plane restrictions, not GeoMeshy rules. For (a), treat a readable `const STYLE = \"toon-advanced\"` as satisfying the precondition or downgrade it to a warning. Fix the `api` row to 0..n.",
+        "Evidence recorded in reviews/ and the ticket moved out of Ready."
+      ]
+    },
+    {
+      "id": "FIX-026",
+      "title": "Medium SP-26 — Landmark JSON shape",
+      "status": "In Progress",
+      "assignee": "spec-architect",
+      "depends_on": [],
+      "artifacts": [
+        "specs/01-architecture.md",
+        "specs/02-geomeshy-gui.md",
+        "specs/03-file-browser-and-preview.md",
+        "tools/data/cli-spec.mjs"
+      ],
+      "source_review": "SP-26",
+      "source_location": "specs/01-architecture.md:719; specs/02-geomeshy-gui.md:207; specs/03-file-browser-and-preview.md:124-132 (tools/data/cli-spec.mjs:586,594; critic.rs:55-57,63-64,107)",
+      "acceptance_criteria": [
+        "Correct the three spec rows. `[CAP]` is frozen, so publish the correction as a spec addendum or overlay note next to the parameter. Add a smoke fixture `{\"reference\":{\"chin\":[0.5,0.9]},\"candidate\":{\"chin\":[0.5,0.91]}}`.",
+        "Evidence recorded in reviews/ and the ticket moved out of Ready."
+      ]
+    },
+    {
+      "id": "FIX-027",
+      "title": "Medium SP-27 — Path containment / error codes",
+      "status": "In Progress",
+      "assignee": "spec-architect",
+      "depends_on": [],
+      "artifacts": [
+        "specs/07-security-and-testing.md",
+        "specs/01-architecture.md"
+      ],
+      "source_review": "SP-27",
+      "source_location": "specs/07-security-and-testing.md:212,28; specs/03-file-browser-and-preview.md:14; specs/01-architecture.md:732-741",
+      "acceptance_criteria": [
+        "Add a dedicated code such as `root_not_writable`, or fix one code for all writes into read-only roots, including an explicit `--out`. Use `fs.realpath.native` on win32 and compare protected paths on the long path, case-insensitively. Add a test with a short-name alias of the protected path.",
+        "Evidence recorded in reviews/ and the ticket moved out of Ready."
+      ]
+    },
+    {
+      "id": "FIX-028",
+      "title": "Medium SP-28 — Kanban integrity",
+      "status": "Ready",
+      "assignee": "orchestrator",
+      "depends_on": [],
+      "artifacts": [
+        "KANBAN.md",
+        "kanban/board.json"
+      ],
+      "source_review": "SP-28",
+      "source_location": "KANBAN.md:3,13-21,464-471; kanban/board.json:214,670,1149,1313,1162",
+      "acceptance_criteria": [
+        "Re-render `KANBAN.md` from `board.json`. Align the GM-070 and GM-082 artifact path with the file actually written.",
+        "Evidence recorded in reviews/ and the ticket moved out of Ready."
+      ]
+    },
+    {
+      "id": "FIX-029",
+      "title": "Medium SP-29 — Ownership vs ticket artifacts",
+      "status": "In Progress",
+      "assignee": "spec-architect",
+      "depends_on": [],
+      "artifacts": [
+        "specs/01-architecture.md",
+        "kanban/board.json"
+      ],
+      "source_review": "SP-29",
+      "source_location": "specs/01-architecture.md:74-93; kanban/board.json:219-223,1237-1240,1255-1258,1274-1278,1322",
+      "acceptance_criteria": [
+        "Assign `.env.example` to GM-092 only. Put API types in the orchestrator-owned `shared/contract.ts` (SP-05), or move the client to `web/src/lib/`. Add an explicit exception letting remediation tickets touch the directories they fix. State that the orchestrator saves review output. If `shared/src/api.ts` is kept, add GM-040's dependency on GM-010.",
+        "Evidence recorded in reviews/ and the ticket moved out of Ready."
+      ]
+    },
+    {
+      "id": "FIX-030",
+      "title": "Medium SP-30 — Static UI term coverage",
+      "status": "In Progress",
+      "assignee": "frontend-builder",
+      "depends_on": [],
+      "artifacts": [
+        "specs/06-tooltip-glossary.md",
+        "web/src/"
+      ],
+      "source_review": "SP-30",
+      "source_location": "specs/06-tooltip-glossary.md:91-92,119-127 (tools/build-capabilities.mjs:219-226)",
+      "acceptance_criteria": [
+        "Match whole words and tokens only, and restrict the scan to user-visible strings (JSX text and `label`, `title`, `placeholder` props). Keep an explicit stop-list. Test against a fixture containing \"object\" and \"string\".",
+        "Evidence recorded in reviews/ and the ticket moved out of Ready."
+      ]
+    },
+    {
+      "id": "FIX-031",
+      "title": "Low SP-31 — Frozen capture",
+      "status": "In Progress",
+      "assignee": "spec-architect",
+      "depends_on": [],
+      "artifacts": [
+        "specs/01-architecture.md",
+        "specs/04-harness-and-system1.md"
+      ],
+      "source_review": "SP-31",
+      "source_location": "specs/01-architecture.md:15; docs/cli-captures/cli/probes.txt:83",
+      "acceptance_criteria": [
+        "Point `[PROBES]` at the complete file, or repair the truncated capture. Update `generated_from.captures.probes` in the next schema version.",
+        "Evidence recorded in reviews/ and the ticket moved out of Ready."
+      ]
+    },
+    {
+      "id": "FIX-032",
+      "title": "Low SP-32 — `[CAP]` counts in prose",
+      "status": "In Progress",
+      "assignee": "spec-architect",
+      "depends_on": [],
+      "artifacts": [
+        "specs/02-geomeshy-gui.md",
+        "specs/01-architecture.md"
+      ],
+      "source_review": "SP-32",
+      "source_location": "specs/02-geomeshy-gui.md:285-288,299-303; specs/01-architecture.md:241; shared/contract.ts:223 (docs/geomeshy-capabilities.json:3766-3773,63033-63051)",
+      "acceptance_criteria": [
+        "Fix the two counts in specs/02. Document `help_text_sha_hint` as the length of the captured HELP text.",
+        "Evidence recorded in reviews/ and the ticket moved out of Ready."
+      ]
+    },
+    {
+      "id": "FIX-033",
+      "title": "Low SP-33 — Source and citation slips",
+      "status": "In Progress",
+      "assignee": "spec-architect",
+      "depends_on": [],
+      "artifacts": [
+        "specs/04-harness-and-system1.md",
+        "specs/02-geomeshy-gui.md",
+        "specs/01-architecture.md",
+        "specs/07-security-and-testing.md"
+      ],
+      "source_review": "SP-33",
+      "source_location": "specs/04-harness-and-system1.md:94-95; specs/02-geomeshy-gui.md:217-218; specs/01-architecture.md:48; specs/07-security-and-testing.md:276; specs/01-architecture.md:805 vs specs/07-security-and-testing.md:233; specs/03-file-browser-and-preview.md:162",
+      "acceptance_criteria": [
+        "Reword (a) and (b). Cite the real Playwright location or drop the path. Use one regex. Add the three keys to the verified list.",
+        "Evidence recorded in reviews/ and the ticket moved out of Ready."
+      ]
+    },
+    {
+      "id": "FIX-034",
+      "title": "Low SP-34 — UNVERIFIED items",
+      "status": "In Progress",
+      "assignee": "spec-architect",
+      "depends_on": [],
+      "artifacts": [
+        "specs/01-architecture.md",
+        "specs/03-file-browser-and-preview.md",
+        "specs/04-harness-and-system1.md"
+      ],
+      "source_review": "SP-34",
+      "source_location": "specs/01-architecture.md:827-830; specs/03-file-browser-and-preview.md:128-133; specs/04-harness-and-system1.md:52-54",
+      "acceptance_criteria": [
+        "Cite the source lines and downgrade the two notes. Add a verification step to 04:52-54 (capture one failed build, one `run` and one `critic` invocation) and drop `compare` from it.",
+        "Evidence recorded in reviews/ and the ticket moved out of Ready."
+      ]
+    },
+    {
+      "id": "FIX-035",
+      "title": "Low SP-35 — Artifact scan",
+      "status": "In Progress",
+      "assignee": "spec-architect",
+      "depends_on": [],
+      "artifacts": [
+        "specs/04-harness-and-system1.md"
+      ],
+      "source_review": "SP-35",
+      "source_location": "specs/04-harness-and-system1.md:69-75 (workflow/lib.rs:251-258; workflow/run.rs:66)",
+      "acceptance_criteria": [
+        "Ignore `.write-*`, `.lock` and `*.tmp` names and re-stat before hashing. Add a unit test with a transient file.",
+        "Evidence recorded in reviews/ and the ticket moved out of Ready."
+      ]
+    },
+    {
+      "id": "FIX-036",
+      "title": "Low SP-36 — Child temp writes",
+      "status": "In Progress",
+      "assignee": "spec-architect",
+      "depends_on": [],
+      "artifacts": [
+        "specs/01-architecture.md"
+      ],
+      "source_review": "SP-36",
+      "source_location": "specs/01-architecture.md:897-899 (render/beauty.rs:104-108,166)",
+      "acceptance_criteria": [
+        "Set the child's `TMPDIR`, `TEMP`, `TMP` to `.3dcp/tmp/<job-id>/` and delete that directory in the kill sequence.",
+        "Evidence recorded in reviews/ and the ticket moved out of Ready."
+      ]
+    },
+    {
+      "id": "FIX-037",
+      "title": "Low SP-37 — `confirm_untrusted` on write",
+      "status": "In Progress",
+      "assignee": "spec-architect",
+      "depends_on": [],
+      "artifacts": [
+        "specs/01-architecture.md",
+        "specs/04-harness-and-system1.md"
+      ],
+      "source_review": "SP-37",
+      "source_location": "specs/01-architecture.md:398; specs/04-harness-and-system1.md:233-235",
+      "acceptance_criteria": [
+        "Rename it `confirm_overwrite`, or define it and state which write cases require it.",
+        "Evidence recorded in reviews/ and the ticket moved out of Ready."
+      ]
+    },
+    {
+      "id": "FIX-038",
+      "title": "Low SP-38 — System 1 lock semantics",
+      "status": "In Progress",
+      "assignee": "frontend-builder",
+      "depends_on": [],
+      "artifacts": [
+        "specs/02-geomeshy-gui.md",
+        "web/src/"
+      ],
+      "source_review": "SP-38",
+      "source_location": "specs/02-geomeshy-gui.md:140-144 vs 176-181",
+      "acceptance_criteria": [
+        "State it explicitly: an edit sets only `source: \"user\"`; `locked` changes only through the padlock; reset-all restores unlocked fields.",
+        "Evidence recorded in reviews/ and the ticket moved out of Ready."
+      ]
+    },
+    {
+      "id": "FIX-039",
+      "title": "Low SP-39 — Global OpenCode config path",
+      "status": "In Progress",
+      "assignee": "spec-architect",
+      "depends_on": [],
+      "artifacts": [
+        "specs/05-mcp-skills-registry.md",
+        "specs/01-architecture.md"
+      ],
+      "source_review": "SP-39",
+      "source_location": "specs/05-mcp-skills-registry.md:166-174; specs/01-architecture.md:876",
+      "acceptance_criteria": [
+        "Resolve the global directory the way OpenCode does (honour `XDG_CONFIG_HOME`; use the platform config directory on Windows) and state the create-new-file case.",
+        "Evidence recorded in reviews/ and the ticket moved out of Ready."
+      ]
+    },
+    {
+      "id": "FIX-040",
+      "title": "Low SP-40 — MCP image storage",
+      "status": "In Progress",
+      "assignee": "spec-architect",
+      "depends_on": [],
+      "artifacts": [
+        "specs/04-harness-and-system1.md",
+        "specs/01-architecture.md"
+      ],
+      "source_review": "SP-40",
+      "source_location": "specs/04-harness-and-system1.md:112-113 vs specs/01-architecture.md:884-895,663-757",
+      "acceptance_criteria": [
+        "Choose one: store under `.3dcp/uploads/images/` and return an `image_id` served by `GET /api/images/:imageId/raw`.",
+        "Evidence recorded in reviews/ and the ticket moved out of Ready."
+      ]
+    }
+  ]
+}

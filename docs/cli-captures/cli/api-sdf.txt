@@ -1,0 +1,46 @@
+
+[sdf]
+mesh.mesh_to_sdf()
+mesh.mesh_to_udf()
+mesh.mesh_union(b: Mesh, #{...})  options: res, color, max_triangles
+mesh.mesh_difference(b: Mesh, #{...})  options: res, color, max_triangles
+mesh.mesh_intersection(b: Mesh, #{...})  options: res, color, max_triangles
+mesh.mesh_smooth_union(b: Mesh, k, #{...})  options: res, color, max_triangles
+mesh_union_many(ms: list, k, #{...})  options: res, color, max_triangles
+mesh.voxel_remesh(#{...})  options: res, color, max_triangles
+mesh.mesh_offset(d, #{...})  options: res, color, max_triangles
+mesh.mesh_shell(inner, outer, #{...})  options: res, color, max_triangles
+mesh.mesh_thicken(d, #{...})  options: res, color, max_triangles
+volumegrid.grid_eval(p)
+volumegrid.grid_volume(iso)
+volumegrid.grid_extract(iso, c, max)
+sdf.distance(p)  // `eval` is a reserved word in Rhai.
+sdf::volume_grid(f, lo, hi, step)
+sdf::muscle_volume(a, b, tendon, belly, peak, width)
+sdf::gaussian_offset(f, p, sigma, amount)
+sdf::sphere(center, radius)
+sdf::ellipsoid(center, radii)
+sdf::capsule(a, b, r)
+sdf::capsule(a, b, ra, rb)
+sdf::box(center, half_size)
+sdf::box(center, half_size, round)
+sdf::polygon_extrusion(pts: list, z, depth, curvature, wave, frequency)
+sdf::cone_y(c, r0, r1, h)
+sdf::torus(center, ring_radius, tube_radius)
+sdf::union(a: list)
+sdf::smooth(a: list, k)
+sdf::cut(f, g)
+sdf::intersect(f, g)
+sdf::mirror_x(f)
+sdf::shell(f, gap)
+sdf::slab_y(f, y0, y1)
+sdf::translate(f, t)
+sdf::twist_y(f, rate)  // twist around the Y axis: `rate` radians per meter
+sdf::part(f, c)
+sdf::part(f, c, name)
+sdf::part(f, c, name, k)
+sdf::scene(parts: list)
+sdf::scene(parts: list, k)
+sdf::mirror_scene(f)
+sdf::mesh(shape)  // searches [-1, -0.05, -1] to [1, 2.1, 1] with 1 cm cells; pass options for other sizes. closed: true fills gaps thinner than a cell, so the result can always be decimated
+sdf::mesh(f, #{...})

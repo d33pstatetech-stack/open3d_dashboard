@@ -1,0 +1,306 @@
+{
+  "query": "face",
+  "kind": "rhai_registration_source_index",
+  "note": "Signatures come from the registration source of this build. Parameters without a type accept numbers, points or colors as named; see the linked docs and example for limits.",
+  "categories": [
+    {
+      "id": "face_surfaces",
+      "purpose": "Connected surface patches",
+      "function_count": 6,
+      "docs": "docs/mesh-modifiers.md#facial-surface-foundation",
+      "examples": [
+        "examples/mesh_modifiers/facial_surface_study.rhai"
+      ],
+      "source": "crates/geomeshy-lang/src/api.rs",
+      "functions": [
+        "add_patch",
+        "build_patches",
+        "connect_patch",
+        "coons_patch",
+        "patch_network",
+        "surface_continuity"
+      ]
+    },
+    {
+      "id": "facial",
+      "purpose": "Parametric craniofacial geometry",
+      "function_count": 36,
+      "docs": "docs/mesh-modifiers.md#parametric-craniofacial-geometry",
+      "examples": [
+        "examples/mesh_modifiers/facial_surface_study.rhai",
+        "examples/mesh_modifiers/facial_resolution_study.rhai",
+        "examples/mesh_modifiers/mathematical_face_v2.rhai",
+        "examples/mesh_modifiers/anatomical_face_v3.rhai",
+        "examples/mesh_modifiers/anatomical_face_v4.rhai",
+        "examples/mesh_modifiers/anatomical_face_v5.rhai",
+        "examples/mesh_modifiers/facial_fit_v5_study.rhai",
+        "examples/mesh_modifiers/anatomical_face_v5_anime.rhai",
+        "examples/mesh_modifiers/facial_multiview_study.rhai",
+        "examples/mesh_modifiers/facial_contour_fit_study.rhai",
+        "examples/mesh_modifiers/primary_face_cage.rhai",
+        "examples/mesh_modifiers/topographic_face_study.rhai",
+        "examples/skeleton/topographic_human_body.rhai",
+        "examples/skeleton/topographic_human_body_v2.rhai",
+        "examples/skeleton/topographic_human_body_v3.rhai"
+      ],
+      "source": "crates/geomeshy-lang/src/api.rs",
+      "functions": [
+        "anatomical_face_field",
+        "anatomical_face_v3",
+        "anatomical_face_v3_landmarks",
+        "anatomical_face_v4",
+        "anatomical_face_v4_field",
+        "anatomical_face_v5",
+        "anatomical_face_v5_field",
+        "anatomical_face_v5_landmarks",
+        "body_continuity_mask",
+        "calibrate_facial_camera",
+        "compare_facial_silhouette",
+        "cranial_surface",
+        "ear_surface",
+        "eyelid_surface",
+        "facial_landmarks",
+        "facial_preset_v5",
+        "facial_proportions",
+        "facial_skin",
+        "facial_surface",
+        "fit_facial_contours",
+        "fit_facial_landmarks_v5",
+        "fit_facial_multiview",
+        "implicit_surface_polish",
+        "lip_surface",
+        "nasal_surface",
+        "orbital_surface",
+        "primary_face_cage",
+        "project_facial_landmarks",
+        "render_facial_silhouette",
+        "topographic_body_continuity",
+        "topographic_body_landmarks",
+        "topographic_face_study",
+        "topographic_human_body",
+        "topographic_human_body_v2",
+        "topographic_human_body_v3",
+        "triangulate_facial_point"
+      ]
+    },
+    {
+      "id": "facial_edit",
+      "purpose": "Facial editing and morph targets",
+      "function_count": 9,
+      "docs": "docs/mesh-modifiers.md#facial-editing",
+      "examples": [
+        "examples/mesh_modifiers/facial_surface_study.rhai"
+      ],
+      "source": "crates/geomeshy-lang/src/api.rs",
+      "functions": [
+        "adaptive_subdivision",
+        "apply_morph",
+        "blend_morphs",
+        "facial_edge_loops",
+        "facial_quality",
+        "facial_symmetry",
+        "landmark_fit",
+        "morph_target",
+        "surface_fairing"
+      ]
+    },
+    {
+      "id": "repair",
+      "purpose": "Mesh repair and contact diagnostics",
+      "function_count": 10,
+      "docs": "docs/mesh-modifiers.md#mesh-repair-engine",
+      "examples": [
+        "examples/mesh_modifiers/mesh_repair_study.rhai"
+      ],
+      "source": "crates/geomeshy-lang/src/api.rs",
+      "functions": [
+        "boundary_info",
+        "excise_faces",
+        "face_indices_facing",
+        "fill_small_holes",
+        "intersection_preview",
+        "remove_small_components",
+        "repair_audit",
+        "repair_winding",
+        "sanitize_mesh",
+        "self_intersections"
+      ]
+    },
+    {
+      "id": "spatial",
+      "purpose": "Surface queries and projection",
+      "function_count": 12,
+      "docs": "docs/mesh-modifiers.md#spatial-queries-bvh",
+      "examples": [
+        "examples/mesh_modifiers/surface_projection.rhai"
+      ],
+      "source": "crates/geomeshy-lang/src/api.rs",
+      "functions": [
+        "bvh",
+        "contains_point",
+        "nearest_surface",
+        "project_along",
+        "raycast",
+        "raycast_all",
+        "shrinkwrap",
+        "signed_distance",
+        "solid_index",
+        "surface_correspondence",
+        "transfer_face_colors",
+        "unsigned_distance"
+      ]
+    }
+  ],
+  "matches": [
+    {
+      "name": "anatomical_face_field",
+      "signatures": [
+        "anatomical_face_field(#{...})  options: height, width, depth, jaw, cheek, brow, nose, lip, eye_open, eye_gap_ratio, eye_tilt_deg, ears, res, max_triangles, color, nasal_width, nasal_tip, nostril_radius, lip_width, lip_fullness, philtrum, jaw_plane, cheek_plane, muscle_definition, nostrils, yaw, pitch, roll, scale, cx, cy, distance, pivot, camera, normalization, weight, landmarks, crop, depth_samples"
+      ],
+      "category": "facial",
+      "source": "crates/geomeshy-lang/src/api.rs",
+      "lines": [
+        2279
+      ]
+    },
+    {
+      "name": "anatomical_face_v3",
+      "signatures": [
+        "anatomical_face_v3(#{...})  options: height, width, depth, jaw, cheek, brow, nose, lip, eye_open, eye_gap_ratio, eye_tilt_deg, ears, res, max_triangles, color, nasal_width, nasal_tip, nostril_radius, lip_width, lip_fullness, philtrum, jaw_plane, cheek_plane, muscle_definition, nostrils, yaw, pitch, roll, scale, cx, cy, distance, pivot, camera, normalization, weight, landmarks, crop, depth_samples"
+      ],
+      "category": "facial",
+      "source": "crates/geomeshy-lang/src/api.rs",
+      "lines": [
+        2276
+      ]
+    },
+    {
+      "name": "anatomical_face_v3_landmarks",
+      "signatures": [
+        "anatomical_face_v3_landmarks(#{...})  options: width, height, depth, jaw, cheek, brow, nose, eye_open, mouth_open, mathematical, skull_exponent, jaw_exponent, plane_strength, eye_gap_ratio, eye_scale, eye_tilt_deg, mouth_width_ratio, segments, rows, skin, lips, cavity, sclera, iris, ears, eyes, lip, res, max_triangles, color, nasal_width, nasal_tip, nostril_radius, lip_width, lip_fullness, philtrum, jaw_plane, cheek_plane, muscle_definition, nostrils, yaw, pitch, roll, scale, cx, cy, distance, pivot, camera, normalization, weight, landmarks, crop, depth_samples"
+      ],
+      "category": "facial",
+      "source": "crates/geomeshy-lang/src/api.rs",
+      "lines": [
+        2282
+      ]
+    },
+    {
+      "name": "anatomical_face_v4",
+      "signatures": [
+        "anatomical_face_v4(#{...}, passes)  options: height, width, depth, jaw, cheek, brow, nose, lip, eye_open, eye_gap_ratio, eye_tilt_deg, ears, res, max_triangles, color, nasal_width, nasal_tip, nostril_radius, lip_width, lip_fullness, philtrum, jaw_plane, cheek_plane, muscle_definition, nostrils, yaw, pitch, roll, scale, cx, cy, distance, pivot, camera, normalization, weight, landmarks, crop, depth_samples",
+        "anatomical_face_v4(#{...}, passes, sclera, iris)  options: height, width, depth, jaw, cheek, brow, nose, lip, eye_open, eye_gap_ratio, eye_tilt_deg, ears, res, max_triangles, color, nasal_width, nasal_tip, nostril_radius, lip_width, lip_fullness, philtrum, jaw_plane, cheek_plane, muscle_definition, nostrils, yaw, pitch, roll, scale, cx, cy, distance, pivot, camera, normalization, weight, landmarks, crop, depth_samples"
+      ],
+      "category": "facial",
+      "source": "crates/geomeshy-lang/src/api.rs",
+      "lines": [
+        2225,
+        2229
+      ]
+    },
+    {
+      "name": "anatomical_face_v4_field",
+      "signatures": [
+        "anatomical_face_v4_field(#{...})  options: height, width, depth, jaw, cheek, brow, nose, lip, eye_open, eye_gap_ratio, eye_tilt_deg, ears, res, max_triangles, color, nasal_width, nasal_tip, nostril_radius, lip_width, lip_fullness, philtrum, jaw_plane, cheek_plane, muscle_definition, nostrils, yaw, pitch, roll, scale, cx, cy, distance, pivot, camera, normalization, weight, landmarks, crop, depth_samples"
+      ],
+      "category": "facial",
+      "source": "crates/geomeshy-lang/src/api.rs",
+      "lines": [
+        2233
+      ]
+    },
+    {
+      "name": "anatomical_face_v5",
+      "signatures": [
+        "anatomical_face_v5(#{...}, #{...}, passes)  options: height, width, depth, jaw, cheek, brow, nose, lip, eye_open, eye_gap_ratio, eye_tilt_deg, ears, res, max_triangles, color, nasal_width, nasal_tip, nostril_radius, lip_width, lip_fullness, philtrum, jaw_plane, cheek_plane, muscle_definition, nostrils, yaw, pitch, roll, scale, cx, cy, distance, pivot, camera, normalization, weight, landmarks, crop, depth_samples",
+        "anatomical_face_v5(#{...}, #{...}, passes, sclera, iris)  options: height, width, depth, jaw, cheek, brow, nose, lip, eye_open, eye_gap_ratio, eye_tilt_deg, ears, res, max_triangles, color, nasal_width, nasal_tip, nostril_radius, lip_width, lip_fullness, philtrum, jaw_plane, cheek_plane, muscle_definition, nostrils, yaw, pitch, roll, scale, cx, cy, distance, pivot, camera, normalization, weight, landmarks, crop, depth_samples"
+      ],
+      "category": "facial",
+      "source": "crates/geomeshy-lang/src/api.rs",
+      "lines": [
+        2190,
+        2194
+      ]
+    },
+    {
+      "name": "anatomical_face_v5_field",
+      "signatures": [
+        "anatomical_face_v5_field(#{...}, #{...})  options: height, width, depth, jaw, cheek, brow, nose, lip, eye_open, eye_gap_ratio, eye_tilt_deg, ears, res, max_triangles, color, nasal_width, nasal_tip, nostril_radius, lip_width, lip_fullness, philtrum, jaw_plane, cheek_plane, muscle_definition, nostrils, yaw, pitch, roll, scale, cx, cy, distance, pivot, camera, normalization, weight, landmarks, crop, depth_samples"
+      ],
+      "category": "facial",
+      "source": "crates/geomeshy-lang/src/api.rs",
+      "lines": [
+        2198
+      ]
+    },
+    {
+      "name": "anatomical_face_v5_landmarks",
+      "signatures": [
+        "anatomical_face_v5_landmarks(#{...}, #{...})  options: height, width, depth, jaw, cheek, brow, nose, lip, eye_open, eye_gap_ratio, eye_tilt_deg, ears, res, max_triangles, color, nasal_width, nasal_tip, nostril_radius, lip_width, lip_fullness, philtrum, jaw_plane, cheek_plane, muscle_definition, nostrils, yaw, pitch, roll, scale, cx, cy, distance, pivot, camera, normalization, weight, landmarks, crop, depth_samples"
+      ],
+      "category": "facial",
+      "source": "crates/geomeshy-lang/src/api.rs",
+      "lines": [
+        2201
+      ]
+    },
+    {
+      "name": "primary_face_cage",
+      "signatures": [
+        "primary_face_cage(#{...})  options: height, build, definition, color, smooth, width, depth, jaw, cheek, brow, nose, lip, eye_open, eye_gap_ratio, eye_tilt_deg, ears, res, max_triangles, nasal_width, nasal_tip, nostril_radius, lip_width, lip_fullness, philtrum, jaw_plane, cheek_plane, muscle_definition, nostrils, yaw, pitch, roll, scale, cx, cy, distance, pivot, camera, normalization, weight, landmarks, crop, depth_samples"
+      ],
+      "category": "facial",
+      "source": "crates/geomeshy-lang/src/api.rs",
+      "lines": [
+        2239
+      ]
+    },
+    {
+      "name": "topographic_face_study",
+      "signatures": [
+        "topographic_face_study(w, h, d, c, smooth: bool)"
+      ],
+      "category": "facial",
+      "source": "crates/geomeshy-lang/src/api.rs",
+      "lines": [
+        2273
+      ]
+    },
+    {
+      "name": "face_indices_facing",
+      "signatures": [
+        "mesh.face_indices_facing(d, a)"
+      ],
+      "category": "repair",
+      "source": "crates/geomeshy-lang/src/api.rs",
+      "lines": [
+        2684
+      ]
+    },
+    {
+      "name": "transfer_face_colors",
+      "signatures": [
+        "mesh.transfer_face_colors(target: Mesh, max)"
+      ],
+      "category": "spatial",
+      "source": "crates/geomeshy-lang/src/api.rs",
+      "lines": [
+        1725
+      ]
+    }
+  ],
+  "category_total": 5,
+  "match_total": 12,
+  "truncated": false,
+  "guides": [
+    "docs/tool-discovery.md",
+    "docs/agent-tools.md",
+    "docs/mesh-modifiers.md"
+  ],
+  "cli": [
+    "geomeshy --help",
+    "geomeshy tools",
+    "geomeshy tools --query facial_surface",
+    "geomeshy api"
+  ]
+}

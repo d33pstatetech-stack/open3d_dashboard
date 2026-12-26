@@ -1,0 +1,287 @@
+{
+  "query": "",
+  "kind": "rhai_registration_source_index",
+  "note": "Signatures come from the registration source of this build. Parameters without a type accept numbers, points or colors as named; see the linked docs and example for limits.",
+  "categories": [
+    {
+      "id": "animation",
+      "purpose": "Animation and inverse kinematics",
+      "function_count": 10,
+      "docs": "docs/mesh-modifiers.md#procedural-animation-and-inverse-kinematics",
+      "examples": [
+        "examples/mesh_modifiers/procedural_animation.rhai"
+      ],
+      "source": "crates/geomeshy-lang/src/api.rs"
+    },
+    {
+      "id": "asset",
+      "purpose": "Game asset objects with named materials",
+      "function_count": 29,
+      "docs": "docs/game-assets.md",
+      "examples": [
+        "examples/game_assets/supply_airship.rhai",
+        "examples/game_assets/sky_rock.rhai"
+      ],
+      "source": "crates/geomeshy-lang/src/asset.rs"
+    },
+    {
+      "id": "checks",
+      "purpose": "Validation and inspection",
+      "function_count": 2,
+      "docs": "docs/agent-pipeline.md",
+      "examples": [
+        "examples/robot_arm/robot.geo"
+      ],
+      "source": "crates/geomeshy-lang/src/api.rs"
+    },
+    {
+      "id": "cloth",
+      "purpose": "Cloth simulation",
+      "function_count": 8,
+      "docs": "docs/mesh-modifiers.md#position-based-cloth-draping",
+      "examples": [
+        "examples/mesh_modifiers/cloth_drape.rhai"
+      ],
+      "source": "crates/geomeshy-lang/src/api.rs"
+    },
+    {
+      "id": "deform",
+      "purpose": "Deformation fields",
+      "function_count": 9,
+      "docs": "docs/mesh-modifiers.md#generic-deformation-fields",
+      "examples": [
+        "examples/mesh_modifiers/deformation_fields.rhai"
+      ],
+      "source": "crates/geomeshy-lang/src/api.rs"
+    },
+    {
+      "id": "face_surfaces",
+      "purpose": "Connected surface patches",
+      "function_count": 6,
+      "docs": "docs/mesh-modifiers.md#facial-surface-foundation",
+      "examples": [
+        "examples/mesh_modifiers/facial_surface_study.rhai"
+      ],
+      "source": "crates/geomeshy-lang/src/api.rs"
+    },
+    {
+      "id": "facial",
+      "purpose": "Parametric craniofacial geometry",
+      "function_count": 36,
+      "docs": "docs/mesh-modifiers.md#parametric-craniofacial-geometry",
+      "examples": [
+        "examples/mesh_modifiers/facial_surface_study.rhai",
+        "examples/mesh_modifiers/facial_resolution_study.rhai",
+        "examples/mesh_modifiers/mathematical_face_v2.rhai",
+        "examples/mesh_modifiers/anatomical_face_v3.rhai",
+        "examples/mesh_modifiers/anatomical_face_v4.rhai",
+        "examples/mesh_modifiers/anatomical_face_v5.rhai",
+        "examples/mesh_modifiers/facial_fit_v5_study.rhai",
+        "examples/mesh_modifiers/anatomical_face_v5_anime.rhai",
+        "examples/mesh_modifiers/facial_multiview_study.rhai",
+        "examples/mesh_modifiers/facial_contour_fit_study.rhai",
+        "examples/mesh_modifiers/primary_face_cage.rhai",
+        "examples/mesh_modifiers/topographic_face_study.rhai",
+        "examples/skeleton/topographic_human_body.rhai",
+        "examples/skeleton/topographic_human_body_v2.rhai",
+        "examples/skeleton/topographic_human_body_v3.rhai"
+      ],
+      "source": "crates/geomeshy-lang/src/api.rs"
+    },
+    {
+      "id": "facial_edit",
+      "purpose": "Facial editing and morph targets",
+      "function_count": 9,
+      "docs": "docs/mesh-modifiers.md#facial-editing",
+      "examples": [
+        "examples/mesh_modifiers/facial_surface_study.rhai"
+      ],
+      "source": "crates/geomeshy-lang/src/api.rs"
+    },
+    {
+      "id": "math",
+      "purpose": "Math, vectors, noise and seeded random",
+      "function_count": 30,
+      "docs": "docs/agent-tools.md#rhai-tool-map",
+      "examples": [
+        "examples/island/island.rhai"
+      ],
+      "source": "crates/geomeshy-lang/src/api.rs"
+    },
+    {
+      "id": "mesh",
+      "purpose": "Mesh assembly and topology",
+      "function_count": 55,
+      "docs": "docs/mesh-modifiers.md#advanced-topology-tools",
+      "examples": [
+        "examples/mesh_modifiers/topology.rhai",
+        "examples/mesh_modifiers/isotropic_remesh.rhai"
+      ],
+      "source": "crates/geomeshy-lang/src/api.rs"
+    },
+    {
+      "id": "optimize",
+      "purpose": "Remove faces nobody can see",
+      "function_count": 2,
+      "docs": "docs/texture-baking.md#hidden-faces",
+      "examples": [
+        "examples/game_assets/baked_shield.rhai"
+      ],
+      "source": "crates/geomeshy-lang/src/api.rs"
+    },
+    {
+      "id": "prims",
+      "purpose": "Primitives and raw mesh",
+      "function_count": 12,
+      "docs": "docs/agent-tools.md#rhai-tool-map",
+      "examples": [
+        "examples/robot_arm/robot_detail.rhai"
+      ],
+      "source": "crates/geomeshy-lang/src/api.rs"
+    },
+    {
+      "id": "procedural",
+      "purpose": "Scenery and architecture",
+      "function_count": 29,
+      "docs": "docs/agent-tools.md#rhai-tool-map",
+      "examples": [
+        "examples/island/island.rhai",
+        "examples/pagoda/pagoda.rhai"
+      ],
+      "source": "crates/geomeshy-lang/src/api.rs"
+    },
+    {
+      "id": "refinement",
+      "purpose": "Surface refinement and local polish",
+      "function_count": 45,
+      "docs": "docs/mesh-modifiers.md#surface-refinement-engine",
+      "examples": [
+        "examples/mesh_modifiers/surface_refinement_study.rhai",
+        "examples/mesh_modifiers/adaptive_refinement_study.rhai",
+        "examples/mesh_modifiers/multiscale_refinement_study.rhai",
+        "examples/mesh_modifiers/artistic_refinement_study.rhai",
+        "examples/mesh_modifiers/level_zero_face.rhai",
+        "examples/skeleton/topographic_human_body_v3_comparison.rhai"
+      ],
+      "source": "crates/geomeshy-lang/src/api.rs"
+    },
+    {
+      "id": "repair",
+      "purpose": "Mesh repair and contact diagnostics",
+      "function_count": 10,
+      "docs": "docs/mesh-modifiers.md#mesh-repair-engine",
+      "examples": [
+        "examples/mesh_modifiers/mesh_repair_study.rhai"
+      ],
+      "source": "crates/geomeshy-lang/src/api.rs"
+    },
+    {
+      "id": "rig",
+      "purpose": "Rigging and weighted skinning",
+      "function_count": 16,
+      "docs": "docs/mesh-modifiers.md#rigging-and-skinning",
+      "examples": [
+        "examples/mesh_modifiers/two_bone_skin.rhai"
+      ],
+      "source": "crates/geomeshy-lang/src/api.rs"
+    },
+    {
+      "id": "scene",
+      "purpose": "Full scenes: camera from a picture, ground, lights",
+      "function_count": 2,
+      "docs": "docs/scene.md",
+      "examples": [
+        "examples/castle/castle.rhai"
+      ],
+      "source": "crates/geomeshy-lang/src/api.rs"
+    },
+    {
+      "id": "sculpt",
+      "purpose": "Procedural sculpt and Bezier surfaces",
+      "function_count": 6,
+      "docs": "docs/mesh-modifiers.md#procedural-sculpting-and-bézier-surfaces",
+      "examples": [
+        "examples/skeleton/face_volume_study.rhai"
+      ],
+      "source": "crates/geomeshy-lang/src/api.rs"
+    },
+    {
+      "id": "sdf",
+      "purpose": "Implicit solids and volumetric CSG",
+      "function_count": 38,
+      "docs": "docs/mesh-modifiers.md#approximate-mesh-csg-and-volumetric-reconstruction",
+      "examples": [
+        "examples/mesh_modifiers/volumetric_operators.rhai",
+        "examples/skeleton/arm_anatomy_study.rhai"
+      ],
+      "source": "crates/geomeshy-lang/src/api.rs"
+    },
+    {
+      "id": "skeleton",
+      "purpose": "Curves, profiles and anatomical skeleton graph",
+      "function_count": 22,
+      "docs": "docs/skeleton-graph.md",
+      "examples": [
+        "examples/skeleton/organic_humanoid.rhai",
+        "examples/skeleton/organic_humanoid_lowpoly.rhai",
+        "examples/skeleton/arm_and_hand.rhai"
+      ],
+      "source": "crates/geomeshy-lang/src/api.rs"
+    },
+    {
+      "id": "spatial",
+      "purpose": "Surface queries and projection",
+      "function_count": 12,
+      "docs": "docs/mesh-modifiers.md#spatial-queries-bvh",
+      "examples": [
+        "examples/mesh_modifiers/surface_projection.rhai"
+      ],
+      "source": "crates/geomeshy-lang/src/api.rs"
+    },
+    {
+      "id": "strands",
+      "purpose": "Hair and guide-based strands",
+      "function_count": 7,
+      "docs": "docs/mesh-modifiers.md#guide-based-strand-geometry",
+      "examples": [
+        "examples/mesh_modifiers/procedural_strands.rhai"
+      ],
+      "source": "crates/geomeshy-lang/src/api.rs"
+    },
+    {
+      "id": "surface",
+      "purpose": "Surface detail and colors",
+      "function_count": 6,
+      "docs": "docs/mesh-modifiers.md",
+      "examples": [
+        "examples/mesh_modifiers/showcase.rhai"
+      ],
+      "source": "crates/geomeshy-lang/src/api.rs"
+    },
+    {
+      "id": "uv",
+      "purpose": "Automatic UV atlas and texture baking",
+      "function_count": 1,
+      "docs": "docs/texture-baking.md",
+      "examples": [
+        "examples/game_assets/baked_shield.rhai"
+      ],
+      "source": "crates/geomeshy-lang/src/api.rs"
+    }
+  ],
+  "matches": [],
+  "category_total": 24,
+  "match_total": 0,
+  "truncated": false,
+  "guides": [
+    "docs/tool-discovery.md",
+    "docs/agent-tools.md",
+    "docs/mesh-modifiers.md"
+  ],
+  "cli": [
+    "geomeshy --help",
+    "geomeshy tools",
+    "geomeshy tools --query facial_surface",
+    "geomeshy api"
+  ]
+}

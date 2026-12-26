@@ -1,0 +1,59 @@
+{
+  "triangles": 12,
+  "size_m": {
+    "width": 1.0,
+    "height": 1.0,
+    "depth": 1.0
+  },
+  "ground_y": 0.0,
+  "open_edges": 0,
+  "nonmanifold_edges": 0,
+  "parts": 1,
+  "degenerate_tris": 0,
+  "colors": 1,
+  "checks": {
+    "height": {
+      "value": 1.0,
+      "range": [
+        5.0,
+        6.0
+      ],
+      "ok": false
+    }
+  },
+  "quality": {
+    "schema": 2,
+    "components": {
+      "b": {
+        "triangles": 12,
+        "bounds_m": [
+          [
+            -0.5,
+            0.0,
+            -0.5
+          ],
+          [
+            0.5,
+            1.0,
+            0.5
+          ]
+        ],
+        "size_m": {
+          "width": 1.0,
+          "height": 1.0,
+          "depth": 1.0
+        },
+        "connected_components": 1,
+        "open_edges": 0,
+        "nonmanifold_edges": 0,
+        "degenerate_tris": 0,
+        "fingerprint": "c587ad12d6857b9b198fb2267d22204e6dcb693d0aa2d6609dddd81ab58f2a60",
+        "smooth": false,
+        "metal": false,
+        "glow": false
+      }
+    }
+  },
+  "asset_exports": {},
+  "build_seconds": 0.0
+}
