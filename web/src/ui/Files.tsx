@@ -8,6 +8,7 @@ import { type BootCapabilities, PathPicker, scriptWarning } from './Commands';
 import { Glossed, Term } from './Term';
 
 const Mesh = lazy(() => import('./Mesh'));
+const PbrPreview = lazy(() => import('./PbrPreview'));
 const size = (count: number) => count < 1024 ? `${count} B` : `${(count / 1024).toFixed(1)} KiB`;
 const kinds: FileKind[] = ['mesh', 'image', 'gif', 'html', 'json', 'script', 'text', 'log', 'other'];
 const initialQuery: FileQuery = { sort: 'mtime', order: 'desc' };
@@ -73,6 +74,7 @@ function FilePreview({ selected, clear, cap, onJob }: { selected: PathRef; clear
     {exceeds && <Notice>File exceeds the inline preview limit. Download it to view locally.</Notice>}
     {!exceeds && data?.mode === 'html' && <HtmlPreview selected={selected} />}
     {!exceeds && data?.mode === 'mesh' && (data.kind === 'glb' || data.kind === 'obj' || data.kind === 'stl') && <MeshBytes file={selected} kind={data.kind} />}
+    {!exceeds && data?.mode === 'image' && /_(diff|nor_gl|rough|disp)\./i.test(selected.rel) && <Suspense fallback={<p>Loading PBR preview.</p>}><PbrPreview file={selected} /></Suspense>}
     {!exceeds && data?.mode === 'image' && <ImageCompare info={data} file={selected} cap={cap} onJob={onJob} />}
     {!exceeds && data?.mode === 'json' && <Report file={selected} parsed={data.report} />}
     {!exceeds && (data?.mode === 'script' || data?.mode === 'text') && <TextPreview file={selected} script={data.mode === 'script'} warning={data.script?.untrustedWarning} />}

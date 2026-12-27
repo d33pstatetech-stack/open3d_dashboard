@@ -261,6 +261,19 @@ export const CAPABILITY_COUNTS = {
   advancedParameterCount: 2167,
 } as const;
 
+export const MAPSYNTH_CAPABILITY_COUNTS = {
+  commands: 9,
+  cliParameters: 43,
+  cliParametersFast: 7,
+  cliParametersBalanced: 16,
+  cliParametersAdvanced: 20,
+  libraryItems: 10,
+  glossaryTerms: 20,
+  presets: 120,
+  advancedParameterCount: 43,
+  parameterLikeObjects: 53,
+} as const;
+
 // ---------------------------------------------------------------------------
 // Tool adapters
 // ---------------------------------------------------------------------------

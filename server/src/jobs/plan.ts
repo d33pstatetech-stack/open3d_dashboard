@@ -315,6 +315,130 @@ export async function planJob(request: unknown, ctx: PlanContext): Promise<JobPl
   violations.push(...crossField.violations);
   warnings.push(...crossField.warnings);
 
+  if (ctx.adapter.manifest.id === "mapsynth") {
+    const fitParam = resolvedParams.get("ab.fit");
+    const fitEnabled = fitParam?.value === true || fitParam?.values?.includes("true") === true;
+    if ((command.command === "fit" || (command.command === "ab" && fitEnabled)) && !ctx.env.mapsynthAllowCrateWrites) {
+      throw new ApiError("protected_path", "this job writes into the MapSynth crate directory", {
+        reason: "crate_write",
+      });
+    }
+    if (command.command === "fit" && ctx.env.mapsynthAllowCrateWrites) {
+      warnings.push("crate_write: writes presets/<name>.preset into the MapSynth crate directory (CARGO_MANIFEST_DIR baked at build time); ensure the binary was built from a writable checkout");
+    }
+    if (command.command === "ab" && fitEnabled && ctx.env.mapsynthAllowCrateWrites) {
+      warnings.push("crate_write: writes fits/<name>.calib into the MapSynth crate directory (CARGO_MANIFEST_DIR baked at build time); ensure the binary was built from a writable checkout");
+    }
+  }
+
+  if (ctx.adapter.manifest.id === "mapsynth") {
+    const refsParamId =
+      command.command === "ab"
+        ? "ab.refs"
+        : command.command === "preset"
+          ? "preset.ab"
+          : command.command === "oracle"
+            ? "oracle.refs"
+            : command.command === "fit"
+              ? "fit.refs"
+              : command.command === "marks"
+                ? "marks.refs"
+                : null;
+    const refsEntry = refsParamId ? resolvedParams.get(refsParamId) : null;
+    const refsRootId = refsEntry?.rootId ?? null;
+    const refsRel = refsEntry?.values?.[0] ?? null;
+    if (refsParamId && refsRootId && typeof refsRel === "string" && refsRel !== "") {
+      const root = ctx.roots.get(refsRootId);
+      if (root) {
+        let refsDir: string;
+        try {
+          const resolved = await resolveInRoot(ctx.roots.toRef(root), refsRel, {
+            mode: "read",
+            allRoots,
+            protectedSet: ctx.protectedSet,
+            mustExist: true,
+          });
+          refsDir = resolved.path;
+        } catch {
+          refsDir = path.join(root.realpath, refsRel);
+        }
+        const scanStems: string[] = [];
+        if (command.command === "ab") {
+          const matsParam = resolvedParams.get("ab.mats");
+          const rawMats = matsParam?.values ?? (typeof matsParam?.value === "string" ? [matsParam.value] : []);
+          const mats = rawMats.flatMap((value) => String(value).split(",")).map((value) => value.trim()).filter(Boolean);
+          const selected = mats.length > 0 ? mats : ["forest_floor", "bark", "rock_face", "mud_leaves"];
+          const scanMap: Record<string, string> = {
+            forest_floor: "forrest_ground_01",
+            bark: "bark_willow",
+            rock_face: "rock_face_04",
+            mud_leaves: "brown_mud_leaves_01",
+          };
+          for (const mat of selected) scanStems.push(scanMap[mat] ?? mat);
+        } else if (command.command === "fit") {
+          const scan = resolvedParams.get("fit.scan")?.values?.[0];
+          if (typeof scan === "string") scanStems.push(scan);
+        } else if (command.command === "marks") {
+          const scan = resolvedParams.get("marks.scan")?.values?.[0];
+          if (typeof scan === "string") scanStems.push(scan);
+        } else {
+          const positional = positionals[0];
+          const presetName = positional?.text ? positional.path : null;
+          const presetEntry =
+            typeof presetName === "string"
+              ? (Array.isArray((ctx.capabilities as any).presets)
+                  ? (ctx.capabilities as any).presets.find((entry: any) => entry?.name === presetName)
+                  : null)
+              : null;
+          let scan: string | null = presetEntry?.scan ?? null;
+          if (!scan && positional?.root_id && positional.rel) {
+            try {
+              const text = await readTextCapped(positional.path, MAX_TEXT_READ);
+              const match = text?.match(/^\\s*scan\\s*=\\s*(.+)$/m);
+              if (match) scan = match[1].trim();
+            } catch {
+              scan = null;
+            }
+          }
+          if (typeof scan === "string" && scan !== "") scanStems.push(scan);
+        }
+
+        const exts = [".png", ".jpg", ".jpeg"];
+        const existsAny = async (base: string): Promise<boolean> => {
+          for (const ext of exts) {
+            try {
+              const info = await stat(base + ext);
+              if (info.isFile()) return true;
+            } catch {
+              // try next extension
+            }
+          }
+          return false;
+        };
+
+        for (const scan of scanStems) {
+          for (const suffix of ["diff", "nor_gl", "rough"]) {
+            const ok = await existsAny(path.join(refsDir, `${scan}_${suffix}_1k`));
+            if (!ok) warnings.push(`missing reference scan file: ${scan}_${suffix}_1k.png (or .jpg) in ${refsRel}`);
+          }
+          if (command.command === "marks" || command.command === "oracle") {
+            const dispOk = await existsAny(path.join(refsDir, `${scan}_disp_1k`));
+            if (!dispOk) {
+              warnings.push(
+                command.command === "marks"
+                  ? `missing required reference scan file: ${scan}_disp_1k.png (or .jpg) in ${refsRel}`
+                  : `optional reference scan file missing: ${scan}_disp_1k.png (or .jpg) in ${refsRel}; scan comparison skipped`,
+              );
+            }
+          } else if (command.command === "fit") {
+            const dispOk = await existsAny(path.join(refsDir, `${scan}_disp_1k`));
+            if (!dispOk) warnings.push(`optional reference scan file missing: ${scan}_disp_1k.png (or .jpg) in ${refsRel}; crack-width measurement skipped`);
+          }
+        }
+      }
+    }
+  }
+
   // ------------------------------------------------------------- cwd + out
   const cwdRootId = asString(body.cwd_root_id);
   let cwdRoot: StoredRoot | null = null;

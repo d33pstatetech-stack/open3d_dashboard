@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
 import { readFile, stat } from "node:fs/promises";
 import type { CapabilitiesDocument } from "../contract.js";
+import { CAPABILITY_COUNTS } from "../contract.js";
 import { ApiError } from "../http/errors.js";
 import { assertCapabilitiesShape, buildSectionPayload, parseSectionsParam, ALL_SECTIONS } from "./shape.js";
 
@@ -179,9 +180,11 @@ export function buildCapabilitiesResponse(
 export class CapabilitiesStore implements CapabilitiesProvider {
   private snapshotCache: CapabilitiesSnapshot | null = null;
   private readonly filePath: string;
+  private readonly expectedCounts: Record<string, number>;
 
-  constructor(filePath: string) {
+  constructor(filePath: string, expectedCounts: Record<string, number> = CAPABILITY_COUNTS as unknown as Record<string, number>) {
     this.filePath = filePath;
+    this.expectedCounts = expectedCounts;
   }
 
   get path(): string {
@@ -213,7 +216,7 @@ export class CapabilitiesStore implements CapabilitiesProvider {
       let violations: string[] = [];
       try {
         document = JSON.parse(text) as CapabilitiesDocument;
-        violations = assertCapabilitiesShape(document);
+        violations = assertCapabilitiesShape(document, this.expectedCounts);
       } catch (err) {
         violations = [`json parse failed: ${err instanceof Error ? err.message : String(err)}`];
       }

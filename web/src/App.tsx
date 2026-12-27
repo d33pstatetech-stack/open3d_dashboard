@@ -15,7 +15,7 @@ import { Registry } from '@/ui/Registry';
 import { Settings } from '@/ui/Settings';
 import { Harness, Images } from '@/ui/Harness';
 
-const pages = { commands: 'Commands', files: 'Files', registry: 'MCP / Skills', harness: 'LLM harness', images: 'Image routes', settings: 'Settings' } as const;
+const pages = { commands: 'Commands', files: 'Files', registry: 'MCP / Skills', harness: 'LLM harness', images: 'Image routes', settings: 'Settings', assets: 'External assets' } as const;
 type Page = keyof typeof pages | 'docs' | 'kanban';
 const labels = { ...pages, docs: 'Documentation', kanban: 'Kanban' };
 const currentPage = (): Page => Object.keys(labels).includes(location.hash.slice(1)) ? location.hash.slice(1) as Page : 'commands';
@@ -57,6 +57,7 @@ export function App() {
         {page === 'settings' && <Settings onReconnect={reconnect} />}
         {page === 'harness' && <Harness tool={tool} images={images} preview={preview} />}
         {page === 'images' && <Images tool={tool} adapter={adapter} images={images} onImage={image => setImages(previous => [...previous.filter(row => row.id !== image.id), image])} remove={id => setImages(previous => previous.filter(row => row.id !== id))} onJob={showJob} />}
+        {page === 'assets' && <ExternalAssets />}
       </Boundary></main>
       {jobsOpen && <Boundary><Jobs selected={selectedJob} decision={decision} onSelect={setJob} onClose={() => showJobs(false)} onFile={preview} /></Boundary>}
     </div><AddTool modal={addModal} refresh={reconnect} />
@@ -80,6 +81,16 @@ function AddTool({ modal, refresh }: { modal: React.RefObject<HTMLDialogElement>
   return <dialog ref={modal} aria-labelledby="add-tool-title" className="panel w-[min(90vw,40rem)] p-5 text-ink-100 backdrop:bg-ink-950/75"><form className="space-y-4" onSubmit={submit}><h2 id="add-tool-title" className="text-xl">Add Tool</h2><p className="muted">Paste an adapter manifest for the local server to validate. Do not include secrets; use Settings to store them.</p><label className="field">Tool manifest JSON<textarea className="input min-h-48 font-mono" name="manifest" required /></label>{error && <Notice>{error}</Notice>}<div className="toolbar"><button className="btn btn-primary" disabled={busy}>Register adapter</button><button className="btn" type="button" onClick={() => modal.current?.close()}>Close add tool</button></div></form></dialog>;
 }
 
+function ExternalAssets() {
+  const links = [
+    { label: 'Poly Haven', href: 'https://polyhaven.com', note: 'CC0 (public domain) photo PBR scans. MapSynth ab/fit/marks/oracle --refs compare against these; the repository stores no scan files - download the scans yourself and add the folder as a read-only root. Scans used by the README: bark_willow, forrest_ground_01, rock_face_04, brown_mud_leaves_01.' },
+    { label: 'MatSynth dataset (HuggingFace)', href: 'https://huggingface.co/datasets/gvecchio/MatSynth', note: 'Unrelated to MapSynth. A well-known dataset of PBR materials that shares the project former name ("Matsynth"). The MapSynth README states the two "have nothing to do with each other" (README.md:5-6). This dashboard never presents MatSynth as a MapSynth feature or data source, and never fetches it.' },
+    { label: 'MapSynth upstream', href: 'https://github.com/xirtus/mapsynth', note: 'Source of the read-only clone at C:\\Users\\noobdenial\\Documents\\AI_Tools\\OpenCode\\GeoMeshy\\Mapsynth (commit f214b8b). MPL-2.0.' },
+    { label: 'Foreplay engine', href: 'https://github.com/xirtus/Foreplay', note: 'The game engine where MapSynth materials are used (Flora forests); FLORA_MATERIALS=mapsynth is a Foreplay-side variable, not read by the mapsynth CLI.' },
+    { label: 'MapSynth illustrated report', href: '', note: 'Browse it through the Files page (the clone is a read-only root); it is HTML - served per the global HTML safety rules. Local path: docs/reports/matsynth/index.html' },
+  ];
+  return <Panel title="External assets"><p className="muted">Static references only. The control plane never fetches these URLs server-side and never downloads content from them.</p><div className="grid gap-3">{links.map(link => <article key={link.href} className="rounded-md border border-ink-700 bg-ink-850 p-3"><h2 className="text-lg font-semibold">{link.label}</h2>{link.href ? <a className="underline" href={link.href} target="_blank" rel="noopener noreferrer">{link.href}</a> : <code>docs/reports/matsynth/index.html</code>}<p className="mt-2">{link.note}</p></article>)}</div><p className="muted">Links open in a new tab. GeoMeshy and MapSynth clones are read-only; nothing on this page writes to them.</p></Panel>;
+}
 function Reference({ page }: { page: 'docs' | 'kanban' }) {
   const load = useCallback(async () => page === 'docs' ? (await import('virtual:local-fixtures/guide')).default : (await import('virtual:local-fixtures/board')).default, [page]);
   const { data, error } = useRemote(load);

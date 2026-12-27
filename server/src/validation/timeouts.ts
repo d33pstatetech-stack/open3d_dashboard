@@ -32,7 +32,20 @@ const MODEL_LOADING = [
   "beauty",
 ];
 
+const MAPSYNTH_TIMEOUTS: Record<string, TimeoutRule> = {
+  list: { defaultMs: 30_000, hardCapMs: 60_000 },
+  gen: { defaultMs: 600_000, hardCapMs: 1_200_000 },
+  preset: { defaultMs: 600_000, hardCapMs: 1_200_000 },
+  cards: { defaultMs: 600_000, hardCapMs: 1_200_000 },
+  oracle: { defaultMs: 600_000, hardCapMs: 1_200_000 },
+  ab: { defaultMs: 900_000, hardCapMs: 1_800_000 },
+  relief3d: { defaultMs: 900_000, hardCapMs: 1_800_000 },
+  marks: { defaultMs: 300_000, hardCapMs: 600_000 },
+  fit: { defaultMs: 3_600_000, hardCapMs: 7_200_000 },
+};
+
 export function timeoutFor(commandId: string, subcommand?: string | null): TimeoutRule {
+  if (commandId in MAPSYNTH_TIMEOUTS) return MAPSYNTH_TIMEOUTS[commandId]!;
   if (commandId === "run") {
     return subcommand === "candidate" ? TIMEOUT_CLASSES.modelLoading : TIMEOUT_CLASSES.runOther;
   }
