@@ -28,7 +28,7 @@ Last updated: 2026-12-27
 
 ## Verification state
 
-- **Linux at `8a6b754`:** `GEOMESHY_BIN=/home/dev/projects/geomeshy-src/target/debug/geomeshy bash tools/verify-linux.sh` exited 0. Typecheck, lint, build, 46 unit, 13 integration, 3 security, 6 web, and **11/11 Chromium UI tests** passed. The real-binary test submitted a build, matched argv preview, streamed logs, opened the mesh, and left no files in the per-job temp dir. Data dir `/tmp/3dcp-verify.rK1qgPjH`; log `/home/dev/artifacts/verify-linux-8a6b754.log`.
+- **Linux at `8a6b754`:** `GEOMESHY_BIN=/home/dev/projects/geomeshy-src/target/debug/geomeshy bash tools/verify-linux.sh` exited 0. Typecheck, lint, build, 46 unit, 13 integration, 3 security, 6 web, and **11/11 Chromium UI tests** passed. The real-binary test submitted a build, matched argv preview, streamed logs, opened the mesh, and left no files in the per-job temp dir. Data dir `/tmp/3dcp-verify.rK1qgPjH`; log `/home/dev/artifacts/verify-linux-8a6b754.log`. The mirror was then synced from the final LF archive and all 159 tracked files matched `main` by SHA-256 (`/home/dev/artifacts/parity.log`).
 - **Windows at `8a6b754`:** typecheck, lint, build, unit/integration/security (62) and web (6) pass. Windows browser tests were not rerun for this commit; Linux is authoritative UI evidence.
 - **Not verified / intentionally unavailable:** provider-backed LLM calls (endpoints return `409 tool_disabled` with `reason:"not_implemented"`), experimental Python Route A (disabled), non-heuristic System 1 providers, MCP bridge sessions/server tests, loading exported config in a real OpenCode install, full endpoint/browser coverage, crash-restart under real failures.
 - **Known security limits:** Rhai import scanning is best-effort defense in depth, not a sandbox; no OS-level process isolation. Run trusted models/dependencies only.
@@ -60,7 +60,7 @@ Last updated: 2026-12-27
 - Render board: `node tools/render-kanban.mjs`
 - Local checks (portable Node on `PATH`): `npm.cmd run typecheck`, `npm.cmd run lint`, `npm.cmd test`, `npm.cmd run build`, `npm.cmd run test --workspace web`
 - Sync to Linux:
-  - `git archive --format=tar -o $env:TEMP\3dcp-sync\sync.tar HEAD`
+  - `git -c core.autocrlf=false archive --format=tar -o $env:TEMP\3dcp-sync\sync.tar HEAD` (without `core.autocrlf=false`, Git for Windows writes CRLF into the tar)
   - `rk.ps1 put $env:TEMP\3dcp-sync\sync.tar /home/dev/artifacts/3dcp-sync.tar`
   - `rk.ps1 put tools/verify-linux.sh /home/dev/artifacts/verify-linux.sh`
   - remote: `cd /home/dev/projects/3d-control-plane && tar -xf /home/dev/artifacts/3dcp-sync.tar && cp /home/dev/artifacts/verify-linux.sh tools/verify-linux.sh && chmod +x tools/verify-linux.sh`

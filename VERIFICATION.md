@@ -32,7 +32,7 @@ GEOMESHY_BIN=/home/dev/projects/geomeshy-src/target/debug/geomeshy bash tools/ve
 
 The script propagates failures, starts a loopback server with isolated runtime state, and stops that process on exit. For an already running disposable test instance, `npm run test:smoke:geomeshy` selects the real-binary case. Add `CONTROL_PLANE_URL` if the instance uses a different port.
 
-Access uses key-based SSH (`dev@192.168.1.222` / `AIproxbox`); the old SSH password was not reused. The local key was installed into the remote `~/.ssh/authorized_keys` and `/home/dev` permissions were corrected to `0755` for StrictModes. `tools/verify-linux.sh` is uploaded separately and kept LF.
+Access uses key-based SSH (`dev@192.168.1.222` / `AIproxbox`); the old SSH password was not reused. The local key was installed into the remote `~/.ssh/authorized_keys` and `/home/dev` permissions were corrected to `0755` for StrictModes. `tools/verify-linux.sh` is uploaded separately and kept LF. When archiving from Windows use `git -c core.autocrlf=false archive ...`, otherwise Git for Windows writes CRLF into the tar. After the final LF sync, a SHA-256 manifest (`/home/dev/artifacts/main.sha256`, log `/home/dev/artifacts/parity.log`) confirmed all 159 tracked files in `/home/dev/projects/3d-control-plane` matched `main` byte-for-byte.
 
 ## Fixes verified in this pass
 
