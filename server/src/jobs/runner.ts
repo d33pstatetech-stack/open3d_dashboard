@@ -251,6 +251,7 @@ export class JobRunner {
     }
     this.jobs.delete(jobId);
     await rm(path.join(this.deps.paths.jobs, jobId), { recursive: true, force: true }).catch(() => undefined);
+    await rm(path.join(this.deps.paths.root, "tmp", jobId), { recursive: true, force: true }).catch(() => undefined);
   }
 
   async shutdown(): Promise<void> {
@@ -468,6 +469,9 @@ export class JobRunner {
     this.emit(job, "state", this.statePayload(job));
     this.emit(job, "exit", { code, signal: signal ?? null, duration_ms: job.duration_ms ?? 0 });
     this.emit(job, "done", { state: job.state });
+    // Per-job scratch space is only valid while the child is alive; remove it once
+    // the child has exited or been terminated.
+    void rm(path.join(this.deps.paths.root, "tmp", job.id), { recursive: true, force: true }).catch(() => undefined);
     void this.persist(job);
   }
 
