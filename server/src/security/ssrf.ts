@@ -34,40 +34,112 @@ function inRange(value: number, cidrBase: string, bits: number): boolean {
   return (value & mask) >>> 0 === (base & mask) >>> 0;
 }
 
+function ipv4FromGroups(high: number, low: number): string {
+  return `${(high >>> 8) & 0xff}.${high & 0xff}.${(low >>> 8) & 0xff}.${low & 0xff}`;
+}
+
+/** Expand any textual IPv6 address (including dotted-quad tails) into eight 16-bit groups. */
+function ipv6Groups(raw: string): number[] | null {
+  let text = raw;
+  if (!net.isIPv6(text)) return null;
+  const zone = text.indexOf("%");
+  if (zone >= 0) text = text.slice(0, zone);
+  const lastColon = text.lastIndexOf(":");
+  const tail = lastColon >= 0 ? text.slice(lastColon + 1) : "";
+  if (tail.includes(".")) {
+    const value = ipv4ToInt(tail);
+    if (value === null) return null;
+    const hi = ((value >>> 16) & 0xffff).toString(16);
+    const lo = (value & 0xffff).toString(16);
+    text = `${text.slice(0, lastColon + 1)}${hi}:${lo}`;
+  }
+  const halves = text.split("::");
+  if (halves.length > 2) return null;
+  const parsePart = (part: string): number[] | null => {
+    if (part === "") return [];
+    const out: number[] = [];
+    for (const piece of part.split(":")) {
+      if (!/^[0-9a-f]{1,4}$/.test(piece)) return null;
+      out.push(Number.parseInt(piece, 16));
+    }
+    return out;
+  };
+  const head = parsePart(halves[0] ?? "");
+  const tailGroups = halves.length === 2 ? parsePart(halves[1] ?? "") : [];
+  if (head === null || tailGroups === null) return null;
+  if (halves.length === 1) return head.length === 8 ? head : null;
+  const fill = 8 - head.length - tailGroups.length;
+  if (fill < 1) return null;
+  return [...head, ...new Array<number>(fill).fill(0), ...tailGroups];
+}
+
+function isBlockedIpv4(value: number): boolean {
+  if (inRange(value, "0.0.0.0", 8)) return true;
+  if (inRange(value, "127.0.0.0", 8)) return true;
+  if (inRange(value, "10.0.0.0", 8)) return true;
+  if (inRange(value, "172.16.0.0", 12)) return true;
+  if (inRange(value, "192.168.0.0", 16)) return true;
+  if (inRange(value, "169.254.0.0", 16)) return true;
+  if (inRange(value, "100.64.0.0", 10)) return true;
+  if (inRange(value, "224.0.0.0", 4)) return true;
+  if (inRange(value, "240.0.0.0", 4)) return true;
+  return false;
+}
+
 /** Pure address classifier. Returns a reason code when the address is blocked. */
 export function blockReasonForAddress(ip: string): string | null {
   const normalized = ip.trim().toLowerCase().replace(/^\[|\]$/g, "");
 
-  // IPv4-mapped / IPv4-compatible IPv6 -> classify the embedded IPv4.
-  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(normalized);
-  if (mapped && mapped[1]) return blockReasonForAddress(mapped[1]);
-  const compat = /^::(\d+\.\d+\.\d+\.\d+)$/.exec(normalized);
-  if (compat && compat[1]) return blockReasonForAddress(compat[1]);
-
   if (net.isIPv4(normalized)) {
     const value = ipv4ToInt(normalized);
     if (value === null) return "address";
-    if (inRange(value, "0.0.0.0", 8)) return "address";
-    if (inRange(value, "127.0.0.0", 8)) return "address";
-    if (inRange(value, "10.0.0.0", 8)) return "address";
-    if (inRange(value, "172.16.0.0", 12)) return "address";
-    if (inRange(value, "192.168.0.0", 16)) return "address";
-    if (inRange(value, "169.254.0.0", 16)) return "address";
-    if (inRange(value, "100.64.0.0", 10)) return "address";
-    if (inRange(value, "224.0.0.0", 4)) return "address";
-    if (inRange(value, "240.0.0.0", 4)) return "address";
-    if (normalized === "255.255.255.255") return "address";
-    if (normalized === "169.254.169.254") return "address";
-    return null;
+    return isBlockedIpv4(value) ? "address" : null;
   }
 
   if (net.isIPv6(normalized)) {
-    if (normalized === "::1" || normalized === "::") return "address";
-    if (/^f[cd][0-9a-f]{2}:/.test(normalized)) return "address"; // fc00::/7
-    if (/^fe[89ab][0-9a-f]:/.test(normalized)) return "address"; // fe80::/10
-    if (normalized.startsWith("ff")) return "address"; // multicast
-    if (normalized.startsWith("fd00:ec2::")) return "address";
-    if (normalized.startsWith("64:ff9b::")) return "address";
+    const g = ipv6Groups(normalized);
+    if (g === null) return "address";
+    // :: and ::1 (unspecified / loopback)
+    if (g.every((value) => value === 0)) return "address";
+    if (g.slice(0, 7).every((value) => value === 0) && g[7] === 1) return "address";
+    // IPv4-mapped ::ffff:0:0/96 (both ::ffff:7f00:1 and ::ffff:127.0.0.1 forms)
+    if (g.slice(0, 5).every((value) => value === 0) && g[5] === 0xffff) {
+      return isBlockedIpv4(((g[6] as number) << 16) | (g[7] as number)) ? "address" : null;
+    }
+    // IPv4-compatible ::/96 (deprecated, still routable on some stacks)
+    if (g.slice(0, 6).every((value) => value === 0)) {
+      return isBlockedIpv4(((g[6] as number) << 16) | (g[7] as number)) ? "address" : null;
+    }
+    // IPv4-translated ::ffff:0:0:0/96
+    if (g.slice(0, 4).every((value) => value === 0) && g[4] === 0xffff && g[5] === 0) {
+      return isBlockedIpv4(((g[6] as number) << 16) | (g[7] as number)) ? "address" : null;
+    }
+    // NAT64 64:ff9b::/96 and local-use 64:ff9b:1::/48
+    if (g[0] === 0x0064 && g[1] === 0xff9b) {
+      if (g.slice(2, 6).every((value) => value === 0)) {
+        return isBlockedIpv4(((g[6] as number) << 16) | (g[7] as number)) ? "address" : null;
+      }
+      return "address";
+    }
+    // 6to4 2002::/16 embeds an IPv4 address in groups 1 and 2.
+    if (g[0] === 0x2002) {
+      const embedded = ipv4FromGroups(g[1] as number, g[2] as number);
+      const value = ipv4ToInt(embedded);
+      if (value !== null && isBlockedIpv4(value)) return "address";
+    }
+    // Teredo 2001:0000::/32
+    if (g[0] === 0x2001 && g[1] === 0x0000) return "address";
+    // Unique local fc00::/7
+    if (((g[0] as number) & 0xfe00) === 0xfc00) return "address";
+    // Link-local fe80::/10 and deprecated site-local fec0::/10
+    if (((g[0] as number) & 0xffc0) === 0xfe80) return "address";
+    if (((g[0] as number) & 0xffc0) === 0xfec0) return "address";
+    // Multicast ff00::/8
+    if (((g[0] as number) & 0xff00) === 0xff00) return "address";
+    // AWS IMDSv2 IPv6 endpoint fd00:ec2::254
+    if (g[0] === 0xfd00 && g[1] === 0x0ec2 && g[2] === 0 && g[3] === 0 && g[4] === 0 && g[5] === 0 && g[6] === 0 && g[7] === 0x0254) {
+      return "address";
+    }
     return null;
   }
 

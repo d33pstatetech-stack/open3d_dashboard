@@ -67,9 +67,13 @@ export function containsPath(
   candidateCanonical: string,
   platform: NodeJS.Platform = process.platform,
 ): boolean {
-  const sep = path.sep;
-  const a = platform === "win32" ? rootCanonical.toLowerCase() : rootCanonical;
-  const b = platform === "win32" ? candidateCanonical.toLowerCase() : candidateCanonical;
+  const sep = platform === "win32" ? "\\" : "/";
+  const normalize = (value: string): string => {
+    const slashed = platform === "win32" ? value.replace(/\//g, "\\") : value.replace(/\\/g, "/");
+    return platform === "win32" ? slashed.toLowerCase() : slashed;
+  };
+  const a = normalize(rootCanonical);
+  const b = normalize(candidateCanonical);
   if (a === b) return true;
   const prefix = a.endsWith(sep) ? a : a + sep;
   return b.startsWith(prefix);
@@ -110,15 +114,28 @@ export function validateRel(rel: unknown): RelCheck {
 }
 
 /** Windows reserved device names, trailing dots/spaces, over-long names and NUL. */
-export function validateEntryName(name: string): string | null {
+export function validateEntryName(name: string, platform: NodeJS.Platform = process.platform): string | null {
   if (name.length === 0) return "name must not be empty";
   if (name.includes("\u0000")) return "name must not contain NUL";
   if (name.length > 255) return "name must be at most 255 bytes";
   if (name.endsWith(".") || name.endsWith(" ")) return "name must not end with a dot or a space";
   if (name === "." || name === "..") return "name must not be '.' or '..'";
+  if (name.includes("/") || name.includes("\\")) return "name must not contain a path separator";
+  if (platform === "win32" && /[<>:"|?*]/.test(name)) return "name must not contain Windows-forbidden characters";
   const stem = name.split(".")[0]?.toUpperCase() ?? "";
-  if (process.platform === "win32" && WINDOWS_RESERVED.has(stem)) return `name must not be the reserved device name ${stem}`;
-  if (/[<>:"|?*]/.test(name) && process.platform === "win32") return "name must not contain Windows-forbidden characters";
+  if (platform === "win32" && WINDOWS_RESERVED.has(stem)) return `name must not be the reserved device name ${stem}`;
+  return null;
+}
+
+/** Validate every segment of a normalized relative path. */
+export function validateRelEntryNames(rel: string, platform: NodeJS.Platform = process.platform): string | null {
+  if (rel.includes("\\")) return "rel must use '/' separators";
+  const check = validateRel(rel);
+  if (!check.ok || check.rel === undefined) return check.message ?? "invalid rel";
+  for (const segment of check.rel.split("/")) {
+    const problem = validateEntryName(segment, platform);
+    if (problem) return `${segment}: ${problem}`;
+  }
   return null;
 }
 
@@ -182,6 +199,15 @@ export async function findSymlinkEscape(
 async function statOrNull(target: string): Promise<{ isDir: boolean } | null> {
   try {
     const info = await lstat(target);
+    if (info.isSymbolicLink()) {
+      try {
+        const { stat } = await import("node:fs/promises");
+        const targetInfo = await stat(target);
+        return { isDir: targetInfo.isDirectory() };
+      } catch {
+        return null;
+      }
+    }
     return { isDir: info.isDirectory() };
   } catch {
     return null;

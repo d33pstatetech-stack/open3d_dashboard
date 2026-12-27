@@ -6,12 +6,13 @@
  * spawned with an argv array and `shell: false` (security/child.ts).
  */
 import { spawn, type ChildProcess } from "node:child_process";
+import { createHash } from "node:crypto";
 import { createWriteStream, existsSync } from "node:fs";
-import { mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { EventEmitter } from "node:events";
 
-import type { Job, JobArtifact, JobLogLine, JobStatePayload, FailureKind } from "../contract.js";
+import type { Job, JobArtifact, JobLogLine, JobPositional, JobStatePayload, FailureKind, JobState } from "../contract.js";
 import type { JobPlan } from "./plan.js";
 import { newId } from "../http/ids.js";
 import { ApiError } from "../http/errors.js";
@@ -19,13 +20,14 @@ import { buildChildEnv, spawnNoShell } from "../security/child.js";
 import type { ServerEnv } from "../config/env.js";
 import type { DataPaths } from "../config/data.js";
 import type { Logger } from "../logging/logger.js";
-import { ensureDir } from "../util/fsx.js";
+import { ensureDir, writeFileAtomic } from "../util/fsx.js";
 
 const MAX_LOG_BYTES = 8 * 1024 * 1024;
 const MEMORY_LOG_BYTES = 256 * 1024;
 const LINE_LIMIT = 8192;
 const ARTIFACT_POLL_MS = 500;
 const TRANSIENT = /^\.(write-|lock$)|\.tmp$|\.part$/;
+const TERMINAL_STATES: readonly JobState[] = ["succeeded", "failed", "cancelled", "timed_out", "interrupted"];
 
 export interface RunnerDeps {
   env: ServerEnv;
@@ -47,7 +49,11 @@ interface InternalJob extends Job {
   cancelRequested: boolean;
   timeout: NodeJS.Timeout | null;
   artifactTimer: NodeJS.Timeout | null;
-  artifactsSeen: Map<string, { mtimeMs: number; size: number }>;
+  artifactsSeen: Map<string, { mtimeMs: number; size: number; sha256: string }>;
+  details: Record<string, unknown> | null;
+  outKind: "dir" | "file" | "none";
+  outRootId: string | null;
+  outRootPath: string | null;
 }
 
 export interface JobEvent {
@@ -77,22 +83,113 @@ export class JobRunner {
     return this.jobs.get(id);
   }
 
+  /** Load persisted job records from `.3dcp/jobs/<id>/job.json`. */
+  async loadPersisted(): Promise<void> {
+    let entries: Array<{ name: string; isDirectory(): boolean }> = [];
+    try {
+      entries = await readdir(this.deps.paths.jobs, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue;
+      const file = path.join(this.deps.paths.jobs, entry.name, "job.json");
+      let record: Record<string, unknown>;
+      try {
+        const parsed = JSON.parse(await readFile(file, "utf8")) as unknown;
+        if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) continue;
+        record = parsed as Record<string, unknown>;
+      } catch {
+        continue;
+      }
+      if (typeof record.id !== "string" || typeof record.state !== "string") continue;
+      if (!["queued", "starting", "running", "cancelling", "succeeded", "failed", "cancelled", "timed_out", "interrupted"].includes(record.state)) continue;
+      const job = this.fromPersisted(record as unknown as Job);
+      this.jobs.set(job.id, job);
+    }
+  }
+
+  private fromPersisted(record: Job): InternalJob {
+    const out = typeof record.out === "string" ? record.out : null;
+    const artifacts = Array.isArray(record.artifacts) ? record.artifacts : [];
+    return {
+      ...record,
+      out,
+      state: record.state,
+      failure_kind: record.failure_kind ?? null,
+      exit_code: record.exit_code ?? null,
+      signal: record.signal ?? null,
+      pid: record.pid ?? null,
+      positionals: Array.isArray(record.positionals) ? record.positionals : [],
+      params: typeof record.params === "object" && record.params !== null ? record.params : {},
+      artifacts,
+      warnings: Array.isArray(record.warnings) ? record.warnings : [],
+      confirmed_untrusted: record.confirmed_untrusted === true,
+      origin: record.origin ?? null,
+      truncated: record.truncated ?? { stdout: false, stderr: false },
+      stdout_bytes: typeof record.stdout_bytes === "number" ? record.stdout_bytes : 0,
+      stderr_bytes: typeof record.stderr_bytes === "number" ? record.stderr_bytes : 0,
+      seq: 0,
+      lines: [],
+      child: null,
+      killed: false,
+      cancelRequested: false,
+      timeout: null,
+      artifactTimer: null,
+      artifactsSeen: new Map(),
+      details: typeof (record as unknown as { details?: unknown }).details === "object" && (record as unknown as { details?: unknown }).details !== null
+        ? (record as unknown as { details: Record<string, unknown> }).details
+        : null,
+      outKind: (() => {
+        const raw = (record as unknown as { _out_kind?: unknown })._out_kind;
+        if (raw === "file" || raw === "dir" || raw === "none") return raw;
+        return out === null ? "none" : "dir";
+      })(),
+      outRootId:
+        typeof (record as unknown as { _out_root_id?: unknown })._out_root_id === "string"
+          ? (record as unknown as { _out_root_id: string })._out_root_id
+          : artifacts[0]?.root_id ?? null,
+      outRootPath:
+        typeof (record as unknown as { _out_root_path?: unknown })._out_root_path === "string"
+          ? (record as unknown as { _out_root_path: string })._out_root_path
+          : null,
+    };
+  }
+
   /** Mark jobs that were running when the process died. Never kills a foreign pid. */
   async markInterrupted(): Promise<void> {
     for (const job of this.jobs.values()) {
-      if (job.state === "running" || job.state === "starting" || job.state === "queued" || job.state === "cancelling") {
+      if (!TERMINAL_STATES.includes(job.state)) {
         job.state = "interrupted";
         job.failure_kind = "interrupted";
         job.ended_at = new Date().toISOString();
+        job.details = { ...(job.details ?? {}), reason: "server_restart" };
         this.emit(job, "state", this.statePayload(job));
         this.emit(job, "done", { state: job.state });
+        await this.persist(job);
       }
     }
   }
 
   private toPublic(job: InternalJob): Job {
-    const { seq: _seq, lines: _lines, child: _child, killed: _killed, cancelRequested: _cancelRequested, timeout: _timeout, artifactTimer: _artifactTimer, artifactsSeen: _seen, ...rest } = job;
-    return { ...rest };
+    const {
+      seq: _seq,
+      lines: _lines,
+      child: _child,
+      killed: _killed,
+      cancelRequested: _cancelRequested,
+      timeout: _timeout,
+      artifactTimer: _artifactTimer,
+      artifactsSeen: _seen,
+      details: _details,
+      outKind: _outKind,
+      outRootId: _outRootId,
+      outRootPath: _outRootPath,
+      ...rest
+    } = job;
+    const result: Job & { details?: Record<string, unknown> } = { ...rest };
+    if (job.details !== null) result.details = { ...job.details };
+    return result;
   }
 
   private statePayload(job: InternalJob): JobStatePayload {
@@ -131,7 +228,7 @@ export class JobRunner {
   cancel(jobId: string): Job {
     const job = this.jobs.get(jobId);
     if (!job) throw new ApiError("job_not_found", `no job ${jobId}`);
-    if (["succeeded", "failed", "cancelled", "timed_out", "interrupted"].includes(job.state)) {
+    if (TERMINAL_STATES.includes(job.state)) {
       throw new ApiError("job_terminal", `job ${jobId} is ${job.state}`);
     }
     job.cancelRequested = true;
@@ -145,6 +242,17 @@ export class JobRunner {
     return this.toPublic(job);
   }
 
+  /** Delete a terminal job record and its logs. Artifacts are never touched. */
+  async delete(jobId: string): Promise<void> {
+    const job = this.jobs.get(jobId);
+    if (!job) throw new ApiError("job_not_found", `no job ${jobId}`);
+    if (!TERMINAL_STATES.includes(job.state)) {
+      throw new ApiError("conflict", `job ${jobId} is still ${job.state}`, { reason: "job_not_terminal", state: job.state });
+    }
+    this.jobs.delete(jobId);
+    await rm(path.join(this.deps.paths.jobs, jobId), { recursive: true, force: true }).catch(() => undefined);
+  }
+
   async shutdown(): Promise<void> {
     for (const job of this.jobs.values()) {
       if (job.child && !job.child.killed) await this.terminate(job);
@@ -155,6 +263,14 @@ export class JobRunner {
   async start(plan: JobPlan, toolId: string): Promise<Job> {
     if (!plan.binaryResolved) {
       throw new ApiError("tool_unavailable", "the tool binary could not be resolved");
+    }
+    const active = [...this.jobs.values()].filter((entry) => !TERMINAL_STATES.includes(entry.state)).length;
+    if (active >= this.deps.env.maxJobs) {
+      throw new ApiError("conflict", "too many jobs are already active", {
+        reason: "max_jobs",
+        max_jobs: this.deps.env.maxJobs,
+        active,
+      });
     }
     const id = plan.jobId || newId("job");
     const job: InternalJob = {
@@ -168,15 +284,15 @@ export class JobRunner {
       exit_code: null,
       signal: null,
       pid: null,
-      positionals: [],
-      params: {},
+      positionals: plan.positionals.map(toJobPositional),
+      params: jobParams(plan),
       out: plan.out.path,
       out_was_defaulted: plan.outWasDefaulted,
       stdout_bytes: 0,
       stderr_bytes: 0,
       artifacts: [],
       warnings: [...plan.warnings],
-      confirmed_untrusted: plan.requiresUntrustedConfirmation ? false : true,
+      confirmed_untrusted: plan.confirmedUntrusted,
       origin: null,
       created_at: new Date().toISOString(),
       started_at: null,
@@ -192,6 +308,10 @@ export class JobRunner {
       timeout: null,
       artifactTimer: null,
       artifactsSeen: new Map(),
+      details: null,
+      outKind: plan.out.kind,
+      outRootId: plan.out.root_id,
+      outRootPath: plan.out.root_path,
     };
     this.jobs.set(id, job);
     await ensureDir(path.join(this.deps.paths.jobs, id));
@@ -203,7 +323,7 @@ export class JobRunner {
     const env = buildChildEnv({
       source: process.env,
       passThrough: this.deps.envPassThrough,
-      inject: { TMPDIR: tmpDir, TEMP: tmpDir, TMP: tmpDir },
+      inject: { ...plan.envInject, TMPDIR: tmpDir, TEMP: tmpDir, TMP: tmpDir },
     });
     const child = spawnNoShell(binary, args, {
       cwd: plan.cwd,
@@ -234,7 +354,7 @@ export class JobRunner {
       job.timeout = null;
       void this.settle(job, code, signal, started);
     });
-    if (plan.out.kind === "dir" && plan.out.path) this.watchArtifacts(job, plan.out.path);
+    if ((plan.out.kind === "dir" || plan.out.kind === "file") && plan.out.path) this.watchArtifacts(job);
     await this.persist(job);
     return this.toPublic(job);
   }
@@ -283,8 +403,13 @@ export class JobRunner {
   private async settle(job: InternalJob, code: number | null, signal: string | null, started: number): Promise<void> {
     if (job.artifactTimer) clearInterval(job.artifactTimer);
     job.artifactTimer = null;
+    // Final artifact scan after the process exited and the streams closed: short
+    // builds finish before the polling interval fires, so this is the only chance
+    // to record their outputs.
+    await this.scanArtifacts(job);
     if (job.state === "cancelled" || job.state === "timed_out") {
       this.finish(job, job.state, code, signal, job.failure_kind ?? (job.state === "timed_out" ? "timeout" : "cancelled"));
+      await this.persist(job);
       return;
     }
     const help = this.deps.helpText?.trim();
@@ -294,14 +419,17 @@ export class JobRunner {
     }
     if (code === 0) {
       this.finish(job, "succeeded", code, signal, null);
+      await this.persist(job);
       return;
     }
     if (code === 2) {
       this.finish(job, "failed", code, signal, "usage_error");
+      await this.persist(job);
       return;
     }
     const kind = await this.classifyFailure(job, code);
     this.finish(job, "failed", code, signal, kind);
+    await this.persist(job);
   }
 
   /**
@@ -326,7 +454,7 @@ export class JobRunner {
   }
 
   private finish(job: InternalJob, state: Job["state"], code: number | null, signal: string | null, kind: FailureKind | null): void {
-    if (["succeeded", "failed", "cancelled", "timed_out", "interrupted"].includes(job.state)) return;
+    if (TERMINAL_STATES.includes(job.state)) return;
     job.state = state;
     job.failure_kind = kind;
     job.exit_code = code;
@@ -343,44 +471,73 @@ export class JobRunner {
     void this.persist(job);
   }
 
-  private watchArtifacts(job: InternalJob, outDir: string): void {
-    const scan = async (): Promise<void> => {
+  private watchArtifacts(job: InternalJob): void {
+    job.artifactTimer = setInterval(() => void this.scanArtifacts(job), ARTIFACT_POLL_MS);
+    void this.scanArtifacts(job);
+  }
+
+  /** Scan the job's output path (dir or single file) and record/refresh artifacts. */
+  private async scanArtifacts(job: InternalJob): Promise<void> {
+    const outPath = job.out;
+    if (!outPath || job.outKind === "none") return;
+    const files: string[] = [];
+    if (job.outKind === "file") {
       try {
-        const entries = await readdir(outDir, { withFileTypes: true });
-        for (const entry of entries) {
-          if (entry.isDirectory()) continue;
-          if (TRANSIENT.test(entry.name)) continue;
-          const full = path.join(outDir, entry.name);
-          const info = await stat(full).catch(() => null);
-          if (!info) continue;
-          const seen = job.artifactsSeen.get(full);
-          if (seen && seen.mtimeMs === info.mtimeMs && seen.size === info.size) continue;
-          job.artifactsSeen.set(full, { mtimeMs: info.mtimeMs, size: info.size });
-          const artifact: JobArtifact = {
-            path: full,
-            root_id: job.id,
-            rel: path.relative(outDir, full),
-            kind: artifactKind(entry.name),
-            bytes: info.size,
-            mtime: info.mtime.toISOString(),
-            sha256: "",
-          };
-          job.artifacts.push(artifact);
-          this.emit(job, "artifact", artifact);
-        }
+        const info = await stat(outPath);
+        if (info.isFile()) files.push(outPath);
       } catch {
-        /* output directory not created yet */
+        return;
       }
-    };
-    job.artifactTimer = setInterval(() => void scan(), ARTIFACT_POLL_MS);
-    void scan();
+    } else {
+      await collectFiles(outPath, files, 0);
+    }
+    for (const full of files) {
+      const base = path.basename(full);
+      if (TRANSIENT.test(base)) continue;
+      const info = await stat(full).catch(() => null);
+      if (!info || !info.isFile()) continue;
+      const seen = job.artifactsSeen.get(full);
+      if (seen && seen.mtimeMs === info.mtimeMs && seen.size === info.size && seen.sha256 !== "") continue;
+      let sha256 = "";
+      try {
+        sha256 = createHash("sha256").update(await readFile(full)).digest("hex");
+      } catch {
+        continue;
+      }
+      job.artifactsSeen.set(full, { mtimeMs: info.mtimeMs, size: info.size, sha256 });
+      const artifact: JobArtifact = {
+        path: full,
+        root_id: job.outRootId ?? "",
+        rel: this.relativeRel(job, full),
+        kind: artifactKind(base),
+        bytes: info.size,
+        mtime: info.mtime.toISOString(),
+        sha256,
+      };
+      const index = job.artifacts.findIndex((entry) => entry.path === full);
+      if (index >= 0) job.artifacts[index] = artifact;
+      else job.artifacts.push(artifact);
+      this.emit(job, "artifact", artifact);
+    }
+  }
+
+  private relativeRel(job: InternalJob, full: string): string {
+    if (job.outRootPath) {
+      const relative = path.relative(job.outRootPath, full);
+      if (relative !== "" && !relative.startsWith("..") && !path.isAbsolute(relative)) {
+        return relative.split(path.sep).join("/");
+      }
+    }
+    return path.basename(full);
   }
 
   /** Terminate the child (and its tree) and mark the job. */
   private async terminate(job: InternalJob, reason: "cancelled" | "timed_out" = "cancelled"): Promise<void> {
     const child = job.child;
     if (!child || child.killed) {
+      await this.scanArtifacts(job);
       this.finish(job, reason === "timed_out" ? "timed_out" : "cancelled", job.exit_code, job.signal, reason === "timed_out" ? "timeout" : "cancelled");
+      await this.persist(job);
       return;
     }
     job.killed = true;
@@ -397,11 +554,13 @@ export class JobRunner {
         try { process.kill(-child.pid, "SIGKILL"); } catch { try { child.kill("SIGKILL"); } catch { /* gone */ } }
       }
     }
+    await this.scanArtifacts(job);
     if (reason === "timed_out") {
       this.finish(job, "timed_out", null, null, "timeout");
     } else {
       this.finish(job, "cancelled", null, null, "cancelled");
     }
+    await this.persist(job);
   }
 
   private async persist(job: InternalJob): Promise<void> {
@@ -409,12 +568,50 @@ export class JobRunner {
       const dir = path.join(this.deps.paths.jobs, job.id);
       await ensureDir(dir);
       const target = path.join(dir, "job.json");
-      const tmp = `${target}.tmp`;
-      await writeFile(tmp, `${JSON.stringify(this.toPublic(job), null, 2)}\n`, "utf8");
-      await writeFile(target, await readFile(tmp, "utf8"), "utf8");
+      const persisted = {
+        ...this.toPublic(job),
+        _out_kind: job.outKind,
+        _out_root_id: job.outRootId,
+        _out_root_path: job.outRootPath,
+      };
+      await writeFileAtomic(target, `${JSON.stringify(persisted, null, 2)}\n`);
     } catch (err) {
       this.deps.logger.warn("job persistence failed", { job_id: job.id, reason: (err as Error).message });
     }
+  }
+}
+
+function toJobPositional(positional: JobPlan["positionals"][number]): JobPositional {
+  if (positional.text) {
+    return { kind: positional.kind === "choice" ? "choice" : "text", value: positional.path };
+  }
+  return {
+    kind: positional.kind === "dir" ? "dir" : "file",
+    root_id: positional.root_id ?? undefined,
+    rel: positional.rel ?? undefined,
+  };
+}
+
+function jobParams(plan: JobPlan): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [id, param] of Object.entries(plan.params)) {
+    out[id] = { value: param.value, source: param.source, locked: param.locked };
+  }
+  return out;
+}
+
+async function collectFiles(dir: string, out: string[], depth: number): Promise<void> {
+  if (depth > 6) return;
+  let entries;
+  try {
+    entries = await readdir(dir, { withFileTypes: true });
+  } catch {
+    return;
+  }
+  for (const entry of entries) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) await collectFiles(full, out, depth + 1);
+    else if (entry.isFile()) out.push(full);
   }
 }
 

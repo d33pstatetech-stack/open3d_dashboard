@@ -42,6 +42,7 @@ export interface PlannedPositional {
   rel: string | null;
   path: string;
   text: boolean;
+  kind: "file" | "dir" | "text" | "choice";
 }
 
 export interface PlannedParam {
@@ -62,10 +63,13 @@ export interface JobPlan {
   timeoutMs: number;
   positionals: PlannedPositional[];
   params: Record<string, PlannedParam>;
-  out: { path: string | null; kind: "dir" | "file" | "none"; root_id: string | null };
+  out: { path: string | null; kind: "dir" | "file" | "none"; root_id: string | null; root_path: string | null };
   outWasDefaulted: boolean;
   warnings: string[];
   requiresUntrustedConfirmation: boolean;
+  confirmedUntrusted: boolean;
+  /** safe extra env injected by the adapter manifest (validated by security/child.ts) */
+  envInject: Record<string, string>;
   untrusted: Array<{ path: string; root_id: string | null; rel: string | null; origin: string }>;
   binaryResolved: boolean;
 }
@@ -255,7 +259,13 @@ export async function planJob(request: unknown, ctx: PlanContext): Promise<JobPl
       if (resolved.exists && !spec.mustBeDir && resolved.isDir) {
         violations.push(violation(`positionals[${index}]`, "not_a_file", "positional must be a file"));
       }
-      positionals.push({ root_id: root.id, rel: resolved.rel, path: resolved.path, text: false });
+      positionals.push({
+        root_id: root.id,
+        rel: resolved.rel,
+        path: resolved.path,
+        text: false,
+        kind: spec.mustBeDir ? "dir" : "file",
+      });
       positionalRoots.push(root);
       continue;
     }
@@ -291,7 +301,13 @@ export async function planJob(request: unknown, ctx: PlanContext): Promise<JobPl
       );
       continue;
     }
-    positionals.push({ root_id: null, rel: null, path: text, text: true });
+    positionals.push({
+      root_id: null,
+      rel: null,
+      path: text,
+      text: true,
+      kind: spec.kind === "run-subcommand" ? "choice" : "text",
+    });
   }
 
   // ------------------------------------------------- cross-field constraints
@@ -315,6 +331,7 @@ export async function planJob(request: unknown, ctx: PlanContext): Promise<JobPl
 
   let outPath: string | null = null;
   let outRootId: string | null = null;
+  let outRootPath: string | null = null;
   let outWasDefaulted = false;
 
   const writableRoots = ctx.roots.list().filter((root) => root.writable && !root.protected);
@@ -358,6 +375,7 @@ export async function planJob(request: unknown, ctx: PlanContext): Promise<JobPl
       }
       outPath = resolved.path;
       outRootId = root.id;
+      outRootPath = root.realpath;
       outParam.values = [resolved.path];
       canonicalValues[outParamId] = [resolved.path];
     } else {
@@ -381,6 +399,7 @@ export async function planJob(request: unknown, ctx: PlanContext): Promise<JobPl
       });
       outPath = resolved.path;
       outRootId = root.id;
+      outRootPath = root.realpath;
       outWasDefaulted = true;
       warnings.push(`--out was chosen by the server: ${resolved.path}`);
       resolvedParams.set(outParamId, {
@@ -644,10 +663,12 @@ export async function planJob(request: unknown, ctx: PlanContext): Promise<JobPl
     timeoutMs: timeout.timeoutMs,
     positionals,
     params,
-    out: { path: outPath, kind: outPolicy.kind, root_id: outRootId },
+    out: { path: outPath, kind: outPolicy.kind, root_id: outRootId, root_path: outRootPath },
     outWasDefaulted,
     warnings,
     requiresUntrustedConfirmation: requiresConfirmation,
+    confirmedUntrusted: !requiresConfirmation || asRecord(body)?.confirm_untrusted === true,
+    envInject: { ...(ctx.adapter.manifest.env.inject ?? {}) },
     untrusted,
     binaryResolved,
   };

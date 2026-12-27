@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Static import scan for `.rhai` models.
  *
  * GeoMeshy does NOT contain imports. The Rhai module resolver
@@ -28,14 +28,118 @@ export interface ImportScan {
   scanned: string[];
 }
 
-/** Rhai file import: `import "specifier" as alias;` */
-const IMPORT_PATTERN = /^[ \t]*import[ \t]+"([^"]+)"[ \t]+as[ \t]+\w+[ \t]*;?[ \t]*$/gm;
+/**
+ * Rhai file import: `import "specifier" as alias;`.
+ *
+ * The scanner is a small lexer rather than a line-anchored regex: Rhai accepts
+ * imports in the middle of a line, with any whitespace/newlines between tokens,
+ * and accepts several string literal forms. Comments and unrelated string
+ * literals are skipped so `import` text in a comment or doc string is not
+ * mistaken for a module load, while a real import token is always collected.
+ */
+function skipSpaceAndComments(source: string, start: number): number {
+  let i = start;
+  while (i < source.length) {
+    const ch = source[i];
+    if (ch === " " || ch === "\t" || ch === "\r" || ch === "\n") {
+      i += 1;
+      continue;
+    }
+    if (ch === "/" && source[i + 1] === "/") {
+      i += 2;
+      while (i < source.length && source[i] !== "\n") i += 1;
+      continue;
+    }
+    if (ch === "/" && source[i + 1] === "*") {
+      i += 2;
+      let depth = 1;
+      while (i < source.length && depth > 0) {
+        if (source[i] === "/" && source[i + 1] === "*") {
+          depth += 1;
+          i += 2;
+        } else if (source[i] === "*" && source[i + 1] === "/") {
+          depth -= 1;
+          i += 2;
+        } else {
+          i += 1;
+        }
+      }
+      continue;
+    }
+    break;
+  }
+  return i;
+}
+
+/** Read a quoted literal starting at `start`; returns the raw value or null when unterminated/on one line. */
+function readQuoted(source: string, start: number): { value: string; end: number } | null {
+  const quote = source[start];
+  if (quote !== '"' && quote !== "'" && quote !== "`") return null;
+  let i = start + 1;
+  let value = "";
+  while (i < source.length) {
+    const ch = source[i];
+    if (ch === "\\" && i + 1 < source.length) {
+      value += source[i + 1];
+      i += 2;
+      continue;
+    }
+    if (ch === quote) return { value, end: i + 1 };
+    if (ch === "\n" || ch === "\r") return null;
+    value += ch;
+    i += 1;
+  }
+  return null;
+}
+
+const IDENT_START = /[A-Za-z_]/;
+const IDENT_PART = /[A-Za-z0-9_]/;
 
 export function importSpecifiers(source: string): string[] {
+  const text = source.replace(/^\uFEFF/, "");
   const out: string[] = [];
-  for (const match of source.replace(/^\uFEFF/, "").matchAll(IMPORT_PATTERN)) {
-    const specifier = match[1];
-    if (specifier) out.push(specifier);
+  let i = 0;
+  while (i < text.length) {
+    const ch = text[i] as string;
+    // Skip comments and non-import string literals.
+    if (ch === "/" && (text[i + 1] === "/" || text[i + 1] === "*")) {
+      i = skipSpaceAndComments(text, i);
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === "`") {
+      const literal = readQuoted(text, i);
+      i = literal ? literal.end : i + 1;
+      continue;
+    }
+    if (!IDENT_START.test(ch)) {
+      i += 1;
+      continue;
+    }
+    let end = i + 1;
+    while (end < text.length && IDENT_PART.test(text[end] as string)) end += 1;
+    const word = text.slice(i, end);
+    if (word !== "import") {
+      i = end;
+      continue;
+    }
+    let cursor = skipSpaceAndComments(text, end);
+    const spec = readQuoted(text, cursor);
+    if (!spec) {
+      i = end;
+      continue;
+    }
+    out.push(spec.value);
+    cursor = skipSpaceAndComments(text, spec.end);
+    // Optional `as <ident>`; advance past it so alias tokens are not rescanned.
+    if (text.startsWith("as", cursor) && !IDENT_PART.test(text[cursor + 2] ?? "")) {
+      const afterAs = skipSpaceAndComments(text, cursor + 2);
+      if (IDENT_START.test(text[afterAs] ?? "")) {
+        let aliasEnd = afterAs + 1;
+        while (aliasEnd < text.length && IDENT_PART.test(text[aliasEnd] as string)) aliasEnd += 1;
+        cursor = aliasEnd;
+      }
+    }
+    i = cursor;
   }
   return out;
 }

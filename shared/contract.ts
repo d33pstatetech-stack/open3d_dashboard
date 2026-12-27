@@ -659,6 +659,8 @@ export interface McpServerEntry {
   url?: string;
   headers?: Record<string, string>;
   oauth?: boolean | Record<string, unknown>;
+  /** Remote only: names a top-level identities[] entry in OpenCode. */
+  identity?: string;
   disabled: boolean;
   codemode?: boolean;
   protocol?: McpProtocol;
@@ -668,6 +670,8 @@ export interface McpServerEntry {
   placeholder?: boolean;
   notes?: string[];
   last_test?: HealthResult | null;
+  /** Registry-internal: imported from an existing OpenCode target, never exported. */
+  foreign?: boolean;
 }
 
 export interface Skill {
@@ -678,6 +682,8 @@ export interface Skill {
   source: "path" | "url";
   tags: string[];
   enabled: boolean;
+  /** Registry-internal: imported from an existing OpenCode target. */
+  foreign?: boolean;
 }
 
 export interface ToolEntry {
@@ -696,6 +702,8 @@ export interface PermissionRule {
   action: string;
   resource: string;
   effect: PermissionEffect;
+  /** Registry-internal: imported from an existing OpenCode target. */
+  foreign?: boolean;
 }
 
 export type ExportTargetKind = "project" | "global";

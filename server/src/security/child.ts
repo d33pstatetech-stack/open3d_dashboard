@@ -23,6 +23,9 @@ export const CHILD_ENV_ALLOWLIST: readonly string[] = [
 ];
 
 const FORBIDDEN_ENV_NAME = /(API_KEY|SECRET|TOKEN|PASSWORD|CREDENTIAL)/i;
+/** Injected values are limited to temp-dir overrides and harmless GEOMESHY_* settings. */
+const SAFE_INJECT_NAME = /^(?:TMPDIR|TEMP|TMP|GEOMESHY_[A-Z0-9_]{1,48})$/;
+const MAX_ENV_VALUE = 4096;
 
 export function assertEnvNamesAllowed(names: string[]): void {
   const notAllowed = names.filter((name) => !CHILD_ENV_ALLOWLIST.includes(name));
@@ -36,6 +39,41 @@ export function assertEnvNamesAllowed(names: string[]): void {
       })),
     });
   }
+}
+
+/** Validate an `env.inject` map before it is stored or passed to a child process. */
+export function assertInjectAllowed(inject: unknown): Record<string, string> {
+  if (inject === undefined || inject === null) return {};
+  if (typeof inject !== "object" || Array.isArray(inject)) {
+    throw new ApiError("validation_failed", "env.inject must be a string map", {
+      violations: [{ param_id: "env.inject", code: "wrong_type", message: "env.inject must be an object of string values" }],
+    });
+  }
+  const out: Record<string, string> = {};
+  const violations: Array<{ param_id: string; code: string; message: string }> = [];
+  for (const [name, value] of Object.entries(inject as Record<string, unknown>)) {
+    if (!SAFE_INJECT_NAME.test(name) || FORBIDDEN_ENV_NAME.test(name)) {
+      violations.push({
+        param_id: "env.inject",
+        code: "env_namespace_not_allowed",
+        message: `${name} is not an allowed injected variable (use TMPDIR, TEMP, TMP or GEOMESHY_*)`,
+      });
+      continue;
+    }
+    if (typeof value !== "string" || value.includes("\u0000") || value.length > MAX_ENV_VALUE) {
+      violations.push({
+        param_id: "env.inject",
+        code: "invalid_value",
+        message: `${name} must be a string without NUL and at most ${MAX_ENV_VALUE} characters`,
+      });
+      continue;
+    }
+    out[name] = value;
+  }
+  if (violations.length > 0) {
+    throw new ApiError("validation_failed", "env.inject is not allowed", { violations });
+  }
+  return out;
 }
 
 export interface ChildEnvOptions {
@@ -53,12 +91,8 @@ export function buildChildEnv(options: ChildEnvOptions = {}): NodeJS.ProcessEnv 
     const value = source[name];
     if (typeof value === "string" && value !== "") env[name] = value;
   }
-  for (const [name, value] of Object.entries(options.inject ?? {})) {
-    if (FORBIDDEN_ENV_NAME.test(name)) {
-      throw new ApiError("validation_failed", "injected child environment variable name is forbidden", {
-        name,
-      });
-    }
+  const inject = assertInjectAllowed(options.inject ?? {});
+  for (const [name, value] of Object.entries(inject)) {
     env[name] = value;
   }
   return env;

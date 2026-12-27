@@ -6,8 +6,9 @@
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import { serveStatic } from "@hono/node-server/serve-static";
-import { existsSync, readFileSync } from "node:fs";
-import { readFile, writeFile, mkdir, rm, unlink } from "node:fs/promises";
+import { constants, existsSync, readFileSync, type Stats } from "node:fs";
+import { access, mkdir, readFile, readdir, rm, stat, unlink, writeFile } from "node:fs/promises";
+import { homedir } from "node:os";
 import path from "node:path";
 
 import type { CapabilitiesDocument, PermissionRule } from "../contract.js";
@@ -19,18 +20,18 @@ import type { CapabilitiesStore } from "../capabilities/loader.js";
 import type { RootsStore, StoredRoot } from "../files/roots.js";
 import type { SettingsStore } from "../settings.js";
 import { isProtectedPath, type ProtectedSet } from "../security/protected.js";
-import { canonicalizePath, containsPath } from "../security/paths.js";
+import { canonicalizePath, containsPath, validateEntryName, validateRelEntryNames } from "../security/paths.js";
 import type { SessionTrust } from "../security/trust.js";
 import type { JobRunner } from "../jobs/runner.js";
 import { planJob } from "../jobs/plan.js";
 import type { ServerEnv } from "../config/env.js";
 import type { DataPaths } from "../config/data.js";
 import type { Logger } from "../logging/logger.js";
-import { listFiles, previewDescriptor, readTextFile, type ListFilters } from "../features/files.js";
+import { listFiles, listTree, previewDescriptor, readTextFile, statEntry, type ListFilters } from "../features/files.js";
 import { fetchImage, imageRoutes, imageStore, makeImageRef, requireImageMime, type ImageStore } from "../features/images.js";
-import { McpRegistry, applyExport, prepareExport, sha256Of, type RegistryState } from "../features/mcp.js";
+import { McpRegistry, applyExport, prepareExport, recordExportState, type RegistryState } from "../features/mcp.js";
 import { DEFAULT_SYSTEM1_CONFIG, heuristicDecision, providerFor, suggestParams, type System1Config } from "../features/system1.js";
-import { DEFAULT_LLM_SETTINGS, draftResult, guardDraft, llmStore, requireConfigured, type LlmSettings } from "../features/llm.js";
+import { isSecretName, llmStore, type LlmSettings } from "../features/llm.js";
 import { asRecord, asBoolean, asNumber, asString } from "../util/objects.js";
 
 export interface AppDeps {
@@ -52,8 +53,25 @@ const MUTATING = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
 export function createApp(deps: AppDeps): Hono<{ Variables: { requestId: string } }> {
   const app = new Hono<{ Variables: { requestId: string } }>();
-  const llm = llmStore(deps.paths.llmConfigFile, (name) => readSecret(deps.paths.secrets, name));
+  const envLlmDefaults: Partial<LlmSettings> = {
+    provider: (deps.env.llm.provider as LlmSettings["provider"]) ?? "none",
+    base_url: deps.env.llm.baseUrl,
+    model: deps.env.llm.model,
+    timeout_ms: deps.env.llm.timeoutMs,
+  };
+  const llm = llmStore(
+    deps.paths.llmConfigFile,
+    (name) => readSecret(deps.paths.secrets, name),
+    envLlmDefaults,
+  );
   const system1 = { ...DEFAULT_SYSTEM1_CONFIG };
+  const llmConfig = async () => {
+    const settings = await llm.read();
+    const envKey = Boolean(deps.env.llm.apiKey);
+    const fileKey = Boolean(settings.key_name ? readSecret(deps.paths.secrets, settings.key_name) : readSecret(deps.paths.secrets, "LLM_API_KEY"));
+    const source: "env" | "secret-file" | "none" = envKey ? "env" : fileKey ? "secret-file" : "none";
+    return llm.public(settings, envKey || fileKey, source);
+  };
 
   app.use("*", async (c, next) => {
     const requestId = newId("req");
@@ -70,16 +88,24 @@ export function createApp(deps: AppDeps): Hono<{ Variables: { requestId: string 
         `http://127.0.0.1:${deps.env.port}`,
         `http://localhost:${deps.env.port}`,
       ]);
-      if (deps.env.host === "127.0.0.1" && process.env.NODE_ENV !== "production") {
+      if (deps.env.host === "127.0.0.1" && process.env.CONTROL_PLANE_DEV === "1") {
         allowed.add("http://localhost:5173");
         allowed.add("http://127.0.0.1:5173");
       }
       if (!origin || !allowed.has(origin)) {
         throw new ApiError("bad_request", "missing or foreign Origin header", { reason: "origin" });
       }
-      const contentType = c.req.header("content-type") ?? "";
-      const isUpload = c.req.path.includes("/upload");
-      if (contentType && !isUpload && !contentType.includes("application/json")) {
+      const contentType = (c.req.header("content-type") ?? "").toLowerCase();
+      const isUpload = c.req.path === "/api/files/upload" || c.req.path === "/api/images/upload";
+      if (isUpload) {
+        if (!contentType.includes("multipart/form-data")) {
+          throw new ApiError("unsupported_media_type", "uploads must use multipart/form-data");
+        }
+      } else if (c.req.method !== "DELETE") {
+        if (!contentType.includes("application/json")) {
+          throw new ApiError("unsupported_media_type", "mutating requests must use application/json");
+        }
+      } else if (contentType && !contentType.includes("application/json")) {
         throw new ApiError("unsupported_media_type", "mutating requests must use application/json");
       }
     }
@@ -261,9 +287,9 @@ export function createApp(deps: AppDeps): Hono<{ Variables: { requestId: string 
 
   app.post("/api/jobs/:jobId/cancel", (c) => c.json(deps.runner.cancel(c.req.param("jobId"))));
 
-  app.delete("/api/jobs/:jobId", (c) => {
-    deps.runner.get(c.req.param("jobId"));
-    return c.json({ ok: true });
+  app.delete("/api/jobs/:jobId", async (c) => {
+    await deps.runner.delete(c.req.param("jobId"));
+    return c.body(null, 204);
   });
 
   app.get("/api/jobs/:jobId/artifacts", (c) =>
@@ -317,16 +343,15 @@ export function createApp(deps: AppDeps): Hono<{ Variables: { requestId: string 
 
   app.get("/api/files/tree", async (c) => {
     const root = deps.roots.require(c.req.query("root_id") ?? "");
-    const items = await listFiles({ roots: deps.roots, protectedSet: deps.protectedSet }, { root_id: root.id, limit: 2000 });
-    return c.json({ items: items.filter((i) => i.kind === "dir"), next_cursor: null });
+    const rel = c.req.query("path") ?? "";
+    const depth = Number(c.req.query("depth") ?? 1);
+    const children = await listTree({ roots: deps.roots, protectedSet: deps.protectedSet }, root, rel, Number.isFinite(depth) ? depth : 1);
+    return c.json({ root_id: root.id, path: rel, children, next_cursor: null, items: children });
   });
 
   app.get("/api/files/stat", async (c) => {
     const root = deps.roots.require(c.req.query("root_id") ?? "");
-    const items = await listFiles({ roots: deps.roots, protectedSet: deps.protectedSet }, { root_id: root.id, limit: 5000 });
-    const rel = c.req.query("rel") ?? "";
-    const entry = items.find((i) => i.rel === rel);
-    if (!entry) throw new ApiError("not_found", "no such entry");
+    const entry = await statEntry({ roots: deps.roots, protectedSet: deps.protectedSet }, root, c.req.query("rel") ?? "");
     return c.json(entry);
   });
 
@@ -361,7 +386,7 @@ export function createApp(deps: AppDeps): Hono<{ Variables: { requestId: string 
     if (descriptor.kind === "html") {
       c.header("Content-Security-Policy", "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'; frame-ancestors 'self'");
     }
-    if (!inline || isDocument) c.header("Content-Disposition", `attachment; filename="${path.basename(descriptor.path)}"`);
+    if (!inline || isDocument) c.header("Content-Disposition", contentDisposition("attachment", path.basename(descriptor.path)));
     return c.body(bytes as unknown as ArrayBuffer);
   });
 
@@ -384,45 +409,112 @@ export function createApp(deps: AppDeps): Hono<{ Variables: { requestId: string 
     const root = deps.roots.require(asString(body?.root_id) ?? "");
     const rel = asString(body?.rel) ?? "";
     const content = asString(body?.content) ?? "";
-    const target = await writeFileInRoot(deps, root, rel, content);
-    return c.json({ ok: true, path: target });
+    if (Buffer.byteLength(content, "utf8") > deps.env.textMaxBytes) {
+      throw new ApiError("payload_too_large", `text content larger than ${deps.env.textMaxBytes} bytes`);
+    }
+    const nameProblem = validateRelEntryNames(rel);
+    if (nameProblem) throw new ApiError("bad_request", `invalid rel: ${nameProblem}`, { rel });
+    const overwrite = asBoolean(body?.overwrite) === true;
+    const confirmOverwrite = asBoolean(body?.confirm_overwrite) === true;
+    const resolved = await resolveForWrite(deps, root, rel);
+    const existing = await statOrNull(resolved.path);
+    if (existing !== null && (!overwrite || !confirmOverwrite)) {
+      throw new ApiError("conflict", "the file already exists; set overwrite:true and confirm_overwrite:true to replace it", {
+        reason: "confirm_overwrite_required",
+        root_id: root.id,
+        rel: resolved.rel,
+        overwrite_requested: overwrite,
+      });
+    }
+    await mkdir(path.dirname(resolved.path), { recursive: true });
+    await writeFile(resolved.path, content, "utf8");
+    const entry = await statEntry({ roots: deps.roots, protectedSet: deps.protectedSet }, root, resolved.rel);
+    return c.json(entry, 201);
   });
 
   app.post("/api/files/mkdir", async (c) => {
     const body = asRecord(await c.req.json().catch(() => ({})));
     const root = deps.roots.require(asString(body?.root_id) ?? "");
     const rel = asString(body?.rel) ?? "";
-    const target = await mkdirInRoot(deps, root, rel);
-    return c.json({ ok: true, path: target });
+    const nameProblem = validateRelEntryNames(rel);
+    if (nameProblem) throw new ApiError("bad_request", `invalid rel: ${nameProblem}`, { rel });
+    const target = await resolveForWrite(deps, root, rel);
+    await mkdir(target.path, { recursive: true });
+    return c.json({ root_id: root.id, rel: target.rel, path: target.path }, 201);
   });
 
   app.post("/api/files/upload", async (c) => {
     const form = await c.req.parseBody().catch(() => null);
-    const file = form && typeof form === "object" ? (form as Record<string, unknown>).file : null;
+    const fields = form && typeof form === "object" ? (form as Record<string, unknown>) : {};
+    const file = fields.file;
     if (!(file instanceof File)) throw new ApiError("bad_request", "a file part named `file` is required");
     const bytes = new Uint8Array(await file.arrayBuffer());
     if (bytes.byteLength > deps.env.uploadMaxBytes) throw new ApiError("payload_too_large", "upload too large");
-    const root = deps.roots.require(c.req.query("root_id") ?? "");
-    const rel = c.req.query("rel") ?? file.name;
-    const target = await writeFileInRoot(deps, root, rel, Buffer.from(bytes));
-    return c.json({ ok: true, path: target, bytes: bytes.byteLength }, 201);
+    const root = deps.roots.require(asString(fields.root_id) ?? c.req.query("root_id") ?? "");
+    const rawName = file.name;
+    const nameProblem = validateEntryName(rawName);
+    if (nameProblem) throw new ApiError("bad_request", `invalid file name: ${nameProblem}`, { name: rawName });
+    const relDirRaw = asString(fields.rel_dir) ?? c.req.query("rel_dir") ?? c.req.query("rel") ?? "";
+    const relDirProblem = relDirRaw === "" ? null : validateRelEntryNames(relDirRaw);
+    if (relDirProblem !== null) throw new ApiError("bad_request", `invalid rel_dir: ${relDirProblem}`, { rel_dir: relDirRaw });
+    const rel = relDirRaw === "" ? rawName : `${relDirRaw.replace(/\\/g, "/").replace(/\/+$/, "")}/${rawName}`;
+    const overwriteRaw = fields.overwrite ?? c.req.query("overwrite");
+    const overwrite = overwriteRaw === true || overwriteRaw === "true" || overwriteRaw === "1" || overwriteRaw === "on";
+    const resolved = await resolveForWrite(deps, root, rel);
+    const existing = await statOrNull(resolved.path);
+    if (existing !== null && !overwrite) {
+      throw new ApiError("conflict", "the file already exists; set overwrite true to replace it", {
+        reason: "confirm_overwrite_required",
+        root_id: root.id,
+        rel: resolved.rel,
+      });
+    }
+    await mkdir(path.dirname(resolved.path), { recursive: true });
+    await writeFile(resolved.path, Buffer.from(bytes));
+    const entry = await statEntry({ roots: deps.roots, protectedSet: deps.protectedSet }, root, resolved.rel);
+    return c.json(entry, 201);
   });
 
   app.delete("/api/files/entry", async (c) => {
     const body = asRecord(await c.req.json().catch(() => ({})));
-    const root = deps.roots.require(asString(body?.root_id) ?? "");
-    const rel = asString(body?.rel) ?? "";
-    const target = await resolveForWrite(deps, root, rel);
-    await rm(target, { recursive: true, force: true });
-    return c.json({ ok: true });
+    const root = deps.roots.require(asString(body?.root_id) ?? c.req.query("root_id") ?? "");
+    const rel = asString(body?.rel) ?? c.req.query("rel") ?? "";
+    const recursive = asBoolean(body?.recursive) === true || c.req.query("recursive") === "true";
+    const nameProblem = validateRelEntryNames(rel);
+    if (nameProblem) throw new ApiError("bad_request", `invalid rel: ${nameProblem}`, { rel });
+    const { resolveInRoot } = await import("../security/paths.js");
+    const target = await resolveInRoot(deps.roots.toRef(root), rel, {
+      mode: "write",
+      protectedSet: deps.protectedSet,
+      mustExist: true,
+    });
+    if (target.isDir) {
+      const children = await readdir(target.path).catch(() => []);
+      if (children.length > 0 && !recursive) {
+        throw new ApiError("conflict", "the directory is not empty; pass recursive=true to delete it", {
+          reason: "recursive_required",
+          root_id: root.id,
+          rel: target.rel,
+        });
+      }
+      if (recursive) await rm(target.path, { recursive: true, force: true });
+      else await rm(target.path, { recursive: false });
+    } else {
+      await unlink(target.path);
+    }
+    return c.body(null, 204);
   });
 
   // -------------------------------------------------------------- images
-  app.get("/api/images/routes", (c) =>
-    c.json({
-      items: imageRoutes({ neuralLabPython: deps.env.neuralLabPython, sf3dPython: deps.env.sf3dPython }),
-      next_cursor: null,
-    }));
+  app.get("/api/images/routes", (c) => {
+    const toolId = c.req.query("tool_id");
+    let items = imageRoutes({ neuralLabPython: deps.env.neuralLabPython, sf3dPython: deps.env.sf3dPython });
+    if (toolId) {
+      const adapter = deps.registry.require(toolId);
+      items = toolId === "geomeshy" ? items : deps.registry.summaryOf(adapter).image_routes;
+    }
+    return c.json({ items, next_cursor: null });
+  });
 
   app.post("/api/images/upload", async (c) => {
     const form = await c.req.parseBody().catch(() => null);
@@ -431,22 +523,24 @@ export function createApp(deps: AppDeps): Hono<{ Variables: { requestId: string 
     const bytes = new Uint8Array(await file.arrayBuffer());
     if (bytes.byteLength > deps.env.imageUploadMaxBytes) throw new ApiError("payload_too_large", "image too large");
     const ref = makeImageRef({ name: file.name, bytes, contentType: file.type || "application/octet-stream" }, "upload", newId("img"));
-    await deps.images.write(ref, bytes);
-    await deps.images.add({ ...ref, path: deps.images.pathFor(ref) });
-    return c.json(ref, 201);
+    const stored = { ...ref, path: deps.images.pathFor(ref) };
+    await deps.images.write(stored, bytes);
+    await deps.images.add(stored);
+    return c.json(stored, 201);
   });
 
   app.post("/api/images/fetch", async (c) => {
-    if (!deps.env.imageFetchEnabled) {
-      throw new ApiError("ssrf_blocked", "image fetching is disabled", { reason: "disabled" });
+    if (!deps.env.imageFetchEnabled || !deps.settings.feature("image_fetch")) {
+      throw new ApiError("bad_request", "image fetching is disabled", { reason: "image_fetch_disabled" }, 403);
     }
     const body = asRecord(await c.req.json().catch(() => ({})));
     const url = asString(body?.url) ?? "";
     const uploaded = await fetchImage(url, { timeoutMs: 10_000, maxBytes: deps.env.imageMaxBytes });
     const ref = makeImageRef(uploaded, "fetch", newId("img"), url);
-    await deps.images.write(ref, uploaded.bytes);
-    await deps.images.add({ ...ref, path: deps.images.pathFor(ref) });
-    return c.json(ref, 201);
+    const stored = { ...ref, path: deps.images.pathFor(ref) };
+    await deps.images.write(stored, uploaded.bytes);
+    await deps.images.add(stored);
+    return c.json(stored, 201);
   });
 
   app.get("/api/images/:imageId", async (c) => {
@@ -483,92 +577,158 @@ export function createApp(deps: AppDeps): Hono<{ Variables: { requestId: string 
   });
 
   // ----------------------------------------------------------------- llm
-  app.get("/api/llm/config", async (c) => {
-    const settings = await llm.read();
-    const key = settings.key_name ? readSecret(deps.paths.secrets, settings.key_name) : null;
-    return c.json(llm.public(settings, Boolean(key)));
-  });
+  app.get("/api/llm/config", async (c) => c.json(await llmConfig()));
 
   app.put("/api/llm/config", async (c) => {
-    const settings = await llm.write(await c.req.json().catch(() => ({})));
-    const key = settings.key_name ? readSecret(deps.paths.secrets, settings.key_name) : null;
-    return c.json(llm.public(settings, Boolean(key)));
-  });
-
-  app.post("/api/llm/draft", async (c) => {
-    const settings = await llm.read();
-    requireConfigured(settings);
     const body = asRecord(await c.req.json().catch(() => ({})));
-    const known = await knownFunctionNames(deps);
-    const content = asString(body?.content) ?? "";
-    const guard = guardDraft(content, known);
-    if (!guard.ok) {
-      throw new ApiError("validation_failed", "the draft calls functions that GeoMeshy does not register", {
-        unknown: guard.unknown,
-      });
+    if (!body) throw new ApiError("bad_request", "body must be an object");
+    const patch: Record<string, unknown> = { ...body };
+    const apiKey = asString(body.api_key);
+    if (apiKey !== null && apiKey !== "") {
+      if (apiKey.length > 8192 || apiKey.includes("\u0000")) {
+        throw new ApiError("validation_failed", "api_key is invalid");
+      }
+      await mkdir(deps.paths.secrets, { recursive: true });
+      await writeFile(path.join(deps.paths.secrets, "LLM_API_KEY"), apiKey, { encoding: "utf8", mode: 0o600 });
+      patch.key_name = "LLM_API_KEY";
     }
-    return c.json(draftResult(asString(body?.file_name) ?? "model.rhai", content));
+    delete patch.api_key;
+    await llm.write(patch);
+    return c.json(await llmConfig());
   });
 
-  app.post("/api/llm/critique", async (c) => {
-    const settings = await llm.read();
-    requireConfigured(settings);
-    throw new ApiError("llm_unconfigured", "no LLM provider is configured", { remedy: "configure a provider in Settings" });
+  const llmNotImplemented = () =>
+    new ApiError("tool_disabled", "LLM provider calls are not implemented in this build", {
+      reason: "not_implemented",
+      remedy: "No outbound LLM request is made. Use deterministic model templates or run GeoMeshy directly.",
+    });
+
+  // No provider HTTP client exists in this build. These routes deliberately answer
+  // `409 tool_disabled` with reason `not_implemented` regardless of configuration so
+  // clients never mistake a stored provider/key for a working integration.
+  app.post("/api/llm/draft", () => {
+    throw llmNotImplemented();
   });
 
-  app.post("/api/llm/diagnose", async (c) => {
-    const settings = await llm.read();
-    requireConfigured(settings);
-    throw new ApiError("llm_unconfigured", "no LLM provider is configured", { remedy: "configure a provider in Settings" });
+  app.post("/api/llm/critique", () => {
+    throw llmNotImplemented();
   });
 
-  app.post("/api/llm/sessions", async (c) => {
-    const settings = await llm.read();
-    requireConfigured(settings);
-    throw new ApiError("llm_unconfigured", "no LLM provider is configured", { remedy: "configure a provider in Settings" });
+  app.post("/api/llm/diagnose", () => {
+    throw llmNotImplemented();
   });
 
-  app.get("/api/llm/sessions/:sessionId", (c) => {
-    throw new ApiError("llm_unconfigured", "no LLM provider is configured", { remedy: "configure a provider in Settings" });
+  app.post("/api/llm/sessions", () => {
+    throw llmNotImplemented();
   });
 
-  app.get("/api/llm/sessions/:sessionId/events", (c) => {
-    throw new ApiError("llm_unconfigured", "no LLM provider is configured", { remedy: "configure a provider in Settings" });
+  app.get("/api/llm/sessions/:sessionId", () => {
+    throw llmNotImplemented();
   });
 
-  app.post("/api/llm/sessions/:sessionId/cancel", (c) => {
-    throw new ApiError("llm_unconfigured", "no LLM provider is configured", { remedy: "configure a provider in Settings" });
+  app.get("/api/llm/sessions/:sessionId/events", () => {
+    throw llmNotImplemented();
+  });
+
+  app.post("/api/llm/sessions/:sessionId/cancel", () => {
+    throw llmNotImplemented();
+  });
+
+  app.delete("/api/llm/sessions/:sessionId", () => {
+    throw llmNotImplemented();
   });
 
   // ------------------------------------------------------------- system1
-  app.get("/api/system1/config", (c) => c.json(system1));
+  const system1Public = () => {
+    const hasEnvKey = Boolean(deps.env.system1.apiKey);
+    const hasFileKey = Boolean(readSecret(deps.paths.secrets, "SYSTEM1_API_KEY"));
+    const keyPresent = hasEnvKey || hasFileKey;
+    const keySource = hasEnvKey ? "env" : hasFileKey ? "secret-file" : "none";
+    const configured =
+      system1.provider === "heuristic" ||
+      (Boolean(system1.base_url) && Boolean(system1.model) && keyPresent);
+    return {
+      provider: system1.provider,
+      model: system1.model,
+      base_url: system1.base_url,
+      timeout_ms: system1.timeout_ms,
+      configured,
+      has_key: keyPresent,
+      key_present: keyPresent,
+      api_key_configured: keyPresent,
+      key_source: keySource,
+      fallback: "heuristic",
+      fallback_enabled: true,
+    };
+  };
+
+  app.get("/api/system1/config", (c) => c.json(system1Public()));
 
   app.put("/api/system1/config", async (c) => {
     const body = asRecord(await c.req.json().catch(() => ({})));
-    const provider = asString(body?.provider);
+    if (!body) throw new ApiError("bad_request", "body must be an object");
+    const provider = asString(body.provider);
     if (provider) {
       if (!["heuristic", "typesafe-jev", "span-02", "cloudflare-clef", "gemini-decision-2", "local-encoder"].includes(provider)) {
         throw new ApiError("validation_failed", `unknown provider ${provider}`);
       }
       system1.provider = provider as System1Config["provider"];
     }
-    const baseUrl = asString(body?.base_url);
+    const baseUrl = asString(body.base_url);
     if (baseUrl !== null) system1.base_url = baseUrl;
-    const model = asString(body?.model);
+    const model = asString(body.model);
     if (model !== null) system1.model = model;
+    const timeout = typeof body.timeout_ms === "number" && Number.isFinite(body.timeout_ms) ? body.timeout_ms : null;
+    if (timeout !== null) system1.timeout_ms = Math.min(60_000, Math.max(100, Math.trunc(timeout)));
+    const apiKey = asString(body.api_key);
+    if (apiKey !== null && apiKey !== "") {
+      if (apiKey.length > 8192 || apiKey.includes("\u0000")) {
+        throw new ApiError("validation_failed", "api_key is invalid");
+      }
+      await mkdir(deps.paths.secrets, { recursive: true });
+      await writeFile(path.join(deps.paths.secrets, "SYSTEM1_API_KEY"), apiKey, { encoding: "utf8", mode: 0o600 });
+    }
     system1.api_key_configured = Boolean(readSecret(deps.paths.secrets, "SYSTEM1_API_KEY"));
-    return c.json(system1);
+    return c.json(system1Public());
   });
 
   app.post("/api/system1/decide", async (c) => {
     const body = asRecord(await c.req.json().catch(() => ({})));
+    const started = Date.now();
     const input = {
-      intent: asString(body?.intent) ?? "",
+      intent: asString(body?.intent) ?? asString(body?.question) ?? "",
       complexity: asNumber(body?.complexity) ?? undefined,
       style: asString(body?.style) ?? undefined,
       params: (asRecord(body?.params) ?? {}) as Record<string, unknown>,
     };
     const decision = await providerFor(system1).decide(input);
+    const kind = asString(body?.kind);
+    if (kind === "choice" || kind === "score" || kind === "yesno") {
+      // SystemOneResponse projection (specs/01 section 8.7). The legacy System1Decision stays
+      // available for callers that omit `kind`.
+      const optionId = decision.choices.find((choice) => Math.abs(choice.score - decision.score) < 1e-9)?.id ?? decision.choices[0]?.id ?? "";
+      const yes = Math.min(1, Math.max(0, decision.probability));
+      const results: Array<Record<string, unknown>> = [];
+      if (kind === "choice") {
+        results.push(
+          { type: "choice", choice: { option_id: optionId, confidence: decision.confidence } },
+          { type: "score", score: { value: decision.score, scale: { min: 0, max: 1 } } },
+        );
+      } else if (kind === "score") {
+        results.push({ type: "score", score: { value: decision.score, scale: { min: 0, max: 1 } } });
+      } else {
+        results.push({ type: "yesno", probability: { yes, no: Math.round((1 - yes) * 1e6) / 1e6 } });
+      }
+      return c.json({
+        provider: decision.provider,
+        model: "deterministic-v1",
+        fallback_used: decision.provider !== system1.provider,
+        latency_ms: Date.now() - started,
+        results,
+        reason: decision.reason,
+        warnings: [],
+      });
+    }
     return c.json(decision);
   });
 
@@ -577,10 +737,19 @@ export function createApp(deps: AppDeps): Hono<{ Variables: { requestId: string 
     const input = {
       intent: asString(body?.intent) ?? "",
       complexity: asNumber(body?.complexity) ?? undefined,
-      params: (asRecord(body?.params) ?? {}) as Record<string, unknown>,
+      style: asString(body?.style) ?? undefined,
+      params: (asRecord(body?.params) ?? asRecord(body?.current) ?? {}) as Record<string, unknown>,
     };
     const decision = await providerFor(system1).decide(input);
-    return c.json({ items: suggestParams(input, decision), decision });
+    const suggestions = suggestParams(input, decision);
+    return c.json({
+      suggestions,
+      rejected: [],
+      provider: decision.provider,
+      fallback_used: decision.provider !== system1.provider,
+      items: suggestions,
+      decision,
+    });
   });
 
   // ----------------------------------------------------------------- mcp
@@ -597,7 +766,8 @@ export function createApp(deps: AppDeps): Hono<{ Variables: { requestId: string 
   app.patch("/api/mcp/servers/:serverId", async (c) => {
     const body = asRecord(await c.req.json().catch(() => ({})));
     const existing = (await deps.mcp.read()).servers.find((s) => s.name === c.req.param("serverId"));
-    const merged = { ...(existing ?? {}), ...(body ?? {}), name: existing?.name ?? c.req.param("serverId") };
+    if (!existing) throw new ApiError("not_found", "no such MCP server");
+    const merged = { ...existing, ...(body ?? {}), name: existing.name, type: asString(body?.type) ?? existing.type };
     const entry = await deps.mcp.upsertServer(merged);
     return c.json(entry);
   });
@@ -719,34 +889,40 @@ export function createApp(deps: AppDeps): Hono<{ Variables: { requestId: string 
     }
   });
 
-  app.get("/api/mcp/export/targets", (c) =>
-    c.json({
-      items: [
-        { kind: "project", path: deps.env.opencodeProjectConfig, exists: true, writable: true, blocked: false, block_reason: null },
-        deps.env.opencodeGlobalConfig
-          ? { kind: "global", path: deps.env.opencodeGlobalConfig, exists: false, writable: false, blocked: false, block_reason: null }
-          : null,
-      ].filter(Boolean),
-      next_cursor: null,
-    }));
+  app.get("/api/mcp/export/targets", async (c) => {
+    const items = await Promise.all([
+      describeExportTarget(deps, "project"),
+      describeExportTarget(deps, "global"),
+    ]);
+    return c.json({ items, next_cursor: null });
+  });
 
   app.get("/api/mcp/export/preview", async (c) => {
     const target = await resolveExportTarget(deps, c.req.query("target") ?? "project");
     const state = await deps.mcp.read();
+    const expectedParam = c.req.query("expected_sha256");
     const result = await prepareExport({
       target,
       state,
-      acknowledgeGlobal: c.req.query("acknowledge_global_write") === "true",
-      expectedSha256: c.req.query("expected_sha256") ?? null,
+      acknowledgeGlobal: false,
+      expectedSha256: expectedParam === undefined ? undefined : expectedParam === "" ? null : expectedParam,
     });
-    return c.json({ ...result.diff, sha256: sha256Of(result.diff.before_jsonc) });
+    if (result.state_updated) await deps.mcp.write(state);
+    return c.json({ ...result.diff, expected_sha256: result.expected_sha256, sha256: result.expected_sha256 });
   });
 
   app.post("/api/mcp/export/apply", async (c) => {
     const body = asRecord(await c.req.json().catch(() => ({})));
-    const expectedSha256 = asString(body?.expected_sha256);
-    if (body?.confirm !== true || !expectedSha256 || !/^[a-f0-9]{64}$/.test(expectedSha256)) {
-      throw new ApiError("export_blocked", "a confirmed export preview fingerprint is required");
+    const hasExpected = body !== null && Object.prototype.hasOwnProperty.call(body, "expected_sha256");
+    const expectedRaw = body?.expected_sha256;
+    const expectedSha256: string | null | undefined =
+      expectedRaw === null ? null : typeof expectedRaw === "string" ? expectedRaw : undefined;
+    const validExpected =
+      expectedSha256 === null || (typeof expectedSha256 === "string" && /^[a-f0-9]{64}$/.test(expectedSha256));
+    if (body?.confirm !== true || !hasExpected || !validExpected) {
+      throw new ApiError("export_blocked", "a confirmed export preview fingerprint is required", {
+        block_reason: "confirmation_required",
+      });
     }
     const target = await resolveExportTarget(deps, asString(body?.target) ?? "project");
     const state = await deps.mcp.read();
@@ -759,9 +935,17 @@ export function createApp(deps: AppDeps): Hono<{ Variables: { requestId: string 
       },
       deps.paths.exportsBackups,
     );
-    state.written = state.servers.map((s) => s.name);
+    recordExportState(state, target.kind);
     await deps.mcp.write(state);
-    return c.json({ ok: true, written_path: result.file, backup_path: result.backup });
+    return c.json({
+      ok: true,
+      written_path: result.written_path,
+      backup_path: result.backup_path,
+      sha256: result.sha256,
+      applied_ops: result.applied_ops,
+      file: result.written_path,
+      backup: result.backup_path,
+    });
   });
 
   app.post("/api/mcp/servers/:serverId/sessions", async (c) => {
@@ -783,46 +967,91 @@ export function createApp(deps: AppDeps): Hono<{ Variables: { requestId: string 
     throw new ApiError("not_found", "no such MCP session");
   });
 
-  app.delete("/api/mcp/sessions/:sessionId", (c) => c.json({ ok: true }));
+  app.delete("/api/mcp/sessions/:sessionId", () => {
+    throw new ApiError("not_found", "no such MCP session");
+  });
 
   app.get("/api/mcp/sessions/:sessionId/events", (c) => {
     throw new ApiError("not_found", "no such MCP session");
   });
 
   // ------------------------------------------------------- settings, secrets
-  app.get("/api/settings", (c) => c.json(deps.settings.persisted));
+  const settingsPayload = () => {
+    const adapter = deps.registry.list().find((entry) => entry.manifest.id === "geomeshy");
+    const summary = adapter ? deps.registry.summaryOf(adapter) : null;
+    return {
+      host: deps.env.host,
+      port: deps.env.port,
+      data_dir: deps.env.dataDir,
+      log_level: deps.settings.logLevel,
+      geomeshy: {
+        binary: deps.settings.geomeshyBinary ?? deps.env.geomeshyBin ?? summary?.binary.configured ?? null,
+        resolved_path: summary?.binary.resolved_path ?? null,
+        version: summary?.binary.version ?? null,
+        browser_env: deps.settings.geomeshyBrowserEnv ?? deps.env.geomeshyBrowser ?? null,
+      },
+      features: {
+        image_fetch: deps.settings.feature("image_fetch"),
+        llm: deps.settings.feature("llm"),
+        system1: deps.settings.feature("system1"),
+        mcp_export_global: deps.settings.feature("mcp_export_global"),
+        upload: deps.settings.feature("upload"),
+      },
+      limits: {
+        upload_max_bytes: deps.env.uploadMaxBytes,
+        json_max_bytes: deps.env.jsonMaxBytes,
+        text_max_bytes: deps.env.textMaxBytes,
+        image_max_bytes: deps.env.imageMaxBytes,
+      },
+      roots: deps.roots.list(),
+      token_configured: Boolean(deps.env.token),
+      raw: deps.settings.persisted,
+    };
+  };
 
-  app.patch("/api/settings", async (c) => c.json(await deps.settings.patch(await c.req.json().catch(() => ({})))));
+  app.get("/api/settings", (c) => c.json(settingsPayload()));
 
-  app.get("/api/secrets", (c) =>
-    c.json({
-      items: [
-        { name: "LLM_API_KEY", configured: Boolean(readSecret(deps.paths.secrets, "LLM_API_KEY")) },
-        { name: "SYSTEM1_API_KEY", configured: Boolean(readSecret(deps.paths.secrets, "SYSTEM1_API_KEY")) },
-        { name: "MCP_REMOTE_TOKEN", configured: Boolean(readSecret(deps.paths.secrets, "MCP_REMOTE_TOKEN")) },
-      ],
-      next_cursor: null,
-    }));
+  app.patch("/api/settings", async (c) => {
+    await deps.settings.patch(await c.req.json().catch(() => ({})));
+    return c.json(settingsPayload());
+  });
+
+  app.get("/api/secrets", async (c) => {
+    const names = new Set(["LLM_API_KEY", "SYSTEM1_API_KEY", "MCP_REMOTE_TOKEN"]);
+    const files = await readdir(deps.paths.secrets).catch(() => [] as string[]);
+    for (const file of files) {
+      if (/^MCP_[A-Z0-9_]{1,48}$/.test(file)) names.add(file);
+    }
+    const items = await Promise.all([...names].map((name) => secretEntry(deps, name)));
+    return c.json({ items, next_cursor: null });
+  });
 
   app.put("/api/secrets/:name", async (c) => {
     const name = c.req.param("name");
-    if (!["LLM_API_KEY", "SYSTEM1_API_KEY", "MCP_REMOTE_TOKEN"].includes(name)) {
-      throw new ApiError("validation_failed", `unknown secret ${name}`);
+    if (!isSecretName(name)) {
+      throw new ApiError("validation_failed", `unknown secret ${name}`, {
+        allowed: ["LLM_API_KEY", "SYSTEM1_API_KEY", "MCP_REMOTE_TOKEN", "MCP_*"],
+      });
     }
     const body = asRecord(await c.req.json().catch(() => ({})));
-    const value = asString(body?.value) ?? "";
+    const value = asString(body?.value);
+    if (value === null || value.includes("\u0000") || value.length > 16_384) {
+      throw new ApiError("validation_failed", "value must be a string without NUL (max 16384 chars)");
+    }
     await mkdir(deps.paths.secrets, { recursive: true });
-    await writeFile(path.join(deps.paths.secrets, name), value, { encoding: "utf8", mode: 0o600 });
-    return c.json({ name, configured: true });
+    const target = path.join(deps.paths.secrets, name);
+    await writeFile(target, value, { encoding: "utf8", mode: 0o600 });
+    const info = await stat(target).catch(() => null);
+    return c.json({ name, present: true, source: "file", updated_at: info?.mtime.toISOString() ?? null });
   });
 
   app.delete("/api/secrets/:name", async (c) => {
     const name = c.req.param("name");
-    if (!["LLM_API_KEY", "SYSTEM1_API_KEY", "MCP_REMOTE_TOKEN"].includes(name)) {
+    if (!isSecretName(name)) {
       throw new ApiError("validation_failed", `unknown secret ${name}`);
     }
     await unlink(path.join(deps.paths.secrets, name)).catch(() => undefined);
-    return c.json({ ok: true });
+    return c.body(null, 204);
   });
 
   // ------------------------------------------------------- static SPA (prod)
@@ -856,15 +1085,8 @@ async function planContext(deps: AppDeps, adapter: StoredAdapter, preview: boole
   };
 }
 
-async function knownFunctionNames(deps: AppDeps): Promise<Set<string>> {
-  const snapshot = await deps.capabilities.snapshot();
-  const doc = (snapshot.document ?? {}) as CapabilitiesDocument;
-  const names = new Set<string>();
-  for (const fn of doc.script_api?.functions ?? []) names.add(fn.flag_or_var);
-  return names;
-}
-
 function readSecret(dir: string, name: string): string | null {
+  if (!isSecretName(name)) return null;
   try {
     const value = readFileSync(path.join(dir, name), "utf8");
     return value.trim() || null;
@@ -873,42 +1095,144 @@ function readSecret(dir: string, name: string): string | null {
   }
 }
 
-async function resolveForWrite(deps: AppDeps, root: StoredRoot, rel: string): Promise<string> {
+async function resolveForWrite(deps: AppDeps, root: StoredRoot, rel: string) {
   const { resolveInRoot } = await import("../security/paths.js");
-  const resolved = await resolveInRoot(deps.roots.toRef(root), rel, {
+  return resolveInRoot(deps.roots.toRef(root), rel, {
     mode: "write",
     protectedSet: deps.protectedSet,
     mustExist: false,
   });
-  return resolved.path;
 }
 
-async function writeFileInRoot(deps: AppDeps, root: StoredRoot, rel: string, content: string | Buffer): Promise<string> {
-  const target = await resolveForWrite(deps, root, rel);
-  await mkdir(path.dirname(target), { recursive: true });
-  await writeFile(target, content);
-  return target;
+async function statOrNull(target: string): Promise<Stats | null> {
+  try {
+    return await stat(target);
+  } catch {
+    return null;
+  }
 }
 
-async function mkdirInRoot(deps: AppDeps, root: StoredRoot, rel: string): Promise<string> {
-  const target = await resolveForWrite(deps, root, rel);
-  await mkdir(target, { recursive: true });
-  return target;
+/** RFC 6266/5987 safe Content-Disposition header value. */
+function contentDisposition(disposition: "inline" | "attachment", filename: string): string {
+  const fallback = filename.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "_");
+  const encoded = encodeURIComponent(filename).replace(/['()*]/g, (ch) => `%${ch.charCodeAt(0).toString(16).toUpperCase()}`);
+  return `${disposition}; filename="${fallback}"; filename*=UTF-8''${encoded}`;
+}
+
+async function secretEntry(deps: AppDeps, name: string) {
+  let fileMtime: string | null = null;
+  let filePresent = false;
+  try {
+    const info = await stat(path.join(deps.paths.secrets, name));
+    if (info.isFile()) {
+      filePresent = true;
+      fileMtime = info.mtime.toISOString();
+    }
+  } catch {
+    /* not stored */
+  }
+  let envPresent = false;
+  if (name === "LLM_API_KEY") envPresent = Boolean(deps.env.llm.apiKey);
+  else if (name === "SYSTEM1_API_KEY") envPresent = Boolean(deps.env.system1.apiKey);
+  else envPresent = Boolean(process.env[name]);
+  const source: "env" | "file" | "none" = envPresent ? "env" : filePresent ? "file" : "none";
+  return { name, present: source !== "none", source, updated_at: fileMtime };
+}
+
+function opencodeGlobalDir(): string {
+  if (process.platform === "win32") {
+    const appData = process.env.APPDATA || path.join(homedir(), "AppData", "Roaming");
+    return path.join(appData, "opencode");
+  }
+  const xdg = process.env.XDG_CONFIG_HOME;
+  const base = xdg && path.isAbsolute(xdg) ? xdg : path.join(process.env.HOME || homedir(), ".config");
+  return path.join(base, "opencode");
+}
+
+/** Resolve the global target exactly as docs/spec 6.1 describe, blocking on ambiguity. */
+async function resolveGlobalConfigPath(deps: AppDeps): Promise<string> {
+  if (deps.env.opencodeGlobalConfig) {
+    return canonicalizePath(path.resolve(deps.env.projectRoot, deps.env.opencodeGlobalConfig));
+  }
+  const dir = opencodeGlobalDir();
+  const jsonPath = path.join(dir, "opencode.json");
+  const jsoncPath = path.join(dir, "opencode.jsonc");
+  const hasJson = existsSync(jsonPath);
+  const hasJsonc = existsSync(jsoncPath);
+  if (hasJson && hasJsonc) {
+    throw new ApiError("export_blocked", "both opencode.json and opencode.jsonc exist; resolve the ambiguity before exporting", {
+      block_reason: "ambiguous_global_config",
+    });
+  }
+  return canonicalizePath(hasJson ? jsonPath : hasJsonc ? jsoncPath : jsoncPath);
+}
+
+async function targetWritable(canonical: string, exists: boolean): Promise<boolean> {
+  let probe = exists ? canonical : path.dirname(canonical);
+  for (let i = 0; i < 256; i += 1) {
+    try {
+      await stat(probe);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") return false;
+      const parent = path.dirname(probe);
+      if (parent === probe) return false;
+      probe = parent;
+      continue;
+    }
+    try {
+      await access(probe, constants.W_OK);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  return false;
 }
 
 async function resolveExportTarget(deps: AppDeps, kind: string) {
   if (kind !== "project" && kind !== "global") throw new ApiError("bad_request", "unknown export target");
-  const configured = kind === "project" ? deps.env.opencodeProjectConfig : deps.env.opencodeGlobalConfig;
-  if (!configured) throw new ApiError("export_blocked", "no global OpenCode configuration is configured", { block_reason: "no_global_target" });
-  const canonical = await canonicalizePath(path.resolve(deps.env.projectRoot, configured));
+  const canonical =
+    kind === "project"
+      ? await canonicalizePath(path.resolve(deps.env.projectRoot, deps.env.opencodeProjectConfig))
+      : await resolveGlobalConfigPath(deps);
   if (!/^opencode\.jsonc?$/i.test(path.basename(canonical)) || isProtectedPath(canonical, deps.protectedSet)) {
-    throw new ApiError("export_blocked", "the configured export target is not an eligible OpenCode config file");
+    throw new ApiError("export_blocked", "the configured export target is not an eligible OpenCode config file", {
+      block_reason: "protected_path",
+    });
   }
   if (kind === "project") {
     const [workspace, dataDir] = await Promise.all([canonicalizePath(deps.env.projectRoot), canonicalizePath(deps.env.dataDir)]);
     if (!containsPath(workspace, canonical) && !containsPath(dataDir, canonical)) {
-      throw new ApiError("export_blocked", "the project target must be inside the project or its data directory");
+      throw new ApiError("export_blocked", "the project target must be inside the project or its data directory", {
+        block_reason: "protected_path",
+      });
     }
   }
-  return { kind, path: canonical, exists: existsSync(canonical), writable: true, blocked: false, block_reason: null } as const;
+  const exists = existsSync(canonical);
+  const writable = await targetWritable(canonical, exists);
+  return { kind, path: canonical, exists, writable, blocked: false, block_reason: null } as const;
+}
+
+async function describeExportTarget(deps: AppDeps, kind: "project" | "global") {
+  const candidate =
+    kind === "project"
+      ? path.resolve(deps.env.projectRoot, deps.env.opencodeProjectConfig)
+      : deps.env.opencodeGlobalConfig
+        ? path.resolve(deps.env.projectRoot, deps.env.opencodeGlobalConfig)
+        : path.join(opencodeGlobalDir(), "opencode.jsonc");
+  let exists = false;
+  try {
+    const info = await stat(candidate);
+    exists = info.isFile();
+  } catch {
+    exists = false;
+  }
+  try {
+    const resolved = await resolveExportTarget(deps, kind);
+    return resolved;
+  } catch (error) {
+    const api = toApiError(error);
+    const reason = typeof api.details.block_reason === "string" ? api.details.block_reason : "protected_path";
+    return { kind, path: candidate, exists, writable: false, blocked: true, block_reason: reason };
+  }
 }

@@ -268,7 +268,7 @@ export interface LlmConfigView {
   timeout_ms?: number;
   configured: boolean;
   key_present: boolean;
-  key_source?: 'env' | 'file' | 'none';
+  key_source?: 'env' | 'secret-file' | 'none';
   max_tokens?: number;
 }
 

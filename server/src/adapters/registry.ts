@@ -12,7 +12,7 @@ import type { ServerEnv } from "../config/env.js";
 import type { RootsStore, StoredRoot } from "../files/roots.js";
 import { ApiError } from "../http/errors.js";
 import type { Logger } from "../logging/logger.js";
-import { buildChildEnv } from "../security/child.js";
+import { assertInjectAllowed, buildChildEnv } from "../security/child.js";
 import { pathExists, readJsonFile, writeJsonAtomic } from "../util/fsx.js";
 import type { SettingsStore } from "../settings.js";
 import { runHealthProbe } from "./health.js";
@@ -42,6 +42,14 @@ interface PersistedFile {
 }
 
 const DOCS_REF = "specs/01-architecture.md#13";
+
+const SHELL_NAMES = new Set([
+  "/bin/sh", "/bin/bash", "/bin/dash", "/bin/zsh", "/bin/csh", "/bin/ksh",
+  "/usr/bin/sh", "/usr/bin/bash", "/usr/bin/dash", "/usr/bin/env",
+  "/bin/cmd", "/bin/powershell", "/bin/pwsh", "/usr/bin/powershell", "/usr/bin/pwsh",
+  "c:\\windows\\system32\\cmd.exe", "c:\\windows\\system32\\windowspowershell\\v1.0\\powershell.exe",
+  "c:\\windows\\system32\\wscript.exe", "c:\\windows\\system32\\cscript.exe",
+]);
 
 const GEOMESHY_BINARY_REMEDY =
   "Set GEOMESHY_BIN or pick the binary in Settings -> GeoMeshy. On Linux the debug build is at /home/dev/projects/geomeshy-src/target/debug/geomeshy; Windows has no Rust toolchain, so point at a prebuilt binary or run the control plane on the Linux box.";
@@ -226,9 +234,29 @@ export class AdapterRegistry {
         throw new ApiError("validation_failed", "binary must be an object");
       }
       const next = { ...adapter.manifest.binary, ...(binary as Record<string, unknown>) };
-      if (typeof next.name !== "string" && typeof next.path !== "string") {
-        throw new ApiError("validation_failed", "binary needs name or path");
+      const hasName = typeof next.name === "string" && next.name.trim() !== "";
+      const hasPath = typeof next.path === "string" && next.path.trim() !== "";
+      if (hasName === hasPath) {
+        throw new ApiError("validation_failed", "binary needs exactly one of name or path", {
+          violations: [{ param_id: "binary", code: "exactly_one", message: "binary needs exactly one of name or path" }],
+        });
       }
+      if (hasPath) {
+        const binaryPath = String(next.path);
+        if (!isAbsolute(binaryPath) || !(await pathExists(binaryPath))) {
+          throw new ApiError("validation_failed", "binary.path must be an absolute path that exists", {
+            violations: [{ param_id: "binary.path", code: "not_found", message: "binary.path must be absolute and exist" }],
+          });
+        }
+        const lower = binaryPath.toLowerCase();
+        if (SHELL_NAMES.has(lower)) {
+          throw new ApiError("validation_failed", "binary.path must not be a shell or interpreter", {
+            violations: [{ param_id: "binary.path", code: "not_executable", message: "shells and interpreters are not valid tool binaries" }],
+          });
+        }
+      }
+      if (hasPath && "name" in next) delete (next as Record<string, unknown>).name;
+      if (hasName && "path" in next) delete (next as Record<string, unknown>).path;
       adapter.manifest = { ...adapter.manifest, binary: next as ToolManifest["binary"] };
     }
     if ("outputRoots" in record) {
@@ -265,20 +293,28 @@ export class AdapterRegistry {
       if (typeof envPatch !== "object" || envPatch === null || Array.isArray(envPatch)) {
         throw new ApiError("validation_failed", "env must be an object");
       }
-      const passThrough = (envPatch as { passThrough?: unknown }).passThrough;
-      if (!Array.isArray(passThrough) || passThrough.some((name) => typeof name !== "string")) {
-        throw new ApiError("validation_failed", "env.passThrough must be an array of strings");
+      const patch = envPatch as { passThrough?: unknown; inject?: unknown };
+      let passThrough = adapter.manifest.env.passThrough;
+      if ("passThrough" in patch) {
+        if (!Array.isArray(patch.passThrough) || patch.passThrough.some((name) => typeof name !== "string")) {
+          throw new ApiError("validation_failed", "env.passThrough must be an array of strings");
+        }
+        const { assertEnvNamesAllowed } = await import("../security/child.js");
+        assertEnvNamesAllowed(patch.passThrough as string[]);
+        passThrough = patch.passThrough as string[];
       }
-      const { assertEnvNamesAllowed } = await import("../security/child.js");
-      assertEnvNamesAllowed(passThrough as string[]);
+      let inject = adapter.manifest.env.inject;
+      if ("inject" in patch) {
+        inject = patch.inject === undefined ? undefined : assertInjectAllowed(patch.inject);
+      }
       adapter.manifest = {
         ...adapter.manifest,
-        env: { passThrough: passThrough as string[], inject: adapter.manifest.env.inject },
+        env: { passThrough: [...passThrough], ...(inject !== undefined ? { inject } : {}) },
       };
     }
     if ("imageRoutes" in record) {
       if (!Array.isArray(record.imageRoutes)) throw new ApiError("validation_failed", "imageRoutes must be an array");
-      adapter.manifest = { ...adapter.manifest, imageRoutes: record.imageRoutes as ImageRouteSpec[] };
+      adapter.manifest = { ...adapter.manifest, imageRoutes: this.validateImageRoutes(record.imageRoutes) };
     }
 
     await this.persist();
@@ -320,6 +356,7 @@ export class AdapterRegistry {
       cwd: this.deps.paths.root,
       env: buildChildEnv({
         passThrough: adapter.manifest.env.passThrough,
+        inject: adapter.manifest.env.inject,
         source: { ...process.env, GEOMESHY_BROWSER: this.deps.settings.geomeshyBrowserEnv ?? this.deps.env.geomeshyBrowser ?? "" },
       }),
     });
@@ -346,8 +383,7 @@ export class AdapterRegistry {
         options.probeHealth &&
         adapter.enabled &&
         !adapter.placeholder &&
-        adapter.resolution?.resolvedPath !== null &&
-        adapter.lastHealth === null
+        (adapter.resolution?.resolvedPath ?? null) !== null
       ) {
         try {
           await this.probeHealth(adapter.manifest.id);
@@ -562,6 +598,82 @@ export class AdapterRegistry {
     });
   }
 
+  /** Validate an `imageRoutes` PATCH body before it reaches the manifest. */
+  private validateImageRoutes(input: unknown[]): ImageRouteSpec[] {
+    const violations: Array<{ param_id: string; code: string; message: string }> = [];
+    const out: ImageRouteSpec[] = [];
+    const seen = new Set<string>();
+    input.forEach((entry, index) => {
+      const at = `imageRoutes[${index}]`;
+      if (typeof entry !== "object" || entry === null || Array.isArray(entry)) {
+        violations.push({ param_id: at, code: "wrong_type", message: "route must be an object" });
+        return;
+      }
+      const route = entry as Record<string, unknown>;
+      if (route.id !== "A" && route.id !== "B" && route.id !== "C") {
+        violations.push({ param_id: `${at}.id`, code: "invalid_enum", message: "id must be A, B or C" });
+      } else if (seen.has(route.id)) {
+        violations.push({ param_id: `${at}.id`, code: "duplicate", message: `duplicate route id ${route.id}` });
+      } else {
+        seen.add(route.id);
+      }
+      for (const key of ["label", "description", "reason"] as const) {
+        if (typeof route[key] !== "string") {
+          violations.push({ param_id: `${at}.${key}`, code: "wrong_type", message: `${key} must be a string` });
+        }
+      }
+      if (!Array.isArray(route.requirements) || route.requirements.some((item) => typeof item !== "string")) {
+        violations.push({ param_id: `${at}.requirements`, code: "wrong_type", message: "requirements must be an array of strings" });
+      }
+      const availability = route.availability;
+      if (typeof availability !== "object" || availability === null || Array.isArray(availability)) {
+        violations.push({ param_id: `${at}.availability`, code: "wrong_type", message: "availability must be an object" });
+      } else {
+        const kind = (availability as Record<string, unknown>).kind;
+        if (kind === "env") {
+          const vars = (availability as Record<string, unknown>).vars;
+          if (!Array.isArray(vars) || vars.length === 0 || vars.some((name) => typeof name !== "string" || !/^[A-Z][A-Z0-9_]{0,63}$/.test(name))) {
+            violations.push({ param_id: `${at}.availability.vars`, code: "invalid_value", message: "env availability needs a non-empty array of env var names" });
+          }
+        } else if (kind === "probe") {
+          const probe = availability as Record<string, unknown>;
+          if (!Array.isArray(probe.argv) || probe.argv.length === 0 || probe.argv.some((arg) => typeof arg !== "string")) {
+            violations.push({ param_id: `${at}.availability.argv`, code: "invalid_value", message: "probe availability needs an argv array of strings" });
+          }
+          if (!Array.isArray(probe.expectExitCodes) || probe.expectExitCodes.some((code) => typeof code !== "number" || !Number.isInteger(code))) {
+            violations.push({ param_id: `${at}.availability.expectExitCodes`, code: "invalid_value", message: "expectExitCodes must be an array of integers" });
+          }
+        } else if (kind !== "always") {
+          violations.push({ param_id: `${at}.availability.kind`, code: "invalid_enum", message: "availability.kind must be env, probe or always" });
+        }
+      }
+      if (route.run !== undefined) {
+        if (typeof route.run !== "object" || route.run === null || Array.isArray(route.run)) {
+          violations.push({ param_id: `${at}.run`, code: "wrong_type", message: "run must be an object" });
+        } else {
+          const run = route.run as Record<string, unknown>;
+          if (run.pipeline !== "neural-lab" && run.pipeline !== "sf3d-cpu") {
+            violations.push({ param_id: `${at}.run.pipeline`, code: "invalid_enum", message: "pipeline must be neural-lab or sf3d-cpu" });
+          }
+          if (!Array.isArray(run.argvTemplate) || run.argvTemplate.some((arg) => typeof arg !== "string")) {
+            violations.push({ param_id: `${at}.run.argvTemplate`, code: "wrong_type", message: "argvTemplate must be an array of strings" });
+          }
+          if (typeof run.timeoutMs !== "number" || !Number.isFinite(run.timeoutMs) || run.timeoutMs <= 0) {
+            violations.push({ param_id: `${at}.run.timeoutMs`, code: "invalid_value", message: "timeoutMs must be positive" });
+          }
+        }
+      }
+      out.push(route as unknown as ImageRouteSpec);
+    });
+    if (seen.size !== input.length && violations.length === 0) {
+      violations.push({ param_id: "imageRoutes", code: "duplicate", message: "route ids must be unique" });
+    }
+    if (violations.length > 0) {
+      throw new ApiError("validation_failed", "imageRoutes is invalid", { violations });
+    }
+    return out;
+  }
+
   summaryOf(adapter: StoredAdapter): ToolSummary {
     const manifest = adapter.manifest;
     const resolution = adapter.resolution;
@@ -620,7 +732,6 @@ export class AdapterRegistry {
         message: state.message,
         remedy: state.remedy,
         docs_ref: state.docsRef ?? null,
-        docsRef: state.docsRef ?? null,
       })),
       timeouts: { ...manifest.timeouts },
       env: { pass_through: [...manifest.env.passThrough] },

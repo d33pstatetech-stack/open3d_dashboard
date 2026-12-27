@@ -21,6 +21,13 @@ export interface LlmSettings {
   max_tokens: number;
 }
 
+export const SECRET_NAME_PATTERN = /^(?:LLM_API_KEY|SYSTEM1_API_KEY|MCP_REMOTE_TOKEN|MCP_[A-Z0-9_]{1,48})$/;
+
+/** Secret names allowed for server-side secret storage (specs/01 section 8.9). */
+export function isSecretName(name: string): boolean {
+  return SECRET_NAME_PATTERN.test(name);
+}
+
 export const DEFAULT_LLM_SETTINGS: LlmSettings = {
   provider: "none",
   base_url: "",
@@ -33,11 +40,16 @@ export const DEFAULT_LLM_SETTINGS: LlmSettings = {
 export interface LlmStore {
   read(): Promise<LlmSettings>;
   write(patch: unknown): Promise<LlmSettings>;
-  public(settings: LlmSettings, keyPresent: boolean): LlmConfig;
+  public(settings: LlmSettings, keyPresent: boolean, keySource?: LlmConfig["key_source"]): LlmConfig;
 }
 
-export function llmStore(file: string, readSecret: (name: string) => string | null): LlmStore {
-  let cache: LlmSettings = { ...DEFAULT_LLM_SETTINGS };
+export function llmStore(
+  file: string,
+  readSecret: (name: string) => string | null,
+  defaults: Partial<LlmSettings> = {},
+): LlmStore {
+  const initial: LlmSettings = { ...DEFAULT_LLM_SETTINGS, ...defaults };
+  let cache: LlmSettings = { ...initial };
   return {
     async read() {
       try {
@@ -60,6 +72,8 @@ export function llmStore(file: string, readSecret: (name: string) => string | nu
     async write(patch) {
       const body = asRecord(patch);
       if (!body) throw new ApiError("bad_request", "body must be an object");
+      // Start from the persisted state (or env/default seed) so partial PUTs merge.
+      await this.read();
       const next: LlmSettings = { ...cache };
       const provider = asString(body.provider);
       if (provider) {
@@ -73,19 +87,31 @@ export function llmStore(file: string, readSecret: (name: string) => string | nu
       const model = asString(body.model);
       if (model !== null) next.model = model;
       const keyName = asString(body.key_name);
-      if (keyName !== null) next.key_name = keyName;
+      if (keyName !== null) {
+        if (keyName !== "" && !isSecretName(keyName)) {
+          throw new ApiError("validation_failed", `key_name ${keyName} is not an allowed secret name`, {
+            allowed: ["LLM_API_KEY", "SYSTEM1_API_KEY", "MCP_REMOTE_TOKEN", "MCP_*"],
+          });
+        }
+        next.key_name = keyName === "" ? null : keyName;
+      }
+      const timeout = typeof body.timeout_ms === "number" && Number.isFinite(body.timeout_ms) ? body.timeout_ms : null;
+      if (timeout !== null) next.timeout_ms = Math.min(300_000, Math.max(1_000, Math.trunc(timeout)));
+      const maxTokens = typeof body.max_tokens === "number" && Number.isFinite(body.max_tokens) ? body.max_tokens : null;
+      if (maxTokens !== null) next.max_tokens = Math.max(1, Math.trunc(maxTokens));
       await writeFile(file, `${JSON.stringify(next, null, 2)}\n`, "utf8");
       cache = next;
       return next;
     },
-    public(settings, keyPresent) {
+    public(settings, keyPresent, keySource) {
+      const source: LlmConfig["key_source"] = keySource ?? (keyPresent ? (settings.key_name ? "secret-file" : "none") : "none");
       return {
         provider: settings.provider,
         base_url: settings.base_url,
         model: settings.model,
         configured: settings.provider !== "none" && settings.base_url !== "" && settings.model !== "",
         has_key: keyPresent,
-        key_source: settings.key_name ? "secret-file" : "none",
+        key_source: source,
         timeout_ms: settings.timeout_ms,
         max_tokens: settings.max_tokens,
       };

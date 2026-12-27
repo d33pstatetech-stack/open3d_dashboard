@@ -13,7 +13,7 @@ import type { ServerEnv } from "../config/env.js";
 import type { RootsStore } from "../files/roots.js";
 import { ApiError } from "../http/errors.js";
 import type { Logger } from "../logging/logger.js";
-import { assertEnvNamesAllowed } from "../security/child.js";
+import { assertEnvNamesAllowed, assertInjectAllowed } from "../security/child.js";
 import { isProtectedPath } from "../security/protected.js";
 import { fetchGuarded } from "../security/ssrf.js";
 import { ensureDir, pathExists, writeFileAtomic } from "../util/fsx.js";
@@ -386,8 +386,23 @@ export async function validateManifest(input: unknown, ctx: RegisterContext): Pr
     }
   }
   const inject = envRecord?.inject;
-  if (inject !== undefined && (asRecord(inject) === null || Object.values(inject as Record<string, unknown>).some((value) => typeof value !== "string"))) {
-    violations.push(violation("env.inject", "wrong_type", "env.inject must be a string map"));
+  let normalizedInject: Record<string, string> | undefined;
+  if (inject !== undefined) {
+    if (asRecord(inject) === null) {
+      violations.push(violation("env.inject", "wrong_type", "env.inject must be a string map"));
+    } else {
+      try {
+        normalizedInject = assertInjectAllowed(inject);
+      } catch (err) {
+        if (err instanceof ApiError) {
+          for (const entry of (err.details.violations as Array<{ param_id: string; code: string; message: string }>) ?? []) {
+            violations.push(entry);
+          }
+        } else {
+          violations.push(violation("env.inject", "env_namespace_not_allowed", "env.inject is not allowed"));
+        }
+      }
+    }
   }
 
   // timeouts
@@ -438,7 +453,7 @@ export async function validateManifest(input: unknown, ctx: RegisterContext): Pr
     timeouts,
     env: {
       passThrough,
-      ...(asRecord(inject) !== null ? { inject: inject as Record<string, string> } : {}),
+      ...(normalizedInject !== undefined ? { inject: normalizedInject } : {}),
     },
     setupStates: [],
   };

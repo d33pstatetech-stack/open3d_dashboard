@@ -61,6 +61,7 @@ async function main(): Promise<void> {
     envPassThrough: ["PATH", "HOME", "USERPROFILE", "TMPDIR", "TEMP", "TMP", "LANG", "LC_ALL", "SYSTEMROOT", "COMSPEC", "GEOMESHY_BROWSER", "MESHCRAFT_BROWSER"],
     helpText: await readHelpText(),
   });
+  await runner.loadPersisted();
   await runner.markInterrupted();
 
   const images = imageStore(paths.imagesFile, paths.uploadsImages);
@@ -69,7 +70,7 @@ async function main(): Promise<void> {
     skills: paths.skillsFile,
     tools: paths.toolEntriesFile,
     permissions: paths.permissionsFile,
-    written: path.join(paths.registry, "exported-names.json"),
+    written: path.join(paths.registry, "export-state.json"),
   });
 
   const app = createApp({

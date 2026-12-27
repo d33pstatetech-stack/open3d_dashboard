@@ -68,11 +68,11 @@ export function geomeshyImageRoutes(): ImageRouteSpec[] {
       label: "LLM visual reference (B)",
       description:
         "An LLM uses the image as a visual reference and drafts .geo/.rhai code. Core GeoMeshy has no image-to-3D path; no image ever reaches a geomeshy argv.",
-      availability: { kind: "env", vars: ["LLM_API_KEY"] },
+      availability: { kind: "always", available: false },
       available: false,
-      reason: "no LLM provider configured",
+      reason: "not implemented in this build: no LLM provider call is wired yet",
       requirements: [
-        "Configure an LLM provider and key in Settings -> LLM",
+        "An image-capable LLM provider implementation (not included in this build)",
         "Route B only produces code; a build job still has to run it",
       ],
     },

@@ -63,7 +63,7 @@ export interface ToolSummary {
   preview: PreviewKind[];
   image_routes: Array<Omit<ImageRouteSpec, "availability"> & { availability: ImageRouteSpec["availability"] }>;
   mcp: { server_id: string; disabled: boolean } | null;
-  setup_states: Array<{ id: string; ok: boolean; severity: string; message: string; remedy: string; docs_ref: string | null; docsRef: string | null }>;
+  setup_states: Array<{ id: string; ok: boolean; severity: string; message: string; remedy: string; docs_ref: string | null }>;
   timeouts: Record<string, number>;
   env: { pass_through: string[] };
 }

@@ -88,9 +88,9 @@ export function imageRoutes(options: {
       description:
         "The image is attached to the drafting request so the model can write .geo/.rhai code that matches the reference. It is not converted into geometry.",
       availability: { kind: "always", available: false },
-      available: true,
-      reason: "always available; needs a configured LLM provider to be useful",
-      requirements: ["an LLM provider configured in Settings"],
+      available: false,
+      reason: "not implemented in this build: no LLM provider call is wired yet",
+      requirements: ["an image-capable LLM provider implementation (not included in this build)"],
     },
     {
       id: "C",

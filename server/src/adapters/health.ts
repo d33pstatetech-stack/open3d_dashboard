@@ -31,7 +31,10 @@ export async function runHealthProbe(options: {
   const argv = health.argv.length > 0 ? health.argv : ["--version"];
   const expect = health.expectExitCodes.length > 0 ? health.expectExitCodes : [0];
   const timeoutMs = Math.min(options.timeoutMs ?? health.timeoutMs ?? TIMEOUT_CLASSES.health.defaultMs, TIMEOUT_CLASSES.health.hardCapMs);
-  const childEnv = options.env ?? buildChildEnv({ passThrough: options.manifest.env?.passThrough ?? [] });
+  const childEnv = options.env ?? buildChildEnv({
+    passThrough: options.manifest.env?.passThrough ?? [],
+    inject: options.manifest.env?.inject,
+  });
 
   return await new Promise<HealthProbe>((resolve) => {
     let stdout = "";

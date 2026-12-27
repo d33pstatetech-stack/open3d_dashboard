@@ -163,7 +163,7 @@ async function walk(
       kind,
       sha256: null,
       previewable: isPreviewable(kind),
-      preview_kind: previewKindOf(kind),
+      preview_kind: previewKindOf(kind, entry.name),
       writable: root.writable,
       bytes: info.size,
       mtime: info.mtime.toISOString(),
@@ -176,9 +176,108 @@ async function walk(
   }
 }
 
-function previewKindOf(kind: FileKind): PreviewDescriptor["preview_kind"] {
+/** Stat one entry directly (never walks the whole root). */
+export async function statEntry(deps: ListingDeps, root: StoredRoot, rel: string): Promise<FileEntry> {
+  const resolved = await resolveInRoot(deps.roots.toRef(root), rel, {
+    mode: "read",
+    allowRoot: true,
+    protectedSet: deps.protectedSet,
+    mustExist: true,
+  });
+  const info = await stat(resolved.path);
+  const name = path.basename(resolved.path);
+  if (info.isDirectory()) {
+    return {
+      root_id: root.id,
+      rel: resolved.rel,
+      path: resolved.path,
+      name,
+      kind: "dir",
+      sha256: null,
+      previewable: false,
+      preview_kind: null,
+      writable: root.writable,
+      bytes: 0,
+      mtime: info.mtime.toISOString(),
+      ext: "",
+      tool_id: root.tool_id,
+      symlink: false,
+      link_target: null,
+      meta_error: null,
+    };
+  }
+  const kind = kindOf(name);
+  return {
+    root_id: root.id,
+    rel: resolved.rel,
+    path: resolved.path,
+    name,
+    kind,
+    sha256: null,
+    previewable: isPreviewable(kind),
+    preview_kind: previewKindOf(kind, name),
+    writable: root.writable,
+    bytes: info.size,
+    mtime: info.mtime.toISOString(),
+    ext: path.extname(name).toLowerCase(),
+    tool_id: root.tool_id,
+    symlink: false,
+    link_target: null,
+    meta_error: null,
+  };
+}
+
+/** List the immediate children of one directory (plus subdirectories when flattening). */
+export async function listTree(
+  deps: ListingDeps,
+  root: StoredRoot,
+  rel: string,
+  depth: number,
+): Promise<FileEntry[]> {
+  const start = rel === "" ? "." : rel;
+  const base = await resolveInRoot(deps.roots.toRef(root), start, {
+    mode: "read",
+    allowRoot: true,
+    protectedSet: deps.protectedSet,
+    mustExist: true,
+  });
+  if (!base.isDir) throw new ApiError("bad_request", "tree path must be a directory", { rel: base.rel });
+  const out: FileEntry[] = [];
+  const maxDepth = Math.min(8, Math.max(1, Math.trunc(depth)));
+  const visit = async (dirRel: string, level: number): Promise<void> => {
+    if (level > maxDepth) return;
+    const dir = await resolveInRoot(deps.roots.toRef(root), dirRel === "" ? "." : dirRel, {
+      mode: "read",
+      allowRoot: true,
+      protectedSet: deps.protectedSet,
+      mustExist: true,
+    });
+    let entries: Dirent[];
+    try {
+      entries = await readdir(dir.path, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    entries.sort((a, b) => a.name.localeCompare(b.name));
+    for (const entry of entries) {
+      if (entry.name.startsWith(".") || entry.isSymbolicLink()) continue;
+      const childRel = dir.rel === "." ? entry.name : `${dir.rel}/${entry.name}`;
+      const child = await statEntry(deps, root, childRel).catch(() => null);
+      if (!child) continue;
+      out.push(child);
+      if (child.kind === "dir" && level < maxDepth) await visit(childRel, level + 1);
+    }
+  };
+  await visit(base.rel === "." ? "" : base.rel, 1);
+  return out;
+}
+
+function previewKindOf(kind: FileKind, name: string): PreviewDescriptor["preview_kind"] {
+  const ext = path.extname(name).toLowerCase();
   switch (kind) {
     case "mesh": {
+      if (ext === ".obj") return "obj";
+      if (ext === ".stl") return "stl";
       return "glb";
     }
     case "image":
@@ -190,7 +289,7 @@ function previewKindOf(kind: FileKind): PreviewDescriptor["preview_kind"] {
     case "json":
       return "json";
     case "script":
-      return "rhai";
+      return ext === ".geo" ? "geo" : "rhai";
     default:
       return null;
   }
@@ -215,7 +314,7 @@ export async function previewDescriptor(input: PreviewInput): Promise<PreviewDes
   const warnings: string[] = [];
   const descriptor: PreviewDescriptor = {
     kind,
-    preview_kind: previewKindOf(kind),
+    preview_kind: previewKindOf(kind, resolved.path),
     path: resolved.path,
     rel: resolved.rel,
     root_id: input.root.id,

@@ -485,7 +485,7 @@ export function normalizeLlmConfig(raw: unknown): LlmConfigView {
     timeout_ms: num(bag, 'timeout_ms', 'timeoutMs'),
     configured: bool(bag, 'configured') ?? false,
     key_present: bool(bag, 'key_present', 'keyPresent', 'has_key') ?? false,
-    key_source: (keySource === 'env' || keySource === 'file' ? keySource : 'none') as LlmConfigView['key_source'],
+    key_source: (keySource === 'env' || keySource === 'secret-file' || keySource === 'file' ? (keySource === 'file' ? 'secret-file' : keySource) : 'none') as LlmConfigView['key_source'],
     max_tokens: num(bag, 'max_tokens', 'maxTokens'),
   };
 }
