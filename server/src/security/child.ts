@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Child-process policy (specs/01 section 14, specs/04 section 1.2, specs/07 section 3):
  * argv arrays only, `shell: false`, an allowlisted environment, stdin ignored.
  * Every spawn in the server goes through `spawnNoShell`.
@@ -46,7 +46,7 @@ export interface ChildEnvOptions {
 
 export function buildChildEnv(options: ChildEnvOptions = {}): NodeJS.ProcessEnv {
   const source = options.source ?? process.env;
-  const passThrough = options.passThrough ?? CHILD_ENV_ALLOWLIST;
+  const passThrough = [...(options.passThrough ?? CHILD_ENV_ALLOWLIST)];
   assertEnvNamesAllowed(passThrough);
   const env: NodeJS.ProcessEnv = {};
   for (const name of passThrough) {

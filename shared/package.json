@@ -1,0 +1,6 @@
+{
+  "name": "@3dcp/contract",
+  "private": true,
+  "type": "module",
+  "description": "Frozen contract types shared by server/ and web/ (no runtime logic, no dependencies). The type:module field matters: without it the TypeScript emit format of this folder depends on the nearest package.json and can flip between ESM and CommonJS."
+}

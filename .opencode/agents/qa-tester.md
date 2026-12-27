@@ -1,7 +1,7 @@
 ﻿---
 description: QA tester for 3d-control-plane. Writes and runs unit tests, API integration tests, security boundary tests, frontend typecheck/lint/build, and a headless browser UI smoke test; reports pass/fail with exact commands.
 mode: subagent
-model: console-nvidia/moonshotai/kimi-k3.1-pro
+model: console-groq/openai/gpt-oss-20b
 permissions:
   - action: edit
     resource: "tests/**"

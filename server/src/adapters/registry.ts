@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Tool adapter registry (specs/01-architecture.md sections 6.2, 6.3, 6.6).
  * Built-in adapters plus user manifests persisted in `.3dcp/registry/adapters.json`.
  * A corrupt registry file yields a setup state, never a crash.
@@ -478,7 +478,7 @@ export class AdapterRegistry {
       states.push({
         id: "geomeshy-version",
         ok: !mismatch,
-        severity: "warning",
+        severity: "warn",
         message: mismatch
           ? `Reported version '${adapter.lastHealth.version}' differs from the captured build.`
           : "Version matches the captured build (geomeshy 0.1.0).",
@@ -494,7 +494,7 @@ export class AdapterRegistry {
       states.push({
         id: "beauty-browser",
         ok: browserSet,
-        severity: "warning",
+        severity: "warn",
         message: browserSet
           ? "A browser environment variable is set for `beauty`."
           : "No browser environment variable is set for `beauty`.",
@@ -517,7 +517,7 @@ export class AdapterRegistry {
       states.push({
         id: "registry-corrupt",
         ok: false,
-        severity: "warning",
+        severity: "warn",
         message: `The adapter registry file is not fully usable: ${this.registryIssue}.`,
         remedy: "Delete .3dcp/registry/adapters.json to rebuild it from the built-in adapters.",
         docsRef: "specs/01-architecture.md#62",
@@ -533,7 +533,7 @@ export class AdapterRegistry {
     if (!adapter.capabilitiesOk) return "unavailable";
     if ((adapter.resolution?.resolvedPath ?? null) === null) return "unavailable";
     if (adapter.lastHealth === null || !adapter.lastHealth.ok) return "unavailable";
-    const degraded = adapter.setupStates.some((state) => !state.ok && state.severity === "warning");
+    const degraded = adapter.setupStates.some((state) => !state.ok && state.severity === "warn");
     return degraded ? "degraded" : "ready";
   }
 
@@ -590,7 +590,7 @@ export class AdapterRegistry {
         resolved_path: resolution?.resolvedPath ?? null,
         resolved_from: resolution?.resolvedFrom ?? null,
         version: adapter.lastHealth?.version ?? null,
-        probed: resolution?.probed ?? [],
+        probed: (resolution?.probed ?? []).slice(0, 12),
       },
       health: {
         ok: adapter.lastHealth?.ok ?? false,

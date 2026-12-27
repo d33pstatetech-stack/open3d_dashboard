@@ -1,7 +1,7 @@
 ﻿---
 description: Strictly read-only independent code reviewer for 3d-control-plane. Audits code, specs and generated artifacts for invented flags, injection, path traversal, SSRF, XSS, secret leakage, OpenCode schema errors, tooltip coverage and correctness. Writes nothing; returns findings.
 mode: subagent
-model: console-nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b
+model: console-nvidia/nvidia/nemotron-3.5-lightning-30b-a3b
 permissions:
   - action: edit
     resource: "*"

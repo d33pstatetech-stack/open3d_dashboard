@@ -32,6 +32,7 @@ export interface ResolveOptions {
   allRoots?: RootRef[];
   protectedSet?: ProtectedSet;
   mustExist?: boolean;
+  allowRoot?: boolean;
   platform?: NodeJS.Platform;
 }
 
@@ -193,7 +194,9 @@ async function statOrNull(target: string): Promise<{ isDir: boolean } | null> {
  */
 export async function resolveInRoot(root: RootRef, rel: string, options: ResolveOptions): Promise<ResolvedPath> {
   const platform = options.platform ?? process.platform;
-  const check = validateRel(rel);
+  const check: RelCheck = options.mode === "read" && options.allowRoot && rel === "."
+    ? { ok: true, rel: "." }
+    : validateRel(rel);
   if (!check.ok || check.rel === undefined) {
     throw new ApiError(check.code ?? "bad_request", check.message ?? "invalid rel", { root_id: root.id });
   }

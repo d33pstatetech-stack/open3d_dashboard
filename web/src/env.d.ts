@@ -29,3 +29,11 @@ declare module 'virtual:local-fixtures/script-api' {
   /** The lazily loaded `script_api` section; `null` unless mock mode is on. */
   export const scriptApi: Record<string, unknown> | null;
 }
+declare module 'virtual:local-fixtures/guide' {
+  const guide: string;
+  export default guide;
+}
+declare module 'virtual:local-fixtures/board' {
+  const board: string;
+  export default board;
+}

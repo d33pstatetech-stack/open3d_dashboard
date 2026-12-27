@@ -1,0 +1,35 @@
+{
+  "name": "3d-control-plane",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Local web dashboard and 3D control plane for GeoMeshy (and future tools such as Blender / blender-mcp).",
+  "engines": {
+    "node": ">=20"
+  },
+  "workspaces": [
+    "server",
+    "web"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace web",
+    "dev:server": "npm run dev --workspace server",
+    "build": "npm run build --workspace server && npm run build --workspace web",
+    "start": "node server/dist/index.js",
+    "typecheck": "npm run typecheck --workspace server && npm run typecheck --workspace web",
+    "lint": "npm run lint --workspace web",
+    "test": "npm run test:unit && npm run test:integration && npm run test:security",
+    "test:unit": "vitest run --root . tests/unit",
+    "test:integration": "vitest run --root . tests/integration",
+    "test:security": "vitest run --root . tests/security",
+    "test:smoke:geomeshy": "npm run test:ui -- --grep \"a real build matches argv preview\"",
+    "test:ui": "playwright test --config tests/ui/playwright.config.ts",
+    "test:all": "npm run test && npm run test:ui"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.0",
+    "@types/node": "^22.10.0",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

@@ -158,3 +158,11 @@ The orchestrator session itself continues on `minimax-m4`.
   `kanban/board.json` (the orchestrator owns board updates; builders must not).
 - Scripts in `C:\Users\noobdenial\tools\remote\scripts\` — capture, probe, install
   and verification helpers.
+
+## 9. Continued Windows verification
+
+- `npm install --no-audit --no-fund` populated the root workspaces with portable Node 26.15.1 and produced `package-lock.json`. No global install or elevation. Rebuilt both ignored `dist/` trees and used the installed Microsoft Edge with Playwright (no new browser download).
+- Started two short-lived production servers on `127.0.0.1:4318`; both were stopped by the verification command. The final Windows result was 9/9 selected browser tests with the binary-dependent case excluded. Runtime and logs were isolated under `%LOCALAPPDATA%\Temp\opencode\3dcp-verify-*`; the final run used `3dcp-verify-8938fcf98f46411b9c022dcf4f10e6b6`. Browser test output under `test-results/` is ignored.
+- Added root `README.md`, `.env.example`, `VERIFICATION.md`, integration/security Vitest files and their temporary app fixture, `tools/verify-linux.sh`, and `tools/render-kanban.mjs`. Regenerated `KANBAN.md` from `kanban/board.json`.
+- The Linux SSH port was reachable, but no new authenticated session, sync, or Linux process was started in this continuation. The historical password appeared in the session transcript; rotate it and prefer a host-verified SSH key. The Windows GeoMeshy clone was rechecked read-only.
+- The QA subagent failed at tool validation, so the orchestrator wrote and ran the API tests locally. Review round 01 is saved. The separate round 02 read-only review is recorded in `reviews/code-review-02.md`. To address its HTML preview finding, the UI now shows artifact source as text instead of parsing or embedding it. No new dependencies were required. The post-review server on `127.0.0.1:4318` was stopped after all 10 selected Edge tests passed, including the literal HTML source check. It used `%LOCALAPPDATA%\Temp\opencode\3dcp-review-d30f73110d7144198e8e61fd57be82d3` for isolated state and logs.

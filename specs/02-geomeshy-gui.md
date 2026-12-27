@@ -54,10 +54,14 @@ budget, so a single "all parameters" tier is unusable as a default. Fast alone h
 controls that decide what the user actually looks at (views, size, style, samples,
 comparison gates). Therefore:
 
-- **Fast / Easy** is the default first-run tier (build something, look at it).
-- **Balanced** is the default working tier and is **required**, not optional: it is the
-  largest tier that respects the budget while exposing every control that changes the
-  rendered result or a comparison verdict.
+- **Balanced is the single default tier** (first run and working). Fast is available but
+  is **not** the default: it exposes only `build`, `look`, `tools`, `api`.
+- Balanced is the **required working tier**: it is the largest tier within the 12-control
+  budget and exposes the controls that decide **what the user looks at and compares** —
+  view, size, style, samples and the comparison gates (`eval`, `compare`). It does
+  **not** expose every result-changing control: at Balanced, `render` hides `--sun`/`--bg`,
+  `photo` hides `--zoom`/`--fov`/`--bg`/`--sun`/`--exposure`/`--no-floor`, and
+  `turntable`, `vary`, `beauty`, `showcase` are Advanced-only.
 - **Advanced** is opt-in, collapsed by default, grouped by `category`, with a filter box,
   per-group "show all", and a visible counter (`N of 100 CLI parameters shown`). The
   script API surface is a **reference browser**, never a form (see §5.4).
@@ -80,7 +84,7 @@ Cumulative per command. `--flag` names are `param.flag_or_var`; ids are
 | `build` | 1..n model files | `--out` | – | – | 1 / 1 / 1 |
 | `look` | 1 model | `--out` | `--views`, `--angle`*, `--focus`, `--size` | – | 1 / 5 / 5 |
 | `tools` | none (positional is an error) | `--query` | – | – | 1 / 1 / 1 |
-| `api` | 0..1 filter text | – | – | – | 0 / 0 / 0 |
+| `api` | 0..n filter text (joined by the CLI with single spaces) | – | – | – | 0 / 0 / 0 |
 | `render` | 1 model | `--out` | `--view`, `--size`, `--style`, `--ss`, `--preset`, `--pixel-scale` | `--sun`, `--bg`, `--line`, `--ink` | 1 / 7 / 11 |
 | `photo` | 1 model | `--out` | `--yaw`, `--pitch`, `--size`, `--samples`, `--focus` | `--zoom`, `--fov`, `--bg`, `--sun`, `--exposure`, `--object`, `--no-floor` | 1 / 6 / 13 |
 | `eval` | 1 expression | `--out` | `--png` | – | 1 / 2 / 2 |
@@ -138,7 +142,7 @@ They render as documentation with the tooltip and a copy-to-editor snippet.
    `--out` path, the tier/preset warnings returned by the server, and a "spawns nothing"
    label. The preview is the server's answer, never a client-side re-implementation.
 2. **Per-field reset to default** — each control shows a reset affordance when its value
-   differs from `param.default`; "reset all" restores every field. `default` strings that
+   differs from `param.default`; "reset all" restores every **unlocked** field (locked fields keep their value, §5.2). `default` strings that
    are command-specific (e.g. `"command-specific (render 512x512, …)"`) render as helper
    text, and the reset target is "unset" (flag omitted), because omitting the flag is what
    makes GeoMeshy apply its own default `[VF §1]`.
@@ -149,13 +153,13 @@ They render as documentation with the tooltip and a copy-to-editor snippet.
    inline on the matching `param_id` and in a summary. A `409 no_writable_root` renders
    a link to Settings → File roots.
 5. **Cross-field warnings** are shown before submit for the verified rules in
-   `specs/01` §10.3 (`--line`/`--ink` need `--style toon-advanced`; pixel path needs
+   `specs/01` §10.3 (`--line`/`--ink` need the *effective* style `toon-advanced` — the `--style` flag or a readable model `const STYLE = "toon-advanced"`; the GUI warns rather than hard-disables when neither is set; pixel path needs
    `--ss 1`; `--ao-in-color` needs `color` and `ao`; `--preset` overrides view/size/bg/
    sun/style/ss/ink/line/pixel-scale). The server re-checks and rejects.
 6. **Untrusted input confirmation** — submitting a job whose positional or written input
-   is a `.geo`/`.rhai` file the control plane did not create in this session shows a
-   confirmation dialog naming the file and its source root; confirm sets
-   `confirm_untrusted: true` (see `specs/07` §6).
+   has a tracked origin other than `app-written` (or is an `eval` expression / Python
+   route) shows a confirmation dialog naming the file, its source root and its origin;
+   confirm sets `confirm_untrusted: true`. The single normative matrix is `specs/07` §4.
 7. **Empty state** — if the tool is `unavailable` or `disabled`, the panel is replaced by
    the setup card from `ToolSummary.setup_states`.
 
@@ -174,11 +178,14 @@ Every control carries: `value`, `source` ∈ `user | default | system1`, `locked
 - Each suggestion renders a badge on the field: `auto` + confidence (e.g. `auto · 0.62`)
   plus the `reason` in the tooltip, and the field is marked `source: "system1"`.
 - Applying suggestions is **explicit**: "Apply suggestions" writes only fields where
-  `locked === false`. A field the user edited becomes `source: "user"` and is never
-  overwritten by a later suggestion unless the user unlocks it.
-- **Lock toggle** per field (padlock). Locked fields are excluded from suggestion writes
-  and from "reset all"; the lock state is sent as `locked: [param_id]` on every
-  suggestion request.
+  `locked === false` **and** `source !== "user"`. A user edit sets only
+  `source: "user"` — editing never sets or clears `locked`. A field is skipped when
+  locked (`reason: "locked"`) or user-edited (`reason: "user_override"`), and a later
+  suggestion never overwrites either.
+- **Lock toggle** per field (padlock) is the only way `locked` changes. Locked fields
+  are excluded from suggestion writes and from "reset all" (reset-all restores every
+  field with `locked === false`); the lock state is sent as `locked: [param_id]` on
+  every suggestion request.
 - Suggestions that fail validation (`rejected[]`) show a small warning, never a value.
 - The provider name and whether the deterministic fallback was used are shown in the
   panel footer; an unconfigured provider shows "heuristic fallback" and no badge
@@ -193,7 +200,7 @@ Every control carries: `value`, `source` ∈ `user | default | system1`, `locked
 | --- | --- |
 | `build` | Multi-file model list (1..n). Output is a **directory**. Warn: two models with the same file stem in one output directory overwrite each other. Exit 1 if any `checks.<k>.ok != true` or any model errored — artifacts are still written, so the panel must show artifacts **and** the failed checks. An empty mesh from `build()` is an error. 900 s limit. |
 | `look` | Cheapest visual check: writes **no** exports. `--views`/`--angle` replace the model's own `VIEWS`. Prints `<out>: N triangles` plus asset warnings. |
-| `render` | Single PNG. `--line`/`--ink` enabled only when `--style toon-advanced`. `--preset dark-fantasy` shows the implied values and a note that explicit flags override them. Pixel path (`--preset`/`--pixel-scale`) forces `--ss 1`. |
+| `render` | Single PNG. `--line`/`--ink` gated on the *effective* style `toon-advanced` (`--style` flag or a readable model `STYLE` constant; warn, don't hard-disable, when neither is set — `specs/01` §10.3). `--preset dark-fantasy` shows the implied values and a note that explicit flags override them. Pixel path (`--preset`/`--pixel-scale`) forces `--ss 1`. |
 | `photo` | CPU presentation PNG. `--zoom` clamped ≥ 0.01, `--fov` clamped 2..120. Defaults 960x720, yaw 35, pitch −18, fov 26, zoom 1, samples 48. |
 | `turntable` | GIF. Defaults 480x480, 24 samples, 36 frames (2..240), 4 s. |
 | `vary` | Requires `--set` (repeatable). Knob editor offers `NAME=A,B,C` and `NAME=LOW..HIGH`; live variant counter must stay ≤ 48 and warn at the cap. Exit 1 if any variant fails. Naming a knob the script never calls is an error. |
@@ -201,11 +208,11 @@ Every control carries: `value`, `source` ∈ `user | default | system1`, `locked
 | `showcase` | Exactly two positionals: actor then scene. `--pixel-scale` 1..8, default 3. |
 | `uv` | Writes the layout PNG and prints a quality report; exit 1 unless `ok`. Texture size 64..=8192, mesh ≤ 500 000 triangles. |
 | `bake` | Directory output. Requires `fn build_high()` for the normal map (show as a pre-flight hint). `--maps` ⊆ `color,ao,normal`; `--ao-in-color` needs both `color` and `ao`. Size ≤ 4096. Outputs `<stem>_baked.glb/.html`, `_color/_ao/_normal/_uv.png`, `_bake.json`. Exit 1 unless UV `ok`. |
-| `eval` | Expression box; no imports available; `--out` must be `.glb`/`.obj`/`.stl`; `--png` optional; 300 s limit. |
+| `eval` | Expression box (a free-Rhai `text` positional — submission **always** requires the untrusted confirmation, `specs/07` §4); no imports available; `--out` must be `.glb`/`.obj`/`.stl`; `--png` optional; 300 s limit. |
 | `skin` | `--out` must end in `.glb`; never runs `build()`; ≤ 32 clips; 300 s limit. |
 | `compare` | Two report pickers. Pre-flight: both reports must carry `quality.schema == 2`; reads only the `quality` object; exit 1 unless `ok`. Show "allow-change/allow-removal" as part-name list editors. |
-| `critic` | Two PNG pickers (reference, candidate) — **comparison only, never generation**. `--view` labels the view (default `front`); `--landmarks` takes a JSON file with `reference`/`candidate` arrays of normalized 0..1 2D points. Always exits 0; findings come from stdout JSON. |
-| `run` | Subcommand selector `init \| candidate \| accept \| reject \| status \| finish \| studio`, a run directory, an optional argument; `--change`/`--remove` list editors. `candidate` exits 1 unless `result.ok`. Imported modules are not snapshotted; the static Studio's orbit viewer needs a Three.js CDN. |
+| `critic` | Two PNG pickers (reference, candidate) — **comparison only, never generation**. `--view` labels the view (default `front`; any label string is accepted by GeoMeshy, the control plane offers the six named views + a free-text label of at most 64 chars); `--landmarks` takes a JSON file whose `reference`/`candidate` values are **objects** mapping a landmark name to a normalized 0..1 `[x, y]` pair, with identical key sets and both present (an array is rejected with `landmarks must be objects`, exit 2 — `[VF §11.3]`; the frozen `[CAP]` tooltip already states this). The landmark picker validates the object shape and offers the smoke fixture `{"reference":{"chin":[0.5,0.9]},"candidate":{"chin":[0.5,0.91]}}`. Findings come from stdout JSON: `view`, `metrics{iou, missing_fraction, extra_fraction}`, `landmarks{name: distance}`, `issues[]`, `requires_visual_review` (`[VF §11.3]`, `crates/geomeshy-validation/src/critic.rs`). |
+| `run` | Subcommand selector `init \| candidate \| accept \| reject \| status \| finish \| studio`, a run directory (`dir` positional), an optional argument — a `file` positional for `init`/`candidate` (plan/model file), a free-text `text` positional for `accept`/`reject` (evidence, never executed by GeoMeshy), none for `status`/`finish`/`studio`; `--change`/`--remove` list editors. `candidate` exits 1 unless `result.ok`. Imported modules are not snapshotted; the static Studio's orbit viewer needs a Three.js CDN. |
 | `tools` | Read-only discovery panel: render `categories[]`, `matches[]`, `category_total`, `match_total`, `truncated`, `guides[]`, `cli[]` from stdout JSON `[TOOLS]`. Show the 6-category / 24-match cap and a "narrow your query" hint when `truncated` is true. Never executes a model. |
 | `api` | Read-only text panel of exact signatures; warn that unfiltered output is ~500 signature lines. |
 | `mcp` | `--workspace` required picker; `--allow-build` switch with an explicit warning: the MCP server is **not a sandbox** and without the flag exactly four read-only tools exist, with eight more behind it `[VF §4]`. |
@@ -213,9 +220,12 @@ Every control carries: `value`, `source` ∈ `user | default | system1`, `locked
 ## 7. Image input — three routes, never "image → 3D" for core GeoMeshy
 
 Verified boundary: the core CLI has **no image-to-3D path**; `load_model` reads only
-`.geo`/`.rhai`, and the Rhai engine has no file/network/process access `[VF §6]`.
-Image files are accepted only by `critic` (comparing two already-rendered PNGs) and
-`beauty` (rendering an existing GLB) `[VF §6]`.
+`.geo`/`.rhai`, and the Rhai engine gives the model no file/network/process access of
+its own `[VF §6]` (imports are **not** contained — `specs/07` §4). PNG image files are
+job inputs only for `critic` (comparing two already-rendered PNGs). `beauty` renders an
+existing **model** — `.geo`, `.rhai` **or** `.glb` (`main.rs:592-603`; a `.glb` is a mesh
+container, not an image) — and `[CAP] commands[beauty].accepts_image_input` is `false`;
+the UI must never present it as an image-input command.
 
 ### 7.1 Labeling contract (UI text must match)
 
@@ -231,10 +241,7 @@ Image files are accepted only by `critic` (comparing two already-rendered PNGs) 
 
 - **Not reachable from any `geomeshy` subcommand or MCP tool** `[IDX]`. The control plane
   treats it as a separate, optional adapter.
-- Availability detection: `NEURAL_LAB_PYTHON` / `SF3D_PYTHON` env vars (absolute path to a
-  python **outside** the GeoMeshy clone) plus an optional probe
-  `["<python>", "-c", "import torch"]` with `expectExitCodes: [0]`. When absent the route
-  renders **disabled with the setup steps**, never hidden and never auto-installed.
+- Keep the route visible but disabled. `NEURAL_LAB_PYTHON` / `SF3D_PYTHON` indicate interpreter configuration only; they do not authorize a probe or enable execution. The runner contract must be verified before this route can run.
 - The control plane must **not** create a venv, download weights, or write anything into
   the GeoMeshy clone (protected path, `specs/01` §11). Outputs go to an app-owned or
   user-writable root via explicit output arguments.
@@ -282,10 +289,12 @@ claimed by a future `+ Add Tool` adapter.
   function_count`), 403 functions with `signatures`, `notes`, `examples`, `options[]`,
   and 1723 options each rendered as documentation with `type` shown literally as
   `"unknown (GeoMeshy does not print option types)"` and `default` as
-  `"not stated by GeoMeshy"`. The preamble (`script_api.preamble`, 5 lines: metres, Y up,
-  front +Z, degrees; points; colours; `fn build()` shape; integer division; function
-  scoping) is shown at the top of the browser because it is the cheapest way to stop
-  wrong generated code.
+  `"not stated by GeoMeshy"` (script **options**; script functions use `type: "function"`
+  and `default: "n/a (called from script code)"` — `specs/06` §2.2). The preamble
+  (`script_api.preamble`, **6** lines: metres, Y up, front +Z, degrees; points; colours;
+  `fn build()` return shape; mesh-method chaining; integer division; function scoping) is
+  shown at the top of the browser because it is the cheapest way to stop wrong generated
+  code.
 - **`.geo` helper**: statements, shapes (`box` w h d; `roundbox` w h d radius; `sphere`
   radius segments rings; `cylinder`/`cone` radius height segments; `capsule` radius
   total_height segments rings; `torus` major tube segments sides), the part-line grammar
@@ -296,7 +305,7 @@ claimed by a future `+ Add Tool` adapter.
   the "read at top level, `global::NAME` inside functions" rule, the import rule (resolves
   from the importing file's own directory; imported constants must be `export const`) and
   the `vary("name", default)` rule `[CAP model]`.
-- **Limits panel**: the 16 `limits` entries rendered verbatim (900 s model load, 300 s
+- **Limits panel**: the 16 `limits` entries rendered verbatim (900 s model load **and the list of commands it applies to** — `model_load_time_limit_applies_to`: build, bake, uv, render, look, photo, turntable, vary, showcase, beauty, run candidate; 300 s
   eval/skin, 180 s MCP preview, 256 Rhai call levels, 500 000 UV triangles, UV size
   64..8192, bake size ≤ 4096, bake rays 1..1024, bake samples 1..4, render size 16..8192,
   48 vary variants, compare ratio default 0.6, compare schema 2, MCP protocol
@@ -337,6 +346,4 @@ claimed by a future `+ Add Tool` adapter.
 8. Every image affordance carries the §7.1 wording; no screen describes core GeoMeshy as
    image-to-3D; route A is visibly disabled with setup steps when undetected.
 9. No script option is rendered as an input control.
-10. `vary` blocks submission above 48 variants; `render` disables `--line`/`--ink`
-    unless `--style toon-advanced`; `bake` blocks `--ao-in-color` unless both `color`
-    and `ao` are selected.
+10. `vary` blocks submission above 48 variants; `render` gates `--line`/`--ink` on the effective style `toon-advanced` (flag or readable model `STYLE` constant — warns instead of hard-disabling when neither is set, `specs/01` §10.3); `bake` blocks `--ao-in-color` unless both `color` and `ao` are selected.

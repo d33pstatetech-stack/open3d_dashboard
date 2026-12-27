@@ -1,7 +1,7 @@
 ﻿---
 description: Backend builder for 3d-control-plane. Implements the Node/TypeScript server: capabilities schema loading, tool adapter registry, safe argv-array runner with SSE streaming and cancel, file browser with allowlisted roots and realpath containment, LLM harness, System 1 adapter, MCP/skills registry and opencode.jsonc export.
 mode: subagent
-model: console-nvidia/moonshotai/kimi-k3.1-pro
+model: console-groq/openai/gpt-oss-120b
 permissions:
   - action: edit
     resource: "server/**"

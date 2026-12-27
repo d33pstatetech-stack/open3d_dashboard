@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Job planning: validation + path resolution + argv construction.
  * `planJob` performs no side effects and never spawns; the argv-preview endpoint
  * and job creation both call it, so the preview equals what would be spawned
@@ -6,6 +6,7 @@
  */
 import path from "node:path";
 import { readFile, stat } from "node:fs/promises";
+import { readFileSync } from "node:fs";
 import type { CapabilitiesDocument, CapabilityCommand, CapabilityParameter } from "../contract.js";
 import type { StoredAdapter } from "../adapters/types.js";
 import { argvDisplay, buildArgv, type ArgvFlag } from "../adapters/argv.js";
@@ -13,6 +14,7 @@ import type { ServerEnv } from "../config/env.js";
 import type { RootsStore, StoredRoot } from "../files/roots.js";
 import { ApiError } from "../http/errors.js";
 import { resolveInRoot } from "../security/paths.js";
+import { scanImports } from "../security/imports.js";
 import type { ProtectedSet } from "../security/protected.js";
 import type { SessionTrust } from "../security/trust.js";
 import { asRecord, asNumber, asString } from "../util/objects.js";
@@ -507,20 +509,16 @@ export async function planJob(request: unknown, ctx: PlanContext): Promise<JobPl
 
   // ------------------------------------------------------------- untrusted
   const untrusted: JobPlan["untrusted"] = [];
-  for (const [index, positional] of positionals.entries()) {
+  for (const positional of positionals) {
     if (positional.text) continue;
     const ext = path.extname(positional.path).toLowerCase();
-    if (!SCRIPT_EXTS.includes(ext)) continue;
-    const root = positional.root_id !== null ? ctx.roots.get(positional.root_id) : undefined;
-    const appOwned = root?.app_owned === true;
-    if (ctx.trust.has(positional.path) || appOwned) continue;
+    if (!SCRIPT_EXTS.includes(ext) || ctx.trust.has(positional.path)) continue;
     untrusted.push({
       path: positional.path,
       root_id: positional.root_id,
       rel: positional.rel,
       origin: "pre-existing",
     });
-    void index;
   }
   if (command.command === "eval") {
     untrusted.push({
@@ -534,15 +532,53 @@ export async function planJob(request: unknown, ctx: PlanContext): Promise<JobPl
     untrusted.push({ path: positionals[0]?.path ?? "", root_id: positionals[0]?.root_id ?? null, rel: positionals[0]?.rel ?? null, origin: "run-directory" });
   }
   const requiresConfirmation = untrusted.length > 0 && !PARAM_ONLY_COMMANDS.includes(command.command);
-  if (requiresConfirmation && body.confirm_untrusted !== true) {
+
+  // ------------------------------------------------------------ import scan
+  // GeoMeshy does not contain imports (SP-03): the Rhai module resolver accepts
+  // `..` and absolute specifiers, so an import can run a file outside every
+  // allowlisted root. Scan the model and every transitively imported .rhai
+  // before the job is allowed to spawn.
+  const importViolations: Array<{ code: string; message: string }> = [];
+  const rootRefs = ctx.roots.rootRefs();
+  const insideAnyRoot = (candidate: string): boolean => {
+    const resolved = path.resolve(candidate);
+    return rootRefs.some((ref) => {
+      const base = path.resolve(ref.realpath || ref.path);
+      return resolved === base || resolved.startsWith(base + path.sep);
+    });
+  };
+  for (const positional of positionals) {
+    if (positional.text) continue;
+    if (!/\.rhai$/i.test(positional.path)) continue;
+    const scan = scanImports(
+      positional.path,
+      (file) => {
+        try {
+          return readFileSync(file, "utf8");
+        } catch {
+          return null;
+        }
+      },
+      insideAnyRoot,
+    );
+    for (const violation of scan.violations) {
+      importViolations.push({ code: violation.code, message: violation.message });
+    }
+  }
+  if (importViolations.length > 0) {
+    throw new ApiError("validation_failed", "the model imports a file that GeoMeshy would load from outside the model directory", {
+      violations: importViolations.map((v) => ({ param_id: "positionals", code: v.code, message: v.message })),
+      reason: "import_containment",
+    });
+  }
+  if (requiresConfirmation && !ctx.preview && body.confirm_untrusted !== true) {
     throw new ApiError(
       "untrusted_script_confirmation_required",
       "this job would execute script content that this app did not create in this session",
       {
         files: untrusted.map((entry) => ({ root_id: entry.root_id, rel: entry.rel, origin: entry.origin })),
         constraints: [
-          "The Rhai engine is sandboxed: no file, network or process access.",
-          "Imports resolve only inside the model's own directory.",
+          "The static Rhai import check is not process isolation and cannot guarantee filesystem containment. Run only scripts and dependencies you trust.",
           "The model aborts after 900 seconds.",
           ".geo files bypass the Rhai engine entirely.",
         ],
@@ -562,7 +598,7 @@ export async function planJob(request: unknown, ctx: PlanContext): Promise<JobPl
       continue;
     }
     if (resolvedParam.values === null || resolvedParam.values.length === 0) continue;
-    flags.push({ flag: resolvedParam.flag, values: resolvedParam.values });
+    flags.push({ flag: resolvedParam.flag, values: resolvedParam.values, repeatable: resolvedParam.repeatable });
   }
 
   const binaryPath =

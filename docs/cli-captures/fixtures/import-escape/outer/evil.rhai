@@ -1,1 +1,1 @@
-﻿export const MARK = "escaped-outside-model-dir";
+export const MARK = "escaped-outside-model-dir";

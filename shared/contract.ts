@@ -666,7 +666,7 @@ export interface McpServerEntry {
   timeout?: McpTimeout;
   builtin?: boolean;
   placeholder?: boolean;
-  notes?: string;
+  notes?: string[];
   last_test?: HealthResult | null;
 }
 

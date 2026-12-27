@@ -4,15 +4,26 @@
 // `dist/shared/contract.js`.
 import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
 
+// npm may hoist the workspace dependencies to the repository root, so resolve
+// typescript from this file instead of assuming server/node_modules.
+const require = createRequire(import.meta.url);
+let tscPath;
+try {
+  tscPath = require.resolve("typescript/bin/tsc");
+} catch {
+  tscPath = join(root, "node_modules", "typescript", "bin", "tsc");
+}
+
 const tsc = spawnSync(
   process.execPath,
-  [join(root, "node_modules", "typescript", "bin", "tsc"), "-p", join(root, "tsconfig.json")],
+  [tscPath, "-p", join(root, "tsconfig.json")],
   { cwd: root, stdio: "inherit", shell: false },
 );
 if (tsc.status !== 0) {

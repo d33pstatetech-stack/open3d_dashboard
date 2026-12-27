@@ -1,14 +1,14 @@
-/**
+﻿/**
  * Build-time bridge to the frozen inputs of this repository.
  *
  * Two separate concerns, deliberately split so a production bundle never carries
  * the 4 MB capabilities document:
  *
- *  1. `virtual:local-fixtures` — always resolves. It exposes the app glossary overlay
+ *  1. `virtual:local-fixtures` â€” always resolves. It exposes the app glossary overlay
  *     (`config/glossary-overlay.json`, owned by spec-architect) because no API endpoint
  *     serves it; adding a term to the overlay therefore needs no change under `web/`.
  *  2. `capabilities`, `capabilitiesEtag` and `artifacts` on the same module, plus
- *     `virtual:local-fixtures/script-api` — populated only when mock mode is enabled
+ *     `virtual:local-fixtures/script-api` â€” populated only when mock mode is enabled
  *     (`VITE_API_MOCK=1`, or vitest). They read `docs/geomeshy-capabilities.json` and the
  *     captured CLI artifacts **read-only**, so the in-browser mock answers with the real
  *     frozen data instead of a hand-written fixture. With mock mode off every one of
@@ -31,6 +31,8 @@ const CAPTURES_DIR = path.join(projectRoot, 'docs', 'cli-captures', 'cli');
 
 export const FIXTURE_MODULE_IDS = {
   root: 'virtual:local-fixtures',
+  guide: 'virtual:local-fixtures/guide',
+  board: 'virtual:local-fixtures/board',
   scriptApi: 'virtual:local-fixtures/script-api',
 } as const;
 
@@ -78,10 +80,10 @@ function readOverlay(): unknown[] {
   const candidate = Array.isArray(parsed)
     ? parsed
     : parsed && typeof parsed === 'object'
-      ? (parsed as { entries?: unknown }).entries
+      ? ((parsed as { terms?: unknown; entries?: unknown }).terms ?? (parsed as { entries?: unknown }).entries)
       : null;
   if (!Array.isArray(candidate)) {
-    throw new Error(`${OVERLAY_PATH} must be an array of glossary entries (or { "entries": [...] }).`);
+    throw new Error(`${OVERLAY_PATH} must be an array of glossary entries (or an object with "terms" or "entries").`);
   }
   return candidate;
 }
@@ -125,6 +127,11 @@ export function localFixturesPlugin(options: LocalFixturesOptions): Plugin {
       if (!id.startsWith(RESOLVED_PREFIX)) return null;
       const moduleId = id.slice(RESOLVED_PREFIX.length);
 
+      if (moduleId === FIXTURE_MODULE_IDS.guide || moduleId === FIXTURE_MODULE_IDS.board) {
+        const file = path.join(projectRoot, moduleId === FIXTURE_MODULE_IDS.guide ? 'specs/02-geomeshy-gui.md' : 'KANBAN.md');
+        this.addWatchFile(file);
+        return `export default ${JSON.stringify(fs.readFileSync(file, 'utf8'))};`;
+      }
       if (moduleId === FIXTURE_MODULE_IDS.root) {
         this.addWatchFile(OVERLAY_PATH);
         const overlay = JSON.stringify(readOverlay());
@@ -139,7 +146,7 @@ export function localFixturesPlugin(options: LocalFixturesOptions): Plugin {
         }
         const { document, etag, bytes } = capabilities();
         this.addWatchFile(CAPABILITIES_PATH);
-        this.addWatchFile(CAPTURES_DIR);
+        for (const rel of CAPTURE_FILES) { const file = path.join(CAPTURES_DIR, rel); if (fs.existsSync(file)) this.addWatchFile(file); }
         const { script_api: _omitted, ...core } = document;
         return (
           `export const glossaryOverlay = ${overlay};\n` +

@@ -20,7 +20,7 @@ request → validate (§10 of specs/01) → resolve positionals/out (§11) → b
 | --- | --- |
 | API | `child_process.spawn(binaryPath, args, {shell:false, cwd, env, stdio:["ignore","pipe","pipe"], windowsHide:true, detached: process.platform !== "win32"})` |
 | `cwd` | A writable-or-readable allowlisted root (`cwd_root_id`, default = the root of the first positional). Never the GeoMeshy clone. |
-| env | Allowlist only (`specs/01` §14). LLM/System 1 secrets are never present. |
+| env | Allowlist only (`specs/01` §14). LLM/System 1 secrets are never present. `TMPDIR`/`TEMP`/`TMP` are set to `.3dcp/tmp/<job-id>/` (not passed through); that directory is deleted in the kill sequence (`specs/01` §14, §15). |
 | stdin | `"ignore"` — GeoMeshy never reads stdin in these commands. |
 | Concurrency | `CONTROL_PLANE_MAX_JOBS` (default 2); extras queue FIFO. |
 | Timeout | Per-command table (`specs/01` §12); on expiry → kill sequence → `timed_out`. |
@@ -33,12 +33,15 @@ Exit code decides `failure_kind`; stderr and the written report decide `details`
 
 | Signal | `failure_kind` | `details` |
 | --- | --- | --- |
-| exit 0 | – (`succeeded`) | `warnings[]` from stderr lines that look like warnings |
-| exit 1 | `check_failed` | `failed_checks: [{name, value, range, ok:false}]` parsed from the written `<stem>.json` reports, plus `stderr_tail` |
+| exit 0 | – (`succeeded`) | `warnings[]` from stderr lines that look like warnings; plus `help_output_suspected` when stdout equals the frozen HELP text and no artifacts were written (`main.rs:791-794`; `[VF §11.2]`) |
+| exit 1 + `<stem>.json` report with at least 1 failing check | `check_failed` | `failed_checks: [{name, value, range, ok:false}]` parsed from the written `<stem>.json` reports, plus `stderr_tail`; artifacts are still written `[VF §1]` |
+| exit 1, no failing-check report (model load / IO, e.g. a missing model file `[VF §10]`; `vary` partial failure) | `model_error` | `error_line` (first `error:` line on stderr, else null), `stderr_tail` |
+| exit 1, no report and no `error:` line | `unknown` | `exit_code`, `stderr_tail` |
 | exit 2 + `error: unknown command …` | `usage_error` | `error_line`, `code: "unknown_command"` |
 | exit 2 + `error: unknown option --<flag>` | `usage_error` | `error_line`, `code: "unknown_option"`, `flag`, and a **schema-drift warning** on the job (the flag came from `[CAP]`, so the binary is not the captured commit) |
 | exit 2 + `error: tools: use --query TEXT` | `usage_error` | `code: "positional_not_allowed"` |
-| exit 2 + any other `error: <msg>` | `usage_error` | `error_line` |
+| exit 2 + `error: vary: no variant could be built` (every variant failed — a build failure, `main.rs:562-563`) | `model_error` | `error_line` |
+| exit 2 + any other `error: <msg>` (incl. `critic` IO errors: `masks must share a resolution`, `landmarks must be objects`, `provide both landmark sets`) | `model_error` | `error_line`, `stderr_tail` |
 | other non-zero | `unknown` | `exit_code`, `stderr_tail` |
 | spawn error (`ENOENT`, `EACCES`) | `spawn_failed` | `errno`, `path` |
 | timeout | `timeout` | `timeout_ms`, `stderr_tail` |
@@ -49,9 +52,15 @@ Verified anchors: unknown option rejection and the `tools` positional rejection 
 captured in `[PROBES]`; `error: <msg>` + exit 2 and exit 1 with artifacts still written
 are in `[VF §1]`.
 
-**UNVERIFIED**: the exact wording of Rhai runtime errors and of `run`/`critic`/`compare`
-stdout JSON field names. The runner therefore stores the raw stderr and raw stdout text
-alongside any parsed JSON and never rewrites a message it did not recognise.
+**UNVERIFIED**: the exact wording of Rhai runtime errors and of the `run` stdout JSON
+field names beyond the verified top-level shapes (`compare` keys are verified —
+`[VF §10]`; `critic` top-level keys are verified — `[VF §11.3]`,
+`crates/geomeshy-validation/src/critic.rs:21-40,88-118`). The runner stores the raw
+stderr and raw stdout text alongside any parsed JSON and never rewrites a message it did
+not recognise. **Verification step:** on the Linux box capture one failed build (Rhai
+runtime-error wording), one `run init|candidate|accept` sequence and one `critic`
+invocation into `docs/cli-captures/` and diff them against the parser expectations
+before this note is resolved.
 
 ### 1.4 Structured result capture
 
@@ -71,6 +80,11 @@ keys from `[IDX]`.
 - Directory outputs (`build`, `bake`): poll every 500 ms, emit `artifact` for every new
   or changed file (size or mtime change), cap 500 artifacts per job.
 - File outputs: emit one `artifact` when the file appears and again if it changes.
+- **Transient-file rule:** ignore names matching `.write-*`, `.lock` and `*.tmp` —
+  GeoMeshy writes reports atomically through a `.write-<pid>-<nonce>` temp file in the
+  same directory (`workflow/lib.rs:251-258`) and run directories contain `.lock`
+  (`workflow/run.rs:66`). Re-stat a candidate immediately before hashing and skip it if
+  it changed or disappeared (no mid-rename hashing). Unit-tested with a transient file.
 - `sha256` is computed for artifacts ≤ 32 MiB; larger files report `sha256: null`.
 - Nothing outside the resolved out path is scanned. The scan never writes.
 
@@ -91,8 +105,10 @@ stdout/stderr are line-split and streamed immediately; each stream is appended t
 
 Protocol version `2025-06-18`. All file arguments are workspace-relative with no parent
 traversal. `preview_model` size defaults to 420 and is clamped to 128..1024 with 1..8
-views; `preview_model` limit is 180 s. `bake_model` size defaults to 1024 and its schema
-maximum of 4096 is **not enforced in code**. Preview/build/bake replies move a base64 PNG
+views; `preview_model` limit is 180 s. `bake_model` size defaults to 1024; the MCP schema
+declares maximum 4096 and the MCP argument layer does not clamp it, **but the baker itself
+rejects sizes over 4096** (`bake/lib.rs:262-264`: `bake: size must be at most 4096`), so
+an oversized size fails at bake time. Preview/build/bake replies move a base64 PNG
 into an MCP image block. `api_reference` with an empty query returns roughly 10k tokens.
 The server is **not a sandbox** `[VF §4]`.
 
@@ -109,8 +125,12 @@ The server is **not a sandbox** `[VF §4]`.
 - Every tool call's arguments are forwarded as JSON; the bridge performs its own
   workspace-relative path check before forwarding, so a `../` argument is rejected with
   `400 bad_request` even though GeoMeshy would also refuse it.
-- Image blocks are converted to data URLs (or stored under `.3dcp/mcp/<session>/` and
-  served by an endpoint) and rendered by the ordinary image previewer.
+- Image blocks are persisted under `.3dcp/uploads/images/` through the image store and
+  referenced by the `image_id` returned in the call result
+  (`{type:"image", mime_type, image_id}`); they are served by the existing
+  `GET /api/images/:imageId/raw` and rendered by the ordinary image previewer. No
+  separate `.3dcp/mcp/` store and no new endpoint is added; the stored record's
+  `original_name` notes the MCP session origin (`specs/01` §8.5, §15).
 - Session lifecycle: `POST` create → `POST` call → `DELETE` close; a cancel request
   terminates the child with the §9.4 kill sequence. **UNVERIFIED**: whether GeoMeshy's
   MCP server honours MCP cancellation notifications — verify by sending
@@ -151,8 +171,11 @@ is never returned by any endpoint, never logged, never written into a job record
 never present in a child process env. `GET /api/llm/config` returns `key_present` and
 `key_source` only.
 
-Prompts and completions are logged **only** when `CONTROL_PLANE_LOG_LEVEL=debug`, and
-never include key material.
+Prompt/completion logging (one definition, `specs/07` §9): at `CONTROL_PLANE_LOG_LEVEL=debug`
+the server logs provider request/response **shapes** and a SHA-256 **hash** of each
+prompt — never the full text, never key material. Full prompt/completion text logging is
+behind the separate opt-in `CONTROL_PLANE_LOG_PROMPTS=1` (default off; `specs/01` §14) and
+is the only way full text reaches a log.
 
 ### 3.2 Drafting `.geo` / `.rhai` from a description
 
@@ -218,6 +241,11 @@ Budgets (frozen defaults): `max_iterations` 8 (request may lower), `max_wall_ms`
 1 800 000, `max_tokens` per call from config, one `build` job at a time. Cancel stops the
 loop after the current job is cancelled.
 
+The session is created with `confirm_untrusted: true` (`specs/01` §8.6) — the single
+acknowledgement covering every LLM-drafted file the session writes and executes
+(`specs/07` §4); per-iteration builds inherit it and never re-prompt. Each written file
+is recorded with origin `llm-drafted` in the origin ledger (`specs/01` §15).
+
 Every file write goes through the file API; every GeoMeshy call goes through the job
 runner; the harness itself spawns nothing.
 
@@ -232,7 +260,8 @@ the report JSON when present, and the model source (read through the file API, c
 Proposal shape: `{title, detail, patch?:{root_id, rel, content}, argv_hint?:string[]}`.
 A `patch` is **never applied automatically** — the UI shows a diff and requires an
 explicit apply, which goes through `POST /api/files/write` with `overwrite: true` and
-`confirm_untrusted: true`.
+`confirm_overwrite: true` (`specs/01` §8.4). `confirm_overwrite` acknowledges replacing
+an existing file; it is unrelated to the execution confirmation (`specs/07` §4).
 
 Verified failure vocabulary the diagnosis may use: `error: unknown command …` /
 `error: unknown option --<name>` / `error: tools: use --query TEXT` (exit 2) `[PROBES]`;
@@ -356,8 +385,10 @@ locked (`reason: "locked"`); any parameter whose current `source` is `user`
 ## 5. Acceptance criteria (harness and System 1)
 
 1. A mocked-runner integration test proves: argv equals the argv preview, exit 0/1/2 map
-   to `succeeded`/`check_failed`/`usage_error`, artifacts are still reported for exit 1,
-   and a `unknown option` stderr line raises the schema-drift warning.
+   per `specs/01` §9.1 (`check_failed` only with a failing report; `model_error` for
+   report-less exit 1 and for non-usage exit 2; `usage_error` for the known usage
+   patterns), artifacts are still reported for exit 1, and a `unknown option` stderr
+   line raises the schema-drift warning.
 2. Cancel on Linux leaves no descendant process (verified with a stub binary that spawns
    a child); the Windows path uses `taskkill /T /F` and is marked **UNVERIFIED** until a
    Windows geomeshy binary exists.
@@ -382,3 +413,6 @@ locked (`reason: "locked"`); any parameter whose current `source` is `user`
     `fallback_used: true` and a `warnings[]` code — never an error, never a hang.
 11. No LLM or System 1 key appears in any API response, job record, log line, or child
     process env (grep-based test in `specs/07`).
+12. The pre-spawn import scan rejects a model importing `"../sibling"` (and an absolute
+    import) with `422 validation_failed` / `details.imports[]`, and nothing spawns; a
+    Linux smoke test covers `import "../sibling"` (`specs/07` §4, §10.4).

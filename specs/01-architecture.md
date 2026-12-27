@@ -12,7 +12,7 @@ Citation keys used across all specs:
 | `[CAP]` | `docs/geomeshy-capabilities.json` (frozen capability schema, `schema_version 1.0.0`) |
 | `[IDX]` | `docs/geomeshy-md-index.md` |
 | `[HELP]` | `docs/cli-captures/cli/help.txt` (captured `geomeshy --help`) |
-| `[PROBES]` | `docs/cli-captures/cli/probes.txt` |
+| `[PROBES]` | `docs/cli-captures/cli/probes.txt` (first pass; its report-keys JSON is truncated at line 83 — use `[SMOKE]`/`[BAD]` for the full report shape) and `docs/cli-captures/probes.txt` (complete second pass: `build`/`look` stdout, `compare`/`uv` JSON, `tools` JSON keys, MCP handshake, exit codes). The frozen `[CAP] generated_from.captures.probes` should point at the complete file in the next `schema_version`. |
 | `[SMOKE]` / `[BAD]` | `docs/cli-captures/cli/smoke/robot.json` / `bad-out/bad.json` |
 | `[TOOLS]` | `docs/cli-captures/cli/tools-all.json`, `tools-bake.json` |
 | `[ENVLOG]` | `docs/environment-log.md` |
@@ -45,7 +45,7 @@ GeoMeshy `[VF §6]`, telemetry, cloud sync.
 | State/persistence | JSON files under an app-owned data dir (no database) | Single process, single user; jobs/registry/secrets are small and inspectable. No native addons. |
 | Validation | Hand-written validators driven by `[CAP]` + a frozen constraint table (§10) | A JSON-Schema library cannot express GeoMeshy's cross-field rules; the constraint table is explicit and testable. |
 | JSONC editing | `jsonc-parser` (`parse` + `modify` + `applyEdits`) | Export must preserve comments/formatting in an existing `opencode.jsonc`; never reserialize the whole file. |
-| Test | `vitest` (unit/integration), Playwright + Chromium (UI smoke, Linux only) | Playwright + Chromium already installed on the Linux box at `~/projects/pw-tools` `[ENVLOG]`. |
+| Test | `vitest` (unit/integration), Playwright + Chromium (UI smoke, Linux only) | Playwright + Chromium are installed and launch-verified on the Linux box (`npx playwright install chromium` → chromium-1260 + headless shell + ffmpeg; `pw-check` passed) `[ENVLOG]`. |
 | Process spawn | `node:child_process.spawn` with `shell: false` | Argv arrays only; no shell, no string interpolation `[VF §1]` grammar is `--name value` pairs. |
 
 Rejected: Rust/Axum (no Windows toolchain), Next.js (SSR + bundler weight for a
@@ -65,8 +65,8 @@ explicitly triggers one (image URL fetch, LLM call, System 1 call, MCP remote te
 | Default port | `4317` (`CONTROL_PLANE_PORT`) |
 | Dev | API on `4317`; Vite dev server on `5173` proxying `/api` → `http://127.0.0.1:4317` |
 | Production | `npm run build` then `node server/dist/index.js` serves `web/dist` from the same port |
-| Non-loopback | Refused at startup unless `CONTROL_PLANE_TOKEN` is set; then every `/api/*` request needs `Authorization: Bearer <token>` (SSE may pass `?token=`), and the UI shows a loud banner. Default and supported configuration is loopback. |
-| Timeouts | Server request timeout 30 s for non-SSE JSON routes; SSE streams are long-lived with a 15 s `ping`. |
+| Non-loopback | Startup requires `CONTROL_PLANE_HOST=127.0.0.1`. `CONTROL_PLANE_TOKEN` does not enable a different bind address. |
+| Timeouts | Per-route request timeouts (§12.1): 30 s for ordinary non-SSE JSON routes; `POST /api/llm/draft`, `/critique`, `/diagnose` use the LLM provider timeout (120 s default, 300 s cap); `POST /api/diagnostics/run` allows 60 s for sequential health re-probes. SSE streams are long-lived with a 15 s `ping`. |
 | Body limits | JSON ≤ 2 MiB; text write ≤ 1 MiB; upload ≤ 64 MiB per file (`CONTROL_PLANE_UPLOAD_MAX_BYTES`). |
 
 ## 4. Directory layout and ownership
@@ -75,20 +75,29 @@ explicitly triggers one (image URL fetch, LLM call, System 1 call, MCP remote te
 3d-control-plane/
   server/      backend-builder   Hono app: adapters, runner, files, llm, system1, mcp, security
   web/         frontend-builder  Vite + React + TS + Tailwind + three
-  shared/      both builders     frozen contract types only (no runtime logic, no deps)
+  shared/      orchestrator      frozen contract types only — `shared/contract.ts` mirrors §8 (no runtime logic, no deps)
   config/      spec-architect    .env.example, defaults, protected-paths
   docs/        spec-architect    frozen inputs (capabilities JSON, md index, verified facts, captures)
   specs/       spec-architect    this contract set
   kanban/      spec-architect    board.json (+ KANBAN.md at repo root)
-  reviews/     code-reviewer     findings only, read-only reviewer writes here
+  reviews/     orchestrator      read-only reviewer's findings are persisted here by the orchestrator
   tests/       qa-tester         unit, integration, security, ui-smoke
   tools/       (frozen)          capabilities generator; nobody modifies it
   .3dcp/       runtime, gitignored  app-owned state (see §15)
 ```
 
-Ownership rule: a subagent writes only inside its own directory plus `reviews/` for
-`code-reviewer`. `docs/`, `specs/`, `kanban/`, `KANBAN.md`, `config/` belong to
-`spec-architect`. Nothing in this project ever writes to the GeoMeshy clone
+Ownership rule: a subagent writes only inside its own directory. `docs/`, `specs/`,
+`kanban/`, `KANBAN.md`, `config/` belong to `spec-architect`; `config/.env.example`
+is delivered by GM-092 (spec-architect) only — the backend scaffold consumes it, it
+does not create it. `shared/contract.ts` is **orchestrator-owned**: it is the single
+frozen type surface mirroring §8, imported by both builders; a builder that needs a
+type change reports it to the orchestrator instead of editing the file or adding a
+parallel `shared/src/api.ts`. `reviews/` is written by the **orchestrator**, which
+persists the read-only `code-reviewer`'s findings there (the reviewer agent cannot
+write). The one exception to "own directory only" is remediation work: GM-080
+(backend), GM-081 (frontend) and GM-082 (specs/export) may edit the directories
+named by the findings they remediate (`tests/`, `server/src/mcp/`, `specs/`,
+`config/`). Nothing in this project ever writes to the GeoMeshy clone
 (`C:\Users\noobdenial\Documents\AI_Tools\OpenCode\GeoMeshy\GeoMeshy`, and
 `~/projects/geomeshy-src` on Linux) — see §11 protected paths.
 
@@ -104,9 +113,10 @@ Ownership rule: a subagent writes only inside its own directory plus `reviews/` 
 { "error": { "code": "unknown_parameter", "message": "…", "details": {}, "request_id": "req_01J…" } }
 ```
 
-- Frozen `error.code` set: `bad_request`, `validation_failed`, `unknown_command`,
-  `unknown_parameter`, `invalid_value`, `missing_positional`, `too_many_positionals`,
-  `not_found`, `conflict`, `no_writable_root`, `protected_path`, `path_outside_root`,
+- Frozen `error.code` set (33 codes; mirrors `ERROR_CODES` in `shared/contract.ts`):
+  `bad_request`, `validation_failed`, `unknown_command`, `unknown_parameter`,
+  `invalid_value`, `missing_positional`, `too_many_positionals`, `not_found`,
+  `conflict`, `no_writable_root`, `root_not_writable`, `protected_path`, `path_outside_root`,
   `symlink_escape`, `root_not_found`, `unsupported_media_type`, `payload_too_large`,
   `tool_unavailable`, `tool_disabled`, `invalid_capabilities`, `job_not_found`,
   `job_terminal`, `timeout`, `cancelled`, `spawn_failed`, `runner_error`,
@@ -114,9 +124,14 @@ Ownership rule: a subagent writes only inside its own directory plus `reviews/` 
   `llm_unconfigured`, `system1_unconfigured`, `export_blocked`, `internal_error`.
 - Lists: `{ "items": [ … ], "next_cursor": "opaque|null" }`; cursor is opaque and
   stable for the same query.
-- Mutating requests require `Content-Type: application/json` and an `Origin` header
-  equal to the app origin (`http://127.0.0.1:<port>` or `http://localhost:<port>`);
-  otherwise `403 bad_request` with `details.reason = "origin"`.
+- Mutating requests require an `Origin` header equal to an allowed origin
+  (`http://127.0.0.1:<port>` or `http://localhost:<port>`; in dev mode only,
+  `CONTROL_PLANE_DEV=1`, the Vite origins `http://localhost:5173` /
+  `http://127.0.0.1:5173` are also allowed). Content type depends on the route:
+  JSON-body mutations require `Content-Type: application/json`; the two upload
+  routes (`POST /api/files/upload`, `POST /api/images/upload`) require
+  `Content-Type: multipart/form-data`. A missing or foreign `Origin` → `403
+  bad_request` with `details.reason = "origin"` (`specs/07` §1).
 - `ETag`/`If-None-Match` on capabilities and capabilities-section responses
   (`304 Not Modified`).
 
@@ -186,20 +201,38 @@ A new adapter must provide **all** of: `id`, `displayName`, `capabilities`, `bin
 1. `id` unique, slug-valid, not a reserved word.
 2. `capabilities`: file must exist and be readable JSON, or URL must be `https://`
    (fetched once, cached under `.3dcp/cache/capabilities/`, sha256 pinned when
-   supplied). The document must satisfy the capabilities shape (§7.2) — required
-   top-level keys `schema_version`, `tool`, `tiers`, `commands`; each command needs
-   `id`, `command`, `positionals`, `parameters`; each parameter needs the twelve
-   required fields from `[CAP]` (`id`, `command`, `flag_or_var`, `type`, `default`,
+   supplied; the URL fetch obeys the outbound rules of `specs/07` §5). The document
+   must satisfy the capabilities shape (§7.2) — required top-level keys
+   `schema_version`, `tool`, `tiers`, `commands`; each command needs `id`, `command`,
+   `positionals`, `parameters`; each parameter needs the twelve required fields from
+   `[CAP]` (`id`, `command`, `flag_or_var`, `type`, `default`,
    `allowed_values_or_range`, `required`, `category`, `accepts_image_input`,
-   `source_md_files`, `mode_tier`, `tooltip{5 fields}`). Failure → `422 invalid_capabilities`
+   `source_md_files`, `mode_tier`, `tooltip{5 fields}`). Field validation: every
+   `commands[].command` matches `^[a-z][a-z0-9-]*$`; every `parameters[].flag_or_var`
+   matches `^--[a-z][a-z0-9-]*$` (or a documented env-var name for `environment`);
+   every `type` is one of the §10.2 validator types; every `positionals` block has
+   `min ≥ 0` and (`max` is `null` or `min ≤ max`). Failure → `422 invalid_capabilities`
    with `details.violations[]`.
 3. `binary`: exactly one of `name`/`path`; `path` must be absolute, exist and be
-   executable (checked by the health probe, not by stat alone).
-4. `health.argv` must be an array of strings, non-empty, no element starting with `-`
-   that is not in the adapter's declared flag set.
+   executable (checked by the health probe, not by stat alone). The resolved
+   executable's basename must not be a shell/interpreter (`sh`, `bash`, `dash`, `cmd`,
+   `powershell`, `pwsh`, `wsh`, `cscript`, case-insensitive, with or without `.exe`) —
+   otherwise `argsPrefix: ["-c", …]` would yield a shell despite `shell: false`.
+   `argsPrefix` may only contain literal argv tokens (no shell metacharacters, no
+   `--help`/`-h`).
+4. `health.argv` must be a non-empty array of strings; no element may be `--help`/`-h`
+   or a shell/interpreter token. The health probe runs (a) once at registration/enable,
+   (b) on demand via `POST /api/tools/:toolId/health`, and (c) during
+   `POST /api/diagnostics/run` — never on a timer.
 5. `outputRoots`: each path must be absolute, exist, pass realpath containment, and not
    be protected (§11). `writable` defaults to `false`.
-6. `preview` and `imageRoutes` must be subsets of the known enums.
+6. `preview` and `imageRoutes` must be subsets of the known enums. For every
+   `imageRoutes[].availability.probe.argv` and `imageRoutes[].run.argvTemplate`:
+   element 0 must be the adapter's resolved binary or the configured
+   `NEURAL_LAB_PYTHON`/`SF3D_PYTHON` (route A only); every other element must be a
+   literal token or a placeholder from the closed set `{image}`, `{out}`,
+   `{workspace}`, `{pipeline}`; no element may be `--help`/`-h` or an interpreter.
+   Placeholders are substituted at spawn time and validated against §10.
 7. `env.passThrough` must be a subset of the server's allowlist
    (`PATH`,`HOME`,`USERPROFILE`,`TMPDIR`,`TEMP`,`TMP`,`LANG`,`LC_ALL`,`SYSTEMROOT`,
    `COMSPEC`, plus adapter-declared tool vars such as `GEOMESHY_BROWSER`,
@@ -235,8 +268,9 @@ server exposes exactly four read-only tools `[VF §4]`.
 
 - `GET /api/tools/:toolId/capabilities` returns the document for that adapter.
 - `?sections=a,b,c` returns only those top-level keys plus a `meta` block; allowed
-  section names are exactly the top-level keys of `[CAP]`:
-  `schema_version`, `generated_by`, `generated_from`, `tool`, `tiers`,
+  section names are exactly the top-level keys of `[CAP]` — all 14, and a test asserts
+  every top-level key of the served document is an accepted section (`specs/07` §10.1):
+  `schema_version`, `generated_by`, `generated_from`, `tool`, `tiers`, `commands`,
   `environment`, `model`, `geo_language`, `script_api`, `glossary`,
   `gltf_html_safety`, `limits`, `help_text_sha_hint`.
 - `?command=<id>` (only with `sections=commands`) filters `commands` to one entry.
@@ -253,6 +287,8 @@ server exposes exactly four read-only tools `[VF §4]`.
 | Key | Type | Notes |
 | --- | --- | --- |
 | `schema_version` | string | `"1.0.0"` |
+| `generated_by` | string | the frozen generator (`tools/build-capabilities.mjs`) |
+| `generated_from` | object | `{geomeshy_commit, geomeshy_version, msrv, captures{help,api,tools,probes}, facts, repo_docs_used_for_snippets}` |
 | `tool` | object | `{id,name,binary,summary,invocation,core_accepts_image_input,image_boundary_note}` |
 | `tiers` | object | `fast`/`balanced` each `{description,commands[],parameters[]}`; `advanced` `{description,commands[],parameter_count}`. `parameters[]` are **deltas**: a control is visible at tier *T* when `rank(param.mode_tier) <= rank(T)`. |
 | `commands` | array (18) | `{id,command,title,summary,positionals{min,max,kind},mode_tier,accepts_image_input,image_input_note,outputs[],notes[],source_code,parameters[]}` |
@@ -263,7 +299,8 @@ server exposes exactly four read-only tools `[VF §4]`.
 | `script_api` | object | `preamble[]`, `category_count` (24), `function_count` (403), `option_count` (1723), `categories[]`, `note`, `functions[]`, `options[]` |
 | `glossary` | array (56) | `{id,term,aliases[],short_definition,plain_english,notes}` |
 | `gltf_html_safety` | object | `geomeshy_html_viewer` — CDN warning text source |
-| `limits` | object | 16 numeric/string limits (time limits, UV/bake bounds, MCP protocol, stack) |
+| `limits` | object | 16 numeric/string limits (time limits — including `model_load_time_limit_applies_to`, the list of commands the 900 s limit covers — UV/bake bounds, MCP protocol, stack) |
+| `help_text_sha_hint` | number | despite the name, **not** a hash: the character length of the captured HELP text at generation time (`3376`); a staleness canary for `docs/cli-captures/cli/help.txt` |
 
 Counts the backend must assert at startup and the QA suite must assert in tests:
 18 commands, 100 CLI parameters (15 fast / 44 balanced / 41 advanced), 1 environment
@@ -330,12 +367,11 @@ total, `tiers.advanced.parameter_count === 2167`.
 ```json
 {
   "command": "build",
-  "positionals": [ { "root_id": "root_…", "rel": "robot_arm/robot.geo" } ],
+  "positionals": [ { "kind": "file", "root_id": "root_…", "rel": "robot_arm/robot.geo" } ],
   "params": { "build.out": { "value": "outputs/robot" } },
   "timeout_ms": 960000,
   "cwd_root_id": "root_…",
-  "confirm_untrusted": false,
-  "origin": { "kind": "user" }
+  "confirm_untrusted": false
 }
 ```
 
@@ -343,18 +379,44 @@ Rules:
 - `params` keys are **parameter ids** from `[CAP]` (`"<command>.<flag>"`), never flag
   strings. Unknown id → `400 unknown_parameter`. Value for a `repeatable` parameter is
   an array; value for a `switch` parameter is `true` (absent/`false` = flag omitted).
-- `positionals` are root-relative refs, never raw paths. The server resolves and
-  canonicalizes them (§11) and emits absolute paths into argv.
+- `positionals` are a **typed union** matching `JobPositional` in `shared/contract.ts`:
+  `{kind:"file", root_id, rel}` | `{kind:"dir", root_id, rel}` | `{kind:"text", value}` |
+  `{kind:"choice", value}`. `file`/`dir` are root-relative refs (never raw paths) the
+  server resolves and canonicalizes (§11) into absolute argv paths; `text` is free text
+  (an `eval` Rhai expression, an `api` filter, `run` evidence); `choice` is one of a
+  command's fixed tokens (the `run` subcommand). Per-command positional slots and their
+  kinds come from `[CAP] commands[].positionals` (frozen table below); a positional of
+  the wrong kind for its slot → `422 validation_failed`.
 - Positional count must satisfy `commands[].positionals.min/max`; `max: null` means
   unbounded. `too_many_positionals` / `missing_positional` otherwise.
 - `params` values are validated by §10 before argv construction; any violation →
   `422 validation_failed` with `details.violations[{param_id,code,message}]`.
 - `timeout_ms` may only lower the per-command default; values above the hard cap are
   clamped and reported in `warnings`.
-- `confirm_untrusted` must be `true` when any positional or written input is a `.rhai`
-  or `.geo` file that the server did not create in this session and that is not inside
-  an app-owned workspace, or when a Python route is invoked (`specs/07` §6); otherwise
-  `409 untrusted_script_confirmation_required`.
+- `confirm_untrusted` is governed **exclusively** by the normative matrix in `specs/07`
+  §4 (file origins `app-written` / `uploaded` / `llm-drafted` / `pre-existing`, tracked
+  server-side). This section does not restate it. When confirmation is required and
+  absent → `409 untrusted_script_confirmation_required`.
+- Before any spawn, `.rhai` positionals (and every transitively imported `.rhai`) undergo
+  the mandatory pre-spawn import scan (`specs/07` §4); an import whose resolved path
+  contains a `..` segment or an absolute component → `422 validation_failed` with
+  `details.imports[]` (file, import specifier).
+
+Frozen per-command positional slots (from `[CAP] commands[].positionals`, verified
+against `crates/geomeshy-cli/src/main.rs`):
+
+| Command | Slots (in order) |
+| --- | --- |
+| `build` | `file` × 1..n (`.geo`/`.rhai` model files) |
+| `look`, `render`, `photo`, `turntable`, `vary`, `uv`, `bake`, `skin` | `file` × 1 |
+| `beauty` | `file` × 1 (`.geo`/`.rhai`/`.glb`) |
+| `showcase` | `file` × 2 (actor, scene) |
+| `eval` | `text` × 1 — a Rhai expression; **always** requires `confirm_untrusted` |
+| `compare` | `file` × 2 (`before.json`, `after.json`) |
+| `critic` | `file` × 2 (`reference.png`, `candidate.png`) |
+| `run` | `dir` × 1, then `choice` × 1 (`init\|candidate\|accept\|reject\|status\|finish\|studio`), then: `file` × 1 for `init`/`candidate` (plan/model file), `text` × 1 for `accept`/`reject` (evidence — never executed), none for `status`/`finish`/`studio` |
+| `tools`, `mcp` | none |
+| `api` | `text` × 0..n (filter substrings; the CLI joins them with single spaces) |
 
 `Job` (frozen):
 
@@ -365,21 +427,36 @@ Rules:
   "cwd": "/abs/workspace",
   "state": "running",
   "failure_kind": null,
-  "exit_code": null, "signal": null,
-  "created_at": "…", "started_at": "…", "ended_at": null, "duration_ms": null,
-  "timeout_ms": 960000, "pid": 4242,
-  "positionals": [ { "root_id": "root_…", "rel": "robot.geo", "path": "/abs/robot.geo" } ],
+  "exit_code": null, "signal": null, "pid": 4242,
+  "positionals": [ { "kind": "file", "root_id": "root_…", "rel": "robot.geo" } ],
   "params": { "build.out": { "value": "/abs/out", "source": "user|default|system1", "locked": false } },
-  "out": { "path": "/abs/out", "kind": "dir" },
+  "out": "/abs/out", "out_was_defaulted": false,
   "stdout_bytes": 0, "stderr_bytes": 0,
+  "truncated": { "stdout": false, "stderr": false },
   "artifacts": [ { "path": "/abs/out/robot.glb", "root_id": "root_…", "rel": "out/robot.glb", "kind": "glb", "bytes": 5960, "mtime": "…", "sha256": "…" } ],
   "warnings": [], "confirmed_untrusted": false,
-  "origin": { "kind": "user|llm|system1|route-a", "ref": null }
+  "origin": "pre-existing",
+  "created_at": "…", "started_at": "…", "ended_at": null, "duration_ms": null,
+  "timeout_ms": 960000
 }
 ```
 
-Artifact `kind` enum: `glb`, `obj`, `stl`, `html`, `png`, `gif`, `json`, `geo`, `rhai`,
-`log`, `txt`, `other`.
+`Job` field notes (one definition each; mirrors `shared/contract.ts` `Job`):
+`positionals` are the resolved `JobPositional` union (file/dir carry the resolved
+`path` alongside `root_id`/`rel`; text/choice carry `value`); `params` values are
+`{value, source, locked}` per parameter id (typed loosely as `Record<string, unknown>`
+in `shared/contract.ts`); `out` is the resolved absolute output path (string) or `null`
+for commands without `--out`, and `out_was_defaulted` is true when §10.4 computed it;
+`truncated` reports ring/log truncation per stream; `origin` is the `FileOrigin` of the
+job's primary script input (`app-written`, `uploaded`, `llm-drafted`, `pre-existing`,
+or `null` when the command executes no script input), recorded at submission from the
+server-side origin ledger (`specs/07` §4) — the submission channel (user, LLM session,
+System 1, route A) is implicit from the endpoint that created the job.
+
+Artifact `kind` (mirrors `JobArtifact` in `shared/contract.ts`): a `PreviewKind` —
+`glb`, `obj`, `stl`, `png`, `gif`, `html`, `json`, `geo`, `rhai` — or `other`.
+Text/log outputs are `other` artifacts; their full classification is available from the
+files API (`FileEntry.kind`, §8.4).
 
 ### 8.4 Files, roots, preview, download
 
@@ -389,13 +466,13 @@ Artifact `kind` enum: `glb`, `obj`, `stl`, `html`, `png`, `gif`, `json`, `geo`, 
 | POST | `/api/files/roots` | `{path,label?,tool_id?,writable?}` | `201 Root` |
 | PATCH | `/api/files/roots/:rootId` | `{label?,writable?}` | `Root` |
 | DELETE | `/api/files/roots/:rootId` | – | `204` (app-owned default roots → `409 conflict`) |
-| GET | `/api/files` | `?root_id=&path=&tool_id=&ext=&kind=&q=&since=&until=&sort=name\|mtime\|size&order=asc\|desc&limit=&cursor=` | `{items:[FileEntry], next_cursor, roots:[root_id…]}` — omitting `root_id` = **consolidated** cross-tool browser |
+| GET | `/api/files` | `?root_id=&path=&tool_id=&ext=&kind=&type=file\|dir&q=&content=&since=&until=&min_bytes=&max_bytes=&job_id=&checks=pass\|fail\|any&triangles_min=&triangles_max=&include_ignored=&sort=name\|mtime\|size\|triangles&order=asc\|desc&limit=&cursor=` | `{items:[FileEntry], next_cursor, roots:[root_id…]}` — omitting `root_id` = **consolidated** cross-tool browser; full filter semantics in `specs/03` §3 |
 | GET | `/api/files/tree` | `?root_id=&path=&depth=1..8` | `{root_id,path,children:[FileEntry]}` |
 | GET | `/api/files/stat` | `?root_id=&rel=` | `FileEntry` |
 | GET | `/api/files/preview` | `?root_id=&rel=` | `PreviewDescriptor` |
-| GET | `/api/files/raw` | `?root_id=&rel=&disposition=inline\|attachment&html_mode=sandbox\|network` | file bytes |
+| GET | `/api/files/raw` | `?root_id=&rel=&disposition=inline\|attachment` | file bytes; `kind: "html"` is always served as `attachment` with a `sandbox` + `default-src 'none'` CSP (`specs/03` §5.4) |
 | GET | `/api/files/text` | `?root_id=&rel=&max_bytes=` | `{text, truncated, bytes, encoding:"utf-8"}` |
-| POST | `/api/files/write` | `{root_id,rel,content,overwrite:false,confirm_untrusted?:true}` | `201 FileEntry` |
+| POST | `/api/files/write` | `{root_id,rel,content,overwrite:false,confirm_overwrite?:true}` | `201 FileEntry` — `confirm_overwrite: true` is required when `overwrite: true` (acknowledges replacing an existing file); missing → `409 conflict` with `details.reason = "confirm_overwrite_required"`. Unrelated to the execution confirmation (`specs/07` §4) |
 | POST | `/api/files/mkdir` | `{root_id,rel}` | `201 {root_id,rel,path}` |
 | POST | `/api/files/upload` | multipart `file`, `root_id`, `rel_dir`, `overwrite` | `201 FileEntry` |
 | DELETE | `/api/files/entry` | `?root_id=&rel=&recursive=false` | `204` |
@@ -404,20 +481,44 @@ Artifact `kind` enum: `glb`, `obj`, `stl`, `html`, `png`, `gif`, `json`, `geo`, 
 
 ```json
 { "root_id": "root_…", "tool_id": "geomeshy", "rel": "out/robot.glb", "path": "/abs/out/robot.glb",
-  "name": "robot.glb", "type": "file|dir", "kind": "glb", "ext": ".glb",
-  "bytes": 5960, "mtime": "…", "sha256": "…|null", "previewable": true, "writable": true }
+  "name": "robot.glb", "kind": "mesh", "preview_kind": "glb", "ext": ".glb",
+  "bytes": 5960, "mtime": "…", "sha256": "…|null", "previewable": true, "writable": true,
+  "job_id": "job_…|null", "symlink": false, "link_target": null, "meta_error": null }
 ```
 
-`PreviewDescriptor`:
+`FileKind` — the single file-classification vocabulary (mirrors `FileKind` in
+`shared/contract.ts`; used by `FileEntry.kind` and `PreviewDescriptor.kind`; SP-23):
+`mesh`, `image`, `gif`, `html`, `json`, `script`, `text`, `log`, `dir`, `other`,
+`unsupported`. Directories are `kind: "dir"` (there is no separate `type` field).
+Extension mapping (one definition): `.glb`/`.obj`/`.stl` → `mesh`;
+`.png`/`.jpg`/`.jpeg`/`.webp` → `image`; `.gif` → `gif`; `.html`/`.htm` → `html`;
+`.json` → `json`; `.geo`/`.rhai` → `script`; `.txt`/`.md` → `text`; `.log` → `log`;
+any other extension → `other`; `unsupported` is reserved for descriptors of files that
+cannot be previewed safely (over the inline cap or an unknown binary). `PreviewKind`
+(`glb`, `obj`, `stl`, `png`, `gif`, `html`, `json`, `geo`, `rhai`) is the previewer id,
+not a file classification: `mesh` maps to `glb`/`obj`/`stl` by extension, `image` →
+`png` (the shared image previewer renders png/jpg/webp), `script` → `geo`/`rhai` by
+extension; `text`, `log`, `dir`, `other`, `unsupported` have no previewer id
+(`preview_kind: null`).
+
+`PreviewDescriptor` (mirrors `shared/contract.ts`):
 
 ```json
-{ "kind": "mesh|image|gif|html|json|script|text|unsupported",
-  "mime": "model/gltf-binary", "bytes": 5960,
-  "url": "/api/files/raw?root_id=…&rel=…",
-  "warnings": [ { "code": "cdn_required", "message": "GeoMeshy's HTML viewer loads Three.js from a CDN and renders nothing offline." } ],
+{ "kind": "mesh", "preview_kind": "glb",
+  "root_id": "root_…", "rel": "out/robot.glb", "path": "/abs/out/robot.glb",
+  "bytes": 5960, "url": "/api/files/raw?root_id=…&rel=…", "mime": "model/gltf-binary",
+  "warnings": [ "cdn_required: GeoMeshy's HTML viewer loads Three.js from a CDN and renders nothing offline." ],
   "meta": { "checks": { "height": { "value": 1.0, "range": [0.8,1.2], "ok": true } }, "triangles": 36, "size_m": {…}, "quality_schema": 2 },
-  "compare_candidates": [ { "root_id": "…", "rel": "…", "kind": "png", "score": 0.9 } ] }
+  "hint": { "triangles": 36, "size_m": { "width": 0.6, "height": 1.0, "depth": 0.5 } },
+  "sandbox": null, "script": null, "report": null,
+  "compare_candidates": [ { "root_id": "…", "rel": "…", "path": "…", "label": "…" } ] }
 ```
+
+Optional per-kind fields: `hint` (meshes only — the server never parses geometry
+itself), `sandbox` (HTML only — which sandbox mode applies + the CDN warning text),
+`report` (`.json` only — a typed `ReportSummary` projection), `script` (`.geo`/`.rhai`
+only — language + the untrusted warning text), `compare_candidates` (baseline/candidate
+pairs the UI may compare side by side).
 
 - `meta` for `kind: "json"` is a **pass/fail projection** of the GeoMeshy report using
   only verified keys: `checks.<k>.{value,range,ok}`, `triangles`, `size_m`,
@@ -427,10 +528,15 @@ Artifact `kind` enum: `glb`, `obj`, `stl`, `html`, `png`, `gif`, `json`, `geo`, 
   raw view; nothing is invented.
 - `raw` response headers: `X-Content-Type-Options: nosniff`,
   `Content-Disposition: inline|attachment; filename="…"`, `Cache-Control: no-store`.
-  For `kind: "html"` the server adds `Content-Security-Policy` per `html_mode`
-  (`specs/03` §5): `sandbox` default blocks all network; `network` is opt-in per preview.
+  For `kind: "html"` the server serves the file as an **attachment** with a CSP
+  containing `sandbox` and `default-src 'none'` (`specs/03` §5.4); the SPA displays
+  HTML as literal source through the size-limited text endpoint and never passes
+  artifact markup to a DOM parser, iframe, `dangerouslySetInnerHTML` or `eval`
+  (`specs/07` §10.5). Raw HTML is therefore never executed in the app origin, even
+  on a top-level navigation.
 - Every file endpoint resolves through §11 (realpath + containment) and returns
-  `403 path_outside_root` / `403 symlink_escape` / `403 protected_path` on violation.
+  `403 path_outside_root` / `403 symlink_escape` / `403 protected_path` on violation;
+  a write into a read-only (non-protected) root returns `403 root_not_writable`.
 
 ### 8.5 Images and image routes
 
@@ -442,18 +548,20 @@ Artifact `kind` enum: `glb`, `obj`, `stl`, `html`, `png`, `gif`, `json`, `geo`, 
 | GET | `/api/images/:imageId` | – | `ImageRef` |
 | GET | `/api/images/:imageId/raw` | – | bytes (`nosniff`, `no-store`) |
 | DELETE | `/api/images/:imageId` | – | `204` |
-| POST | `/api/images/routes/A/run` | `{image_id,pipeline:"neural-lab"\|"sf3d-cpu",out_root_id?,confirm_untrusted:true}` | `201 Job` (adapter/route-A runner) or `409 tool_unavailable` |
+| POST | `/api/images/routes/A/run` | Reserved for an experimental Python runner | `tool_disabled`; no subprocess is started, even with an interpreter configured |
 
-`ImageRef`: `{image_id, path, bytes, mime, sha256, width, height, source:"upload|fetch", created_at}`.
+`ImageRef` (mirrors `shared/contract.ts`): `{id, source:"upload"|"fetch", path, original_name?, url?, bytes, content_type, width, height, sha256, created_at}`.
+`id` carries the `img_` ULID; `content_type` is the validated image MIME; `width`/`height`
+are the decoded pixel dimensions (`null` when unavailable); `url` is present for fetched images.
 Images live under `.3dcp/uploads/images/` — never inside a tool repo.
 
 ### 8.6 LLM harness
 
 | Method | Path | Request | Response |
 | --- | --- | --- | --- |
-| GET | `/api/llm/config` | – | `{provider,model,base_url,timeout_ms,configured,key_present,key_source:"env|file|none",max_tokens}` |
-| PUT | `/api/llm/config` | `{provider,model,base_url,timeout_ms?,max_tokens?,api_key?}` | same shape (never echoes the key) |
-| POST | `/api/llm/draft` | `{tool_id,kind:"geo"\|"rhai",description,target:{root_id,rel},references:[{image_id}]?,hints?:string}` | `{file:FileEntry,content,rationale,warnings:string[],usage:{prompt_tokens,completion_tokens}}` |
+| GET | `/api/llm/config` | – | `LlmConfig` (mirrors `shared/contract.ts`): `{provider,base_url,model,configured,has_key,key_source:"env"\|"secret-file"\|"none",timeout_ms?,max_tokens?,temperature?}` |
+| PUT | `/api/llm/config` | `{provider,model,base_url,timeout_ms?,max_tokens?,temperature?,api_key?}` | same shape (never echoes the key) |
+| POST | `/api/llm/draft` | `DraftRequest` (mirrors `shared/contract.ts`): `{tool_id,description,kind:"geo"\|"rhai",style?,tier?,references?:string[] (image ids),hints?:string[]}` | `DraftResult`: `{file_name,language,content,notes[],rejected_reason?}` — the write destination is chosen server-side (session workspace for iterate sessions, otherwise the first writable allowlisted root); the hallucination guard sets `rejected_reason` and writes nothing when the draft calls a function absent from `[CAP] script_api.functions` (`specs/04` §3.2) |
 | POST | `/api/llm/critique` | `{tool_id,baseline:{root_id,rel},candidate:{root_id,rel},reports:[{root_id,rel}],images:[{image_id}],intent?}` | `{findings:[{severity:"blocker\|major\|minor\|nit",area,message,proposal}],next_prompt,usage}` |
 | POST | `/api/llm/diagnose` | `{job_id}` | `{diagnosis:{failure_kind,summary,likely_causes:[{cause,evidence}],proposals:[{title,detail,patch?:{root_id,rel,content},argv_hint?:string[]}]},confidence,usage}` |
 | POST | `/api/llm/sessions` | `{tool_id,workspace_root_id,base_model:{root_id,rel},iterations:1..8,references?:[{image_id}],criteria?}` | `201 Session` |
@@ -471,10 +579,10 @@ through the job runner. The harness never spawns anything itself.
 
 | Method | Path | Request | Response |
 | --- | --- | --- | --- |
-| GET | `/api/system1/config` | – | `{provider,model,base_url,timeout_ms,configured,key_present,fallback:"heuristic",fallback_enabled:true}` |
+| GET | `/api/system1/config` | – | `{provider,model,base_url,timeout_ms,configured,has_key,key_source:"env"\|"secret-file"\|"none",fallback:"heuristic",fallback_enabled:true}` |
 | PUT | `/api/system1/config` | `{provider,model,base_url,timeout_ms?,api_key?,fallback_enabled?}` | same shape |
 | POST | `/api/system1/decide` | `SystemOneRequest` | `SystemOneResponse` |
-| POST | `/api/system1/suggest-params` | `{tool_id,command,model:{root_id,rel}?,intent,tier,locked:[param_id],current:{param_id:value}}` | `{suggestions:[{param_id,value,confidence,reason,provider,fallback_used}],rejected:[{param_id,reason}]}` |
+| POST | `/api/system1/suggest-params` | `{tool_id,command,model:{root_id,rel}?,intent,tier,locked:[param_id],current:{param_id:value}}` | `{suggestions:[ParamSuggestion],rejected:[{param_id,reason}],provider,fallback_used}` — `ParamSuggestion` = `{param_id,value,confidence,reason}` (mirrors `shared/contract.ts`); `provider`/`fallback_used` are response-level |
 
 `SystemOneRequest` (normalized, provider-agnostic):
 
@@ -532,9 +640,9 @@ enabling`. See `specs/04` §5.
 | GET | `/api/mcp/permissions` | – | `{rules:[PermissionRule]}` (ordered) |
 | PUT | `/api/mcp/permissions` | `{rules:[PermissionRule]}` | `{rules,validated:true}` |
 | POST | `/api/mcp/permissions/validate` | `{rules:[PermissionRule]}` | `{ok,violations:[{index,code,message}]}` |
-| GET | `/api/mcp/export/targets` | – | `{items:[{id:"project"\|"global",path,exists,writable,kind,requires_ack}]}` |
-| GET | `/api/mcp/export/preview` | `?target=project\|global` | `{target,path,exists,before_jsonc,after_jsonc,diff:[{op:"add"\|"replace"\|"remove",pointer,before,after}],warnings:[],blocked,block_reason}` |
-| POST | `/api/mcp/export/apply` | `{target,confirm:true,expected_sha256,acknowledge_global_write?:true}` | `{written_path,backup_path,sha256,applied_ops}` |
+| GET | `/api/mcp/export/targets` | – | `{items:[ExportTarget]}` — `ExportTarget` = `{kind:"project"\|"global",path,exists,writable,blocked,block_reason}` (mirrors `shared/contract.ts`) |
+| GET | `/api/mcp/export/preview` | `?target=project\|global` | `ExportDiff` (mirrors `shared/contract.ts`): `{target:ExportTarget, before_jsonc, after_jsonc, diff, warnings:string[], blocked, block_reason, requires_confirmation}`, plus `expected_sha256` (SHA-256 of the current target bytes, or `null` when the target does not exist) for the client to echo on apply. `diff` is a unified text diff (the structured op array was dropped when the contract was regenerated; `before_jsonc`/`after_jsonc` allow a side-by-side view) |
+| POST | `/api/mcp/export/apply` | `{target,confirm:true,expected_sha256:string\|null,acknowledge_global_write?:true}` | `{written_path,backup_path,sha256,applied_ops}` — `expected_sha256` is echoed from the preview and is `null` when the target did not exist (apply then requires the target to still not exist, else `sha_mismatch`); a stale `expected_sha256` returns `409 export_blocked` (`sha_mismatch`); a no-diff apply is a no-op: `{written_path:null,backup_path:null,sha256:null,applied_ops:[]}` |
 
 `PermissionRule` (OpenCode V2, ordered, last match wins `[OC-PERMS]`):
 `{ "action": "shell", "resource": "git push *", "effect": "allow|ask|deny" }`.
@@ -549,9 +657,12 @@ enabling`. See `specs/04` §5.
 | PUT | `/api/secrets/:name` | `{value}` | `{name,present:true,source:"file",updated_at}` |
 | DELETE | `/api/secrets/:name` | – | `204` |
 
-Secret names allowed: `LLM_API_KEY`, `SYSTEM1_API_KEY`, `MCP_REMOTE_TOKEN`. Values are
+Secret names allowed: `LLM_API_KEY`, `SYSTEM1_API_KEY`, `MCP_REMOTE_TOKEN`, plus any
+user-created name matching `^MCP_[A-Z0-9_]{1,48}$` (per-service remote MCP tokens — more
+than one remote token name is allowed; e.g. `MCP_REMOTE_TOKEN_CONTEXT7`). Values are
 written to `.3dcp/secrets/<name>` with mode `0600` (POSIX) and are never logged, never
-returned, and never passed to a spawned child process.
+returned, and never passed to a spawned child process. `{env:NAME}` references in MCP
+entries resolve against the server environment first, then this store (`specs/05` §2.3).
 
 ### 8.10 MCP bridge (addendum; behaviour in `specs/04` §2)
 
@@ -584,15 +695,30 @@ plus `cancelling` between `running` and a terminal state.
 | `timed_out` | Hard timeout reached and the process was killed |
 | `interrupted` | Server restarted while the job was `running` |
 
-`failure_kind` (only when `failed`/`timed_out`/`cancelled`/`interrupted`):
-`check_failed`, `usage_error`, `spawn_failed`, `timeout`, `cancelled`, `interrupted`,
-`unknown`.
+`failure_kind` (only when `failed`/`timed_out`/`cancelled`/`interrupted`; mirrors
+`shared/contract.ts` `FailureKind`): `check_failed`, `model_error`, `usage_error`,
+`spawn_failed`, `timeout`, `cancelled`, `interrupted`, `unknown`.
 
-Exit-code mapping (verified): `0` → `succeeded`; `1` → `failed` + `check_failed`
-(command-level failure: failed checks/gates; **artifacts are still written** `[VF §1]`
-`[PROBES]`); `2` → `failed` + `usage_error` (unknown command/option or any `Err`, which
-prints `error: <msg>` on stderr `[VF §1]` `[PROBES]`); killed by signal → `cancelled`
-or `timed_out` depending on cause; unknown non-zero → `failed` + `unknown`.
+Exit-code mapping (verified; one definition, mirrored in `specs/04` §1.3):
+- `0` → `succeeded`. Special case: if stdout equals the frozen HELP text and no artifacts
+  were written, the job still succeeds but carries the warning `help_output_suspected`
+  (`main.rs:791-794`; `[VF §11.2]`) — the control plane rejects such argv elements up
+  front (§10.1), so this warning means the guard drifted.
+- `1` → `failed`. `check_failed` **only** when a `<stem>.json` report exists and contains
+  at least 1 failing check (`failed_checks` parsed from it; **artifacts are still written**
+  `[VF §1]` `[PROBES]`). Otherwise `model_error` when stderr carries an `error:` line
+  (`details.error_line`) — this covers model-load/IO failures such as a missing model
+  file (`error: <path>: No such file or directory`, exit 1 `[VF §10]` `[PROBES]`) and
+  `vary` partial failures — else `unknown`.
+- `2` → `failed`. `usage_error` for the known usage patterns (`error: unknown command`,
+  `error: unknown option --<flag>`, `error: tools: use --query TEXT`, and missing-argument
+  messages like `critic: give <reference.png> <candidate.png>`) `[VF §1]` `[PROBES]`; any
+  other `error: <msg>` → `model_error` with `details.error_line` — this covers build
+  failures that exit 2, e.g. `vary` with every variant failing (`error: vary: no variant
+  could be built`, `main.rs:562-563`) and `critic` IO errors (`masks must share a
+  resolution`, `landmarks must be objects`, `provide both landmark sets`).
+- Killed by signal → `cancelled` or `timed_out` depending on cause; other unknown non-zero
+  → `failed` + `unknown`.
 
 Concurrency: default max 2 running jobs (`CONTROL_PLANE_MAX_JOBS`); further submissions
 are `queued` (FIFO). Geomeshy's `vary` already uses `ceil(cores/2)` workers internally
@@ -675,6 +801,15 @@ Same framing. Events: `snapshot`, `step` (`{n, phase, detail}`), `draft`
   array element, in order `[CAP]`.
 - Values are passed as single argv elements; no quoting, no interpolation, no shell.
 - The argv preview endpoint returns exactly the array that would be spawned.
+- **Help-token guard (verified, `[VF §11.2]`):** GeoMeshy prints the HELP text and exits
+  **0** when *any* argument after the command equals `--help` or `-h`, before parsing —
+  including flag values and free-text positionals (`tools --query --help`, `api -h`,
+  `run <dir> accept --help` all do this; `main.rs:791-794`,
+  `docs/cli-captures/import-escape-verification.txt`). The control plane therefore
+  rejects, with `422 validation_failed`: (a) any argv element equal to `--help` or `-h`;
+  (b) any `string`/`text` positional or parameter value that starts with `-`. A job that
+  nevertheless exits 0 with stdout equal to the frozen HELP text and no artifacts is
+  reported `succeeded` with a `help_output_suspected` warning (§9.1).
 
 ### 10.2 Per-type validators
 
@@ -685,7 +820,7 @@ Same framing. Events: `snapshot`, `step` (`{n, phase, detail}`), `draft`
 | `integer` | integer literal | range per parameter (§10.3) |
 | `number` | finite decimal | must be finite; range per parameter; `NaN`/`Infinity` rejected `[VF §1]` |
 | `boolean` | `true`/`false` (switch) | emits flag only when `true` |
-| `string` | UTF-8 string | non-empty; no NUL; length ≤ 512; part/object names must match `^[A-Za-z0-9_-]+$` where the schema says "part name"/"object name" |
+| `string` | UTF-8 string | non-empty; no NUL; length ≤ 512; part/object names must match `^[A-Za-z0-9_-]+$` where the schema says "part name"/"object name"; must not start with `-` (help-token guard, §10.1) |
 | `enum` | one of the listed values | exact match, case-sensitive |
 | `enum-or-pair` | named view or `"YAW,PITCH"` | named set is exactly `front, side, back, three_quarter, top, game`; otherwise exactly two finite numbers `[VF §1]` |
 | `csv-enum` | comma list | each item must satisfy the item rule (named view or `YAW,PITCH` for `look.views`; `color\|ao\|normal` for `bake.maps`) |
@@ -701,7 +836,7 @@ All rows are verified; unknown ranges are **not** invented.
 | --- | --- | --- |
 | all `size()` users | each side `16..=8192` | `[VF §1]` |
 | `render` | `--style` ∈ `studio\|toon\|toon-advanced`; `--ss` `1..4`; `--pixel-scale` `1..8`; `--preset` ∈ `dark-fantasy` only | `[VF §1]` |
-| `render` | `--line` (`0..4`) and `--ink` (`0..1`) require `--style toon-advanced` | `[VF §1]` `[CAP commands[render].notes]` |
+| `render` | `--line` (`0..4`) and `--ink` (`0..1`) require the **effective** style to be `toon-advanced` — the explicit `--style`, or — with no `--style` and no `--preset` — a readable `const STYLE = "toon-advanced"` in the model source (`main.rs:240-250` tests the effective style, so a model can satisfy the precondition without the flag). Control-plane pre-check, not a GeoMeshy restriction; when neither is set the GUI warns (not a hard block) | `[VF §1]` `[CAP commands[render].notes]` |
 | `render` | pixel path (`--preset` or `--pixel-scale`) requires `--ss 1` | `[VF §1]` |
 | `render` | pixel output: dimensions divisible by `--pixel-scale`, native size ≥ 16, ≤ 16,777,216 output pixels | `[VF §1]` |
 | `render` | `--preset dark-fantasy` implies view `(45, -35.2643897)`, size `960x816`, bg `[0.075,0.059,0.106]`, sun `(-0.65,0.85,0.4)`, style `toon`, `ss 1`, `ink 0.45`, `line 0.7`, `pixel-scale` default `3` — the UI must warn that explicit conflicting flags override the preset | `[VF §1]` |
@@ -716,11 +851,11 @@ All rows are verified; unknown ranges are **not** invented.
 | `skin` | `--out` must end in `.glb`; never runs `build()`; ≤ 32 animation clips | `[VF §1]` `[VF §2]` |
 | `eval` | `--out` must be `.glb`, `.obj` or `.stl`; `--png` optional; no imports available | `[HELP]` `[CAP]` |
 | `compare` | exactly 2 JSON paths; `--min-triangle-ratio` `0..1` (default 0.6); both reports must carry `quality.schema == 2`; reads only the `quality` object; exit 1 unless ok | `[VF §1]` |
-| `critic` | exactly 2 PNG paths; `--view` default `front` (labels the view); `--landmarks` JSON with `reference`/`candidate` arrays of normalized 0..1 2D points; always exits 0 | `[VF §1]` |
+| `critic` | exactly 2 PNG paths; `--view` default `front` — any label string is passed through verbatim (`main.rs` `cmd_critic`); the control plane restricts it to at most 64 chars, no NUL, no leading `-` (a restriction stricter than GeoMeshy, documented as such); `--landmarks` JSON whose `reference`/`candidate` values are **objects** mapping a landmark name to a normalized 0..1 `[x, y]` pair, with identical key sets and both present — an array fails with `error: landmarks must be objects` (exit 2, `[VF §11.3]`); always exits 0 | `[VF §1]` |
 | `run` | `<dir> <init\|candidate\|accept\|reject\|status\|finish\|studio> [arg]`; `--change`/`--remove` repeatable; `candidate` exits 1 unless `result.ok` | `[VF §1]` |
 | `look` | `--views` or `--angle` replaces the model's own `VIEWS`; `--size` is the cell size (default 420); writes no exports | `[VF §1]` `[CAP]` |
 | `tools` | `--query` only; a positional argument is an error (`tools: use --query TEXT`); caps 6 categories / 24 matches with `truncated` | `[VF §1]` `[PROBES]` |
-| `api` | optional positional filter; no flags; unfiltered output ≈ 500 signature lines | `[VF §1]` `[CAP]` |
+| `api` | 0..n positional filter text (the CLI joins every positional with single spaces, `main.rs` `cmd_api`); no flags; unfiltered output ≈ 500 signature lines | `[VF §1]` `[CAP]` |
 | `mcp` | `--workspace` **required**; `--allow-build` switch; protocol `2025-06-18`; not a sandbox | `[VF §4]` |
 | `build` | 1..n `.geo`/`.rhai` models; `--out` is a directory; exit 1 if any `checks.<k>.ok != true` **or** any model errored, artifacts still written; empty mesh from `build()` is an error | `[VF §1]` `[VF §3]` |
 
@@ -751,6 +886,11 @@ text/download request) goes through one resolver:
    resolution.
 2. Resolve to an absolute path, then `fs.realpath` the **deepest existing ancestor** and
    re-append the remaining segments (so a not-yet-created output path is still checked).
+   On `win32` use `fs.realpath.native`: the JS implementation does not expand Windows 8.3
+   short names or `subst`/mapped-drive aliases, so a root registered through an alias of
+   the protected clone could otherwise defeat the protected-path, duplicate and nesting
+   checks. Protected-path comparisons use the long path and are case-insensitive
+   (`specs/07` §2).
 3. Verify containment: the canonical path must equal the canonical root or start with
    `canonicalRoot + path.sep` (case-normalized on Windows). Violation → `403 path_outside_root`.
 4. Symlink escape: if any component is a symlink whose target resolves outside every
@@ -783,6 +923,19 @@ A user-supplied `timeout_ms` may only lower the default; it is clamped to the ha
 and the clamp is reported in `job.warnings`. On timeout the process is killed with the
 §9.4 sequence and the job becomes `timed_out`.
 
+### 12.1 HTTP request timeouts (per route; the default for every non-SSE JSON route is 30 s)
+
+| Route(s) | Timeout | Notes |
+| --- | --- | --- |
+| Default JSON routes | 30 s | everything not listed here |
+| `POST /api/llm/draft`, `/critique`, `/diagnose` | `LLM_TIMEOUT_MS` (default 120 000 ms, cap 300 000 ms) | synchronous provider calls; a 45 s mock-provider call must not be cut off at 30 s (`specs/07` §10.2) |
+| `POST /api/diagnostics/run` | 60 000 ms | sequential re-probe (binary, browser, roots, LLM, System 1, Playwright) |
+| `POST /api/tools/:toolId/health` | 15 000 ms (hard cap 60 000 ms) | health probe |
+| `POST /api/mcp/servers/:serverId/test` | 30 000 ms | 15 s startup + catalog per `specs/05` §8 |
+| `POST /api/images/fetch` | 10 000 ms total deadline (cap 30 000 ms) | total deadline across DNS, redirects and body (`specs/07` §5) |
+| `POST /api/system1/decide` | 4 000 ms (cap 15 000 ms) | System 1 |
+| MCP bridge calls (`/api/mcp/sessions/:id/call`) | 200 000 ms default (cap 600 000 ms) | per the table above |
+
 ## 13. Binary resolution, health check, setup states
 
 ### 13.1 Resolution order (GeoMeshy)
@@ -802,7 +955,7 @@ so the UI can explain what happened.
 
 ### 13.2 Health check
 
-`geomeshy --version` → expect exit 0 and stdout matching `^geomeshy \d+\.\d+\.\d+`
+`geomeshy --version` → expect exit 0 and stdout matching `^geomeshy \d+\.\d+\.\d+$`
 (captured value: `geomeshy 0.1.0` `[VF §9]`). The probe runs with the same restricted
 env as a job. Failure modes and their `detail` strings: `not_found`, `not_executable`,
 `exit_<code>`, `timeout`, `version_mismatch` (warning only — the CLI is versioned by the
@@ -824,10 +977,13 @@ captured commit `e8dbc00`, and a different version is allowed but flagged with a
 | `node-path` | `node` not on `PATH` (Windows session uses `C:\Users\noobdenial\tools\node-v26.15.1-win-x64`) | warn | "Prepend the Node directory to `PATH` when running scripts." |
 | `python-routes` | route A Python/venv not configured | info | "Image route A is experimental and disabled. See `specs/02` §7." |
 
-**UNVERIFIED**: the exact candidate browser list inside
-`crates/geomeshy-render/src/beauty.rs:35-56` is not enumerated in `[VF]`; verify by
-reading those lines before claiming a specific browser is auto-detected. The control
-plane only reports "browser env var set / not set" plus the outcome of a `beauty` probe.
+The `beauty` browser lookup is **verified** (`crates/geomeshy-render/src/beauty.rs:23-31`
+`CANDIDATES`, `browser()` at :41-57): three Windows paths (Edge x86, Edge, Chrome), one
+macOS path (Google Chrome.app), and the PATH names `google-chrome`, `chromium`,
+`chromium-browser`, `microsoft-edge`; the `GEOMESHY_BROWSER`/`MESHCRAFT_BROWSER` env
+values are returned **unchecked** (`PathBuf::from(b)`, no existence test, :42-46). The
+control plane reports "browser env var set / not set" plus the outcome of a `beauty`
+probe; it does not re-implement the lookup.
 
 ## 14. Environment variables
 
@@ -839,8 +995,10 @@ CONTROL_PLANE_HOST=127.0.0.1
 CONTROL_PLANE_PORT=4317
 CONTROL_PLANE_DATA_DIR=.3dcp
 CONTROL_PLANE_LOG_LEVEL=info
+CONTROL_PLANE_DEV=0              # 1 = dev mode: allow the Vite origins (:5173) for Origin checks; never in production
+CONTROL_PLANE_LOG_PROMPTS=0      # 1 = opt-in full prompt/completion logging (debug level only); default off — debug logs shapes + prompt hashes only (specs/04 §3.1, specs/07 §9)
 CONTROL_PLANE_MAX_JOBS=2
-CONTROL_PLANE_TOKEN=            # only required for a non-loopback bind; leave empty
+CONTROL_PLANE_TOKEN=            # optional server token; does not permit a non-loopback bind
 CONTROL_PLANE_UPLOAD_MAX_BYTES=67108864
 CONTROL_PLANE_IMAGE_FETCH=1     # 0 disables remote image fetch entirely
 CONTROL_PLANE_IMAGE_MAX_BYTES=10485760
@@ -852,7 +1010,7 @@ GEOMESHY_BROWSER=              # passed through to geomeshy for `beauty`
 MESHCRAFT_BROWSER=             # legacy alias, also read by geomeshy [VF §7]
 GEOMESHY_WORKSPACE=            # default model workspace root (must be allowlisted)
 
-# --- image route A (experimental Python; disabled unless set) ---
+# --- image route A (experimental Python; execution disabled) ---
 NEURAL_LAB_PYTHON=             # absolute path to a python with the neural-lab deps
 SF3D_PYTHON=                   # absolute path to a python with the sf3d-cpu deps
 
@@ -873,21 +1031,33 @@ SYSTEM1_FALLBACK=heuristic
 
 # --- OpenCode export ---
 OPENCODE_PROJECT_CONFIG=./opencode.jsonc
-OPENCODE_GLOBAL_CONFIG=        # defaults to ~/.config/opencode/opencode.jsonc (or .json when that is what exists)
+OPENCODE_GLOBAL_CONFIG=        # else resolved per platform: POSIX $XDG_CONFIG_HOME/opencode (default ~/.config/opencode); Windows per-user app-data directory — UNVERIFIED exact path, verify against OpenCode docs before a first Windows global export (specs/05 §6.1)
 ```
 
 Child-process env policy: a spawned `geomeshy` receives only
-`PATH`, `HOME`, `USERPROFILE`, `TMPDIR`, `TEMP`, `TMP`, `LANG`, `LC_ALL`, `SYSTEMROOT`,
-`COMSPEC`, `GEOMESHY_BROWSER`, `MESHCRAFT_BROWSER` (when configured). LLM and System 1
-keys are **never** placed in a child env.
+`PATH`, `HOME`, `USERPROFILE`, `LANG`, `LC_ALL`, `SYSTEMROOT`,
+`COMSPEC`, `GEOMESHY_BROWSER`, `MESHCRAFT_BROWSER` (when configured) — and
+`TMPDIR`/`TEMP`/`TMP` are **overridden** (not passed through) to the per-job temp
+directory `.3dcp/tmp/<job-id>/`, which the kill sequence deletes (§9.4, §15). This
+contains `beauty`, which writes a `geomeshy-beauty-<pid>-<nonce>` working directory
+(vendored Three.js + base64 GLB) into the OS temp dir and removes it only on a normal
+exit (`render/beauty.rs:104-108,166`) — a cancel or timeout would otherwise orphan it.
+LLM and System 1 keys are **never** placed in a child env.
 
 ## 15. App-owned data directory
 
 ```
 .3dcp/
   jobs/<job_id>/{job.json,stdout.log,stderr.log}
-  registry/{tools.json,mcp-servers.json,skills.json,tools.json,permissions.json}
-  secrets/{LLM_API_KEY,SYSTEM1_API_KEY,MCP_REMOTE_TOKEN}   # 0600
+  tmp/<job_id>/                       # per-job child TMPDIR/TEMP/TMP; deleted in the kill sequence (§9.4)
+  registry/tools.json                 # user-registered tool adapters (§6)
+  registry/mcp-servers.json           # MCP server entries (§8.8, specs/05)
+  registry/skills.json                # agent skill entries (specs/05)
+  registry/mcp-tools.json             # tools/permission-target catalogue (specs/05 §4)
+  registry/permissions.json           # ordered permission rules (specs/05 §5)
+  # A persistent file-origin ledger is not implemented (specs/07 §4).
+  registry/export-state.json          # per export target: the server names, permissions/skills hashes the app wrote (specs/05 §6.2)
+  secrets/{LLM_API_KEY,SYSTEM1_API_KEY,MCP_REMOTE_TOKEN,MCP_*}   # 0600
   uploads/images/<image_id>.<ext>
   cache/capabilities/<sha256>.json
   exports/opencode.project.jsonc, exports/backups/<ts>-opencode.jsonc
@@ -896,12 +1066,21 @@ keys are **never** placed in a child env.
 
 Nothing is written outside `.3dcp/` except: (a) job outputs inside user-allowlisted
 writable roots, (b) an explicitly confirmed OpenCode config export target, (c) uploads
-into an allowlisted root the user chose. `.3dcp/` is gitignored.
+into an allowlisted root the user chose. `.3dcp/` is gitignored — the QA suite enforces
+this with `git check-ignore` (`specs/07` §10.1); the `.gitignore` entry is verified
+present.
 
 ## 16. Contract freeze and change control
 
 - This file is the contract. Backend and frontend may build in parallel against §8/§9
   without waiting for each other.
+- `shared/contract.ts` mirrors the §8 tables and is orchestrator-owned. A QA
+  contract-sync test diffs the TS types/enums (`ERROR_CODES`, `CAPABILITY_SECTIONS`,
+  `CAPABILITY_COUNTS`, `ENDPOINTS`, `JOB_STATES`, `JOB_SSE_EVENTS`, `FileKind`,
+  `JobPositional`, `FileOrigin`, provider names, `SetupState.severity`) against the
+  frozen tables and JSON examples in this file (`specs/07` §10.2). Where this file and
+  `shared/contract.ts` disagree, this file is corrected and the orchestrator
+  regenerates `shared/contract.ts`.
 - Adding an endpoint or an optional response field is a minor change (both builders must
   tolerate unknown fields). Removing/renaming a field, changing an SSE event name, or
   changing an `error.code` is a breaking change and requires bumping `api_version` in

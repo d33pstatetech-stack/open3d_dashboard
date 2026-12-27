@@ -65,4 +65,21 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}@layer components {
+  .btn { @apply min-h-9 px-3 text-sm; }
+  .input { @apply min-h-9 px-3 text-sm; }
+  .field { @apply grid gap-1.5 text-sm; }
+  .payload { @apply max-h-80 overflow-auto whitespace-pre-wrap break-all rounded-md bg-ink-950 p-3 font-mono text-xs text-ink-200; }
+  .notice { @apply rounded-md border border-amber-900 bg-amber-950/30 p-3 text-amber-100; }
+  .term-trigger { @apply inline-flex min-w-5 justify-center rounded border border-ink-600 bg-ink-850 px-1 text-xs text-cyan-200; }
+  .term-popup { @apply fixed left-1/2 z-50 grid max-h-[70dvh] w-[min(90vw,34rem)] -translate-x-1/2 gap-3 overflow-auto rounded-lg border border-cyan-800 bg-ink-950 p-5 text-sm text-ink-100 shadow-2xl; }
+  .eyebrow { @apply font-mono text-xs font-medium uppercase tracking-[0.18em] text-cyan-300; }
+  .muted { @apply text-ink-300; }
+  .toolbar { @apply flex flex-wrap items-center gap-2; }
+  .grid-fields { @apply grid gap-4 sm:grid-cols-2; }
+}
+.checker {
+  background-color: #16202d;
+  background-image: conic-gradient(#273343 25%, transparent 0 50%, #273343 0 75%, transparent 0);
+  background-size: 1rem 1rem;
 }

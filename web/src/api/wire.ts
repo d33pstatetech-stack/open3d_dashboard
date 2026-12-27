@@ -1,10 +1,10 @@
-/**
+﻿/**
  * Types the frozen `shared/contract.ts` does not define.
  *
  * `shared/contract.ts` is frozen and must not be edited, so every shape below is local
- * to `web/`. Each one mirrors `specs/01-architecture.md` §8 / §9; the comment above each
+ * to `web/`. Each one mirrors `specs/01-architecture.md` Â§8 / Â§9; the comment above each
  * group names its source. Where a shape is an assumption rather than a spec sentence, the
- * comment says so — those are the contract gaps reported to the orchestrator.
+ * comment says so â€” those are the contract gaps reported to the orchestrator.
  */
 import type {
   AdapterState,
@@ -21,11 +21,12 @@ import type {
   PreviewKind,
   ReportSummary,
   SetupState,
+  System1Decision,
   Tier,
 } from '@shared/contract';
 
-// --- §8.3 JobRequest / argv preview ---------------------------------------------------
-// specs/01 §8.3 shows positionals as root-relative refs. The request shape for a
+// --- Â§8.3 JobRequest / argv preview ---------------------------------------------------
+// specs/01 Â§8.3 shows positionals as root-relative refs. The request shape for a
 // *literal text* positional (an expression, a filter, a sub-command word) is not specified
 // anywhere; this client sends `{ text }` for those and `{ root_id, rel }` for file refs.
 export interface PathRef {
@@ -58,6 +59,11 @@ export interface ResolvedPositional extends PathRef {
 export interface ArgvPreview {
   argv: string[];
   display: string;
+  cwd?: string;
+  out?: { path: string | null };
+  out_was_defaulted?: boolean;
+  requires_untrusted_confirmation?: boolean;
+  untrusted?: Array<{ root_id: string | null; rel: string | null; origin: string }>;
   warnings: string[];
   resolved: {
     positionals: ResolvedPositional[];
@@ -74,7 +80,7 @@ export interface ValidationViolation {
   [key: string]: unknown;
 }
 
-// --- §7 capabilities serving ----------------------------------------------------------
+// --- Â§7 capabilities serving ----------------------------------------------------------
 export interface CapabilitiesMeta {
   schema_version?: string;
   etag?: string;
@@ -84,7 +90,7 @@ export interface CapabilitiesMeta {
 
 export type CapabilitiesSectionResponse = Partial<Record<string, unknown>> & { meta?: CapabilitiesMeta };
 
-// --- §8.1 meta / diagnostics ----------------------------------------------------------
+// --- Â§8.1 meta / diagnostics ----------------------------------------------------------
 export interface HealthResponse {
   ok: boolean;
   app_version?: string;
@@ -116,10 +122,10 @@ export interface DiagnosticsResponse {
   items: DiagnosticsItem[];
 }
 
-// --- §8.2 tools -----------------------------------------------------------------------
+// --- Â§8.2 tools -----------------------------------------------------------------------
 /**
  * Normalized tool summary. The frozen contract models `GET /api/tools` items as
- * `ToolAdapter` (camelCase) while specs/01 §8.2 shows a snake_case `ToolSummary`; the
+ * `ToolAdapter` (camelCase) while specs/01 Â§8.2 shows a snake_case `ToolSummary`; the
  * client accepts both and normalizes into this view.
  */
 export interface ToolView {
@@ -159,7 +165,7 @@ export interface ToolHealthResponse {
   detail?: string;
 }
 
-// --- §8.4 files -----------------------------------------------------------------------
+// --- Â§8.4 files -----------------------------------------------------------------------
 export interface RootView {
   id: string;
   toolId: string | null;
@@ -180,6 +186,7 @@ export interface FileView {
   path: string;
   name: string;
   isDir: boolean;
+  kind: string;
   bytes: number;
   mtime: string | null;
   ext: string;
@@ -197,7 +204,7 @@ export interface PreviewWarning {
 }
 
 /**
- * Normalized preview descriptor. specs/03 §4 says the descriptor is the only source of the
+ * Normalized preview descriptor. specs/03 Â§4 says the descriptor is the only source of the
  * preview URL, warnings and parsed meta, but the frozen `PreviewDescriptor` carries none of
  * those fields; when `url` is absent the client builds the documented raw endpoint URL.
  */
@@ -239,7 +246,7 @@ export interface FileTextResponse {
   encoding: string;
 }
 
-// --- §8.5 images ----------------------------------------------------------------------
+// --- Â§8.5 images ----------------------------------------------------------------------
 export interface ImageView {
   id: string;
   source: 'upload' | 'fetch';
@@ -253,7 +260,7 @@ export interface ImageView {
   height?: number;
 }
 
-// --- §8.6 LLM harness -----------------------------------------------------------------
+// --- Â§8.6 LLM harness -----------------------------------------------------------------
 export interface LlmConfigView {
   provider: string;
   model?: string;
@@ -368,7 +375,7 @@ export interface LlmSessionEvent {
   id?: string;
 }
 
-// --- §8.7 System 1 --------------------------------------------------------------------
+// --- Â§8.7 System 1 --------------------------------------------------------------------
 export interface System1ConfigView {
   provider: string;
   model?: string;
@@ -425,13 +432,14 @@ export interface ParamSuggestion {
 }
 
 export interface SuggestParamsResponse {
+  decision?: System1Decision;
   suggestions: ParamSuggestion[];
   rejected: Array<{ param_id: string; reason: string }>;
   provider?: string;
   fallback_used?: boolean;
 }
 
-// --- §8.8 MCP registry ----------------------------------------------------------------
+// --- Â§8.8 MCP registry ----------------------------------------------------------------
 export interface McpServerView {
   id: string;
   name: string;
@@ -455,6 +463,7 @@ export interface McpServerView {
 }
 
 export interface McpServerTestResult {
+  detail?: string;
   ok: boolean;
   protocol?: string;
   tools?: Array<{ name: string; description?: string }>;
@@ -520,7 +529,7 @@ export interface ExportPreview {
   exists: boolean;
   before: string;
   after: string;
-  diff: ExportDiffOp[];
+  diff: ExportDiffOp[] | string;
   warnings: string[];
   blocked: boolean;
   blockReason: string | null;
@@ -535,7 +544,7 @@ export interface ExportApplyResponse {
   applied_ops: number | ExportDiffOp[];
 }
 
-// --- §8.9 settings and secrets --------------------------------------------------------
+// --- Â§8.9 settings and secrets --------------------------------------------------------
 export interface SettingsView {
   host?: string;
   port?: number;
@@ -556,7 +565,7 @@ export interface SecretView {
   updated_at?: string | null;
 }
 
-// --- §8.10 MCP bridge -----------------------------------------------------------------
+// --- Â§8.10 MCP bridge -----------------------------------------------------------------
 export interface McpSessionView {
   session_id: string;
   server_id: string;
@@ -580,3 +589,6 @@ export interface McpCallResponse {
 
 // --- shared re-exports ----------------------------------------------------------------
 export type { CapabilityCommand, CapabilityParameter, GlossaryEntry, Job, JobArtifact, JobState, McpServerEntry };
+
+
+

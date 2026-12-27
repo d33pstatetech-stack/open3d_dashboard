@@ -217,12 +217,10 @@
         "GM-001"
       ],
       "artifacts": [
-        "server/",
-        "shared/src/api.ts",
-        "config/.env.example"
+        "server/"
       ],
       "acceptance_criteria": [
-        "App boots on 127.0.0.1:4317 by default and refuses a non-loopback host without CONTROL_PLANE_TOKEN.",
+        "App boots on 127.0.0.1:4317 by default and refuses other bind hosts, even with CONTROL_PLANE_TOKEN.",
         "GET /api/health and GET /api/meta return the documented shapes; request ids are attached to every response.",
         "Every non-2xx response uses the frozen error envelope with a code from the frozen set.",
         "Frozen contract types live in shared/ and are imported by both server and web.",
@@ -1159,7 +1157,7 @@
         "GM-009"
       ],
       "artifacts": [
-        "reviews/specs-review.md"
+        "reviews/code-review-00-specs.md"
       ],
       "acceptance_criteria": [
         "Every GeoMeshy-specific number in the specs traces to docs/verified-geomeshy-facts.md, the capabilities JSON or the captures; anything else is flagged.",
@@ -1265,7 +1263,8 @@
     {
       "id": "GM-082",
       "title": "Remediate spec and export review findings",
-      "status": "Backlog",
+      "status": "In Progress",
+      "notes": "Spec edits received and safety-policy conflicts reconciled. Implementation parity and export sign-off are still open; spec edits alone do not close the FIX tickets.",
       "assignee": "spec-architect",
       "depends_on": [
         "GM-070",
@@ -1277,7 +1276,7 @@
         "server/src/mcp/"
       ],
       "acceptance_criteria": [
-        "Every accepted finding in reviews/specs-review.md and reviews/export-review.md is fixed.",
+        "Every accepted finding in reviews/code-review-00-specs.md and reviews/export-review.md is fixed.",
         "Contract changes are recorded as an addendum with the api_version impact.",
         "The kanban board reflects any ticket split or dependency change."
       ]
@@ -1285,7 +1284,8 @@
     {
       "id": "GM-090",
       "title": "Final verification: full matrix green, protected clone untouched, docs and log updated",
-      "status": "Backlog",
+      "status": "Blocked",
+      "notes": "Local checks are reported in VERIFICATION.md. Independent round-two findings are recorded; Linux rerun awaits secure SSH access and the real browser-to-CLI gate remains outstanding.",
       "assignee": "orchestrator",
       "depends_on": [
         "GM-063",
@@ -1370,6 +1370,7 @@
       "id": "FIX-003",
       "title": "High SP-03 — Sandbox claim / imports",
       "status": "In Progress",
+      "notes": "Corrected the sandbox claim and stopped auto-trusting app-owned model inputs. The static scan still is not a containment boundary.",
       "assignee": "spec-architect",
       "depends_on": [],
       "artifacts": [
@@ -2013,6 +2014,44 @@
         "Choose one: store under `.3dcp/uploads/images/` and return an `image_id` served by `GET /api/images/:imageId/raw`.",
         "Evidence recorded in reviews/ and the ticket moved out of Ready."
       ]
+    },
+    {
+      "id": "CR-001",
+      "title": "Verify raster signatures for URL fetches and uploads (review 01 F1)",
+      "status": "In Review",
+      "assignee": "backend-builder",
+      "depends_on": [],
+      "artifacts": ["server/src/features/images.ts", "tests/security/boundaries.test.ts"],
+      "acceptance_criteria": ["Compare fetched and uploaded image signatures to the declared raster type; verify rejection and a valid upload."],
+      "notes": "Image uploads and header checks were exercised locally; no live remote URL fetch run was recorded."
+    },
+    {
+      "id": "CR-002",
+      "title": "Rhai execution isolation and trust policy (review 01 F2)",
+      "status": "In Progress",
+      "assignee": "backend-builder",
+      "depends_on": [],
+      "artifacts": ["specs/07-security-and-testing.md", "server/src/jobs/plan.ts"],
+      "acceptance_criteria": ["Do not claim the static scan is a sandbox; run only trusted inputs in the current build. Require OS isolation before accepting untrusted scripts."],
+      "notes": "Warning and confirmation changes are implemented; process isolation is not implemented."
+    },
+    {
+      "id": "CR-003",
+      "title": "Recheck project export merge, consent, and stale previews",
+      "status": "In Review",
+      "assignee": "code-reviewer",
+      "depends_on": [],
+      "artifacts": ["server/src/features/mcp.ts", "tests/integration/app.test.ts"],
+      "acceptance_criteria": ["Verify comment preservation, stale preview refusal and confirmation; review actual apply, registry changes, and existing config redaction before sign-off."]
+    },
+    {
+      "id": "CR-004",
+      "title": "Display artifact HTML as literal source (review 02 F3)",
+      "status": "Done",
+      "assignee": "frontend-builder",
+      "depends_on": [],
+      "artifacts": ["web/src/ui/Files.tsx", "tests/ui/smoke.spec.ts", "reviews/code-review-02.md"],
+      "acceptance_criteria": ["No artifact markup parser or iframe in the HTML preview; browser regression test shows literal markup instead of rendering it."]
     }
   ]
 }

@@ -1,7 +1,7 @@
-/**
+﻿/**
  * Tolerant normalizers.
  *
- * specs/01 §8 shows snake_case wire examples while `shared/contract.ts` models the same
+ * specs/01 Â§8 shows snake_case wire examples while `shared/contract.ts` models the same
  * resources with camelCase fields and a couple of extra keys. The client must not break on
  * either, so every normalizer accepts both spellings and records the untouched payload in
  * `raw` for debugging. Nothing here invents a capability: a field that is absent stays
@@ -9,7 +9,7 @@
  */
 import type { JobArtifact, JobState, PermissionRule, PreviewKind, SetupState } from '@shared/contract';
 import { asArray, asBoolean, asNumber, asRecord, asText, asTextArray, isRecord } from '@/lib/guards';
-import type { JobView } from '@/types/job';
+import type { Job, JobPositional } from '@shared/contract';
 import type {
   DiagnosticsItem,
   DiagnosticsResponse,
@@ -30,7 +30,7 @@ import type {
   ToolEntryView,
   ToolHealthResponse,
   ToolView,
-} from '@/types/api';
+} from './wire';
 
 type Bag = Record<string, unknown>;
 
@@ -85,7 +85,7 @@ function normalizeSetupStates(value: unknown): SetupState[] {
       {
         id: text(entry, 'id') ?? 'unknown',
         ok: bool(entry, 'ok') ?? false,
-        severity: (severity === 'warn' ? 'warning' : severity) as SetupState['severity'],
+        severity: (severity === 'warning' ? 'warn' : severity) as SetupState['severity'],
         message: text(entry, 'message') ?? '',
         remedy: text(entry, 'remedy') ?? '',
         ...(text(entry, 'docs_ref', 'docsRef') ? { docsRef: text(entry, 'docs_ref', 'docsRef') } : {}),
@@ -216,7 +216,7 @@ export function normalizeFileEntry(raw: unknown): FileView {
   const path = text(bag, 'path') ?? '';
   const rel = text(bag, 'rel') ?? path;
   const name = text(bag, 'name') ?? rel.split(/[\\/]/).filter(Boolean).pop() ?? rel;
-  const isDir = bool(bag, 'is_dir', 'isDir') ?? text(bag, 'type') === 'dir';
+  const isDir = bool(bag, 'is_dir', 'isDir') ?? text(bag, 'type', 'kind') === 'dir';
   return {
     rootId: text(bag, 'root_id', 'rootId') ?? '',
     toolId: text(bag, 'tool_id', 'toolId') ?? null,
@@ -224,6 +224,7 @@ export function normalizeFileEntry(raw: unknown): FileView {
     path,
     name,
     isDir,
+    kind: text(bag, 'kind', 'type') ?? 'other',
     bytes: num(bag, 'bytes', 'size') ?? 0,
     mtime: text(bag, 'mtime') ?? null,
     ext: text(bag, 'ext') ?? '',
@@ -249,7 +250,7 @@ export function normalizeArtifact(raw: unknown): JobArtifact {
   };
 }
 
-export function normalizeJob(raw: unknown): JobView {
+export function normalizeJob(raw: unknown): Job {
   const bag = asRecord(raw) ?? {};
   return {
     id: text(bag, 'id') ?? '',
@@ -258,7 +259,7 @@ export function normalizeJob(raw: unknown): JobView {
     argv: asTextArray(bag.argv),
     cwd: text(bag, 'cwd') ?? '',
     state: (text(bag, 'state') ?? 'queued') as JobState,
-    failure_kind: (text(bag, 'failure_kind', 'failureKind') ?? null) as JobView['failure_kind'],
+    failure_kind: (text(bag, 'failure_kind', 'failureKind') ?? null) as Job['failure_kind'],
     exit_code: num(bag, 'exit_code', 'exitCode') ?? null,
     signal: text(bag, 'signal') ?? null,
     pid: num(bag, 'pid') ?? null,
@@ -266,44 +267,25 @@ export function normalizeJob(raw: unknown): JobView {
     started_at: text(bag, 'started_at', 'startedAt') ?? null,
     ended_at: text(bag, 'ended_at', 'endedAt') ?? null,
     duration_ms: num(bag, 'duration_ms', 'durationMs') ?? null,
-    out_path: text(bag, 'out_path', 'outPath') ?? null,
+    out: text(bag, 'out', 'out_path') ?? text(rec(bag, 'out') ?? {}, 'path') ?? null,
     out_was_defaulted: bool(bag, 'out_was_defaulted', 'outWasDefaulted') ?? false,
     timeout_ms: num(bag, 'timeout_ms', 'timeoutMs') ?? 0,
     truncated: {
       stdout: bool(rec(bag, 'truncated') ?? {}, 'stdout') ?? false,
       stderr: bool(rec(bag, 'truncated') ?? {}, 'stderr') ?? false,
     },
-    ...(asArray(bag.positionals).length > 0
-      ? {
-          positionals: asArray(bag.positionals).flatMap((entry) => {
-            if (!isRecord(entry)) return [];
-            return [
-              {
-                root_id: text(entry, 'root_id', 'rootId') ?? '',
-                rel: text(entry, 'rel') ?? '',
-                path: text(entry, 'path') ?? '',
-              },
-            ];
-          }),
-        }
-      : {}),
-    ...(rec(bag, 'params') ? { params: rec(bag, 'params') as JobView['params'] } : {}),
-    ...(rec(bag, 'out') ? { out: rec(bag, 'out') as JobView['out'] } : {}),
-    ...(asArray(bag.artifacts).length > 0 ? { artifacts: asArray(bag.artifacts).map(normalizeArtifact) } : {}),
-    ...(asArray(bag.warnings).length > 0 ? { warnings: asTextArray(bag.warnings) } : {}),
-    ...(bool(bag, 'confirmed_untrusted', 'confirmedUntrusted') !== undefined
-      ? { confirmed_untrusted: bool(bag, 'confirmed_untrusted', 'confirmedUntrusted') }
-      : {}),
-    ...(rec(bag, 'origin') ? { origin: rec(bag, 'origin') as JobView['origin'] } : {}),
-    ...(num(bag, 'stdout_bytes', 'stdoutBytes') !== undefined
-      ? { stdout_bytes: num(bag, 'stdout_bytes', 'stdoutBytes') }
-      : {}),
-    ...(num(bag, 'stderr_bytes', 'stderrBytes') !== undefined
-      ? { stderr_bytes: num(bag, 'stderr_bytes', 'stderrBytes') }
-      : {}),
-    ...(bag.result_json !== undefined ? { result_json: bag.result_json } : {}),
-    ...(bag.result_text !== undefined ? { result_text: asText(bag.result_text) ?? null } : {}),
-    ...(rec(bag, 'details') ? { details: rec(bag, 'details') } : {}),
+    positionals: asArray(bag.positionals).flatMap((entry): JobPositional[] => {
+      if (!isRecord(entry)) return [];
+      const kind = text(entry, 'kind');
+      return [{ kind: kind === 'dir' || kind === 'text' || kind === 'choice' ? kind : 'file', root_id: text(entry, 'root_id'), rel: text(entry, 'rel'), value: text(entry, 'value', 'text') }];
+    }),
+    params: rec(bag, 'params') ?? {},
+    artifacts: asArray(bag.artifacts).map(normalizeArtifact),
+    warnings: asTextArray(bag.warnings),
+    confirmed_untrusted: bool(bag, 'confirmed_untrusted') ?? false,
+    origin: (text(bag, 'origin') ?? null) as Job['origin'],
+    stdout_bytes: num(bag, 'stdout_bytes') ?? 0,
+    stderr_bytes: num(bag, 'stderr_bytes') ?? 0,
   };
 }
 
@@ -311,7 +293,9 @@ export function normalizePreview(raw: unknown, fallback?: { rootId: string; rel:
   const bag = asRecord(raw) ?? {};
   const rootId = text(bag, 'root_id', 'rootId') ?? fallback?.rootId ?? '';
   const rel = text(bag, 'rel') ?? fallback?.rel ?? '';
-  const kindText = text(bag, 'kind') ?? '';
+  const declaredKind = text(bag, 'kind') ?? '';
+  const fileExt = rel.split('.').at(-1)?.toLowerCase() ?? '';
+  const kindText = ['mesh', 'script'].includes(declaredKind) && MODE_BY_KIND[fileExt] === declaredKind ? fileExt : text(bag, 'preview_kind', 'kind') ?? '';
   const mode = MODE_BY_KIND[kindText] ?? 'unsupported';
   const hints = rec(bag, 'hint', 'meta');
   return {
@@ -329,13 +313,13 @@ export function normalizePreview(raw: unknown, fallback?: { rootId: string; rel:
       const message = asText(entry);
       return message ? [{ message }] : [];
     }),
-    report: (rec(bag, 'report') as PreviewView['report']) ?? null,
+    report: (rec(bag, 'report') as unknown as PreviewView['report']) ?? null,
     hint: hints ? { triangles: num(hints, 'triangles'), size_m: rec(hints, 'size_m') as never } : null,
     script: (rec(bag, 'script') as PreviewView['script']) ?? null,
     sandbox: (rec(bag, 'sandbox') as PreviewView['sandbox']) ?? null,
     compareCandidates: asArray(pick(bag, 'compare_candidates', 'compareCandidates')).flatMap((entry) => {
       if (!isRecord(entry)) return [];
-      const kind = asPreviewKind(entry.kind);
+      const kind = asPreviewKind(entry.kind) ?? asPreviewKind((text(entry, 'rel') ?? '').split('.').at(-1)?.toLowerCase());
       const candidateRoot = text(entry, 'root_id', 'rootId');
       const candidateRel = text(entry, 'rel');
       if (!kind || !candidateRoot || !candidateRel) return [];
@@ -382,7 +366,7 @@ export function normalizeMcpServer(raw: unknown): McpServerView {
     notes: pick(bag, 'notes') as McpServerView['notes'],
     builtin: bool(bag, 'builtin'),
     placeholder: bool(bag, 'placeholder'),
-    lastTest: lastTest ? (lastTest as McpServerTestResult) : null,
+    lastTest: lastTest ? (lastTest as unknown as McpServerTestResult) : null,
     raw,
   };
 }
@@ -443,34 +427,27 @@ export function normalizeExportTarget(raw: unknown): ExportTargetView {
 
 export function normalizeExportPreview(raw: unknown): ExportPreview {
   const bag = asRecord(raw) ?? {};
+  const target = rec(bag, 'target') ?? {};
+  const diff = pick(bag, 'diff', 'hunks');
   return {
-    target: (text(bag, 'target') === 'global' ? 'global' : 'project') as ExportPreview['target'],
-    path: text(bag, 'path') ?? '',
-    exists: bool(bag, 'exists') ?? false,
+    target: (text(bag, 'target') ?? text(target, 'kind')) === 'global' ? 'global' : 'project',
+    path: text(bag, 'path') ?? text(target, 'path') ?? '',
+    exists: bool(bag, 'exists') ?? bool(target, 'exists') ?? false,
     before: text(bag, 'before_jsonc', 'before') ?? '',
     after: text(bag, 'after_jsonc', 'after') ?? '',
-    diff: asArray(pick(bag, 'diff', 'hunks')).flatMap((entry) => {
+    diff: typeof diff === 'string' ? diff : asArray(diff).flatMap((entry) => {
       if (!isRecord(entry)) return [];
-      const pointer = text(entry, 'pointer', 'header') ?? '';
-      return [
-        {
-          op: text(entry, 'op') as ExportPreview['diff'][number]['op'],
-          pointer,
-          before: entry.before,
-          after: entry.after,
-          header: text(entry, 'header'),
-          lines: asTextArray(entry.lines),
-        },
-      ];
+      return [{ op: text(entry, 'op') as 'add' | 'replace' | 'remove' | undefined,
+        pointer: text(entry, 'pointer', 'header') ?? '', before: entry.before, after: entry.after,
+        header: text(entry, 'header'), lines: asTextArray(entry.lines) }];
     }),
     warnings: asTextArray(bag.warnings),
-    blocked: bool(bag, 'blocked') ?? false,
-    blockReason: text(bag, 'block_reason', 'blockReason', 'blocked_reason') ?? null,
+    blocked: bool(bag, 'blocked') ?? bool(target, 'blocked') ?? false,
+    blockReason: text(bag, 'block_reason', 'blockReason', 'blocked_reason') ?? text(target, 'block_reason') ?? null,
     sha256: text(bag, 'sha256', 'expected_sha256') ?? null,
     requiresConfirmation: bool(bag, 'requires_confirmation', 'requiresConfirmation'),
   };
 }
-
 export function normalizeSettings(raw: unknown): SettingsView {
   const bag = asRecord(raw) ?? {};
   return {
@@ -492,8 +469,8 @@ export function normalizeSecret(raw: unknown): SecretView {
   const source = text(bag, 'source');
   return {
     name: text(bag, 'name') ?? '',
-    present: bool(bag, 'present') ?? false,
-    source: (source === 'env' || source === 'file' ? source : 'none') as SecretView['source'],
+    present: bool(bag, 'present', 'configured') ?? false,
+    source: (source === 'env' || source === 'file' ? source : bool(bag, 'configured') ? 'file' : 'none') as SecretView['source'],
     updated_at: text(bag, 'updated_at', 'updatedAt') ?? null,
   };
 }
@@ -531,7 +508,7 @@ export function normalizeDiagnostics(raw: unknown): DiagnosticsResponse {
   const bag = asRecord(raw) ?? {};
   return {
     checked_at: text(bag, 'checked_at', 'checkedAt'),
-    items: asArray(pick(bag, 'items')).flatMap((entry): DiagnosticsItem[] => {
+    items: asArray(pick(bag, 'checks', 'items')).flatMap((entry): DiagnosticsItem[] => {
       if (!isRecord(entry)) return [];
       const severity = text(entry, 'severity') ?? 'info';
       return [

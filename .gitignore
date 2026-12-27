@@ -6,6 +6,8 @@ node_modules/
 dist/
 .build/
 *.tsbuildinfo
+playwright-report/
+test-results/
 
 # runtime state and secrets
 .3dcp/

@@ -1,7 +1,7 @@
 ﻿---
 description: Frontend builder for 3d-control-plane. Implements the Vite/React/TypeScript UI: top tool tabs, schema-driven Fast/Balanced/Advanced forms, tooltips from the glossary, image upload and URL input, Three.js preview, dual-mode file browser, MCP/skills panel, and live job/status drawer.
 mode: subagent
-model: console-nvidia/z-ai/glm-5.3-flash
+model: arena/arena-auto
 permissions:
   - action: edit
     resource: "web/**"

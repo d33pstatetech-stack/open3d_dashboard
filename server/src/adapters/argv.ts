@@ -9,6 +9,7 @@ export interface ArgvFlag {
   flag: string;
   /** null for a switch (emitted without a value) */
   values: string[] | null;
+  repeatable?: boolean;
 }
 
 export interface ArgvInput {
@@ -49,10 +50,14 @@ export function buildArgv(input: ArgvInput): string[] {
   }
   for (const entry of input.flags) {
     assertSafeFlag(entry.flag);
-    argv.push(entry.flag);
-    if (entry.values === null) continue;
+    if (entry.values === null) {
+      argv.push(entry.flag);
+      continue;
+    }
+    if (!entry.repeatable) argv.push(entry.flag);
     for (const value of entry.values) {
       assertSafeArgvElement(value, entry.flag);
+      if (entry.repeatable) argv.push(entry.flag);
       argv.push(value);
     }
   }

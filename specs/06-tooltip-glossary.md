@@ -25,9 +25,9 @@ redefine an existing `id` (test fails).
 | `id` | string | unique, kebab-case |
 | `term` | string | display term, ≥ 2 chars |
 | `aliases` | string[] | other spellings/abbreviations matched in UI text; may be empty |
-| `short_definition` | string | one sentence, ≥ 15 chars |
-| `plain_english` | string | explanation for a non-CAD user, ≥ 15 chars |
-| `notes` | string | tradeoffs, gotchas, or where it matters, ≥ 15 chars |
+| `short_definition` | string | one sentence, trimmed length ≥ 15 |
+| `plain_english` | string | explanation for a non-CAD user, trimmed length ≥ 15 |
+| `notes` | string | tradeoffs, gotchas, or where it matters, trimmed length ≥ 15 |
 
 `[CAP]` ships 56 entries, all complete, all with `aliases` and `notes`. The 56 required
 ids are `REQUIRED_TERM_IDS` in `tools/data/glossary.mjs`: `mesh, vertex, triangle,
@@ -52,14 +52,18 @@ objects in total — carries:
 | `impact_when_decreased` | What happens when the value goes down |
 | `tradeoffs_or_notes` | Tradeoffs, preconditions, gotchas |
 
-Each field must be a string of **≥ 15 non-space characters** (the generator's rule).
+Each field must be a string whose **trimmed length is ≥ 15 characters** — the
+generator's exact rule is `typeof v !== "string" || v.trim().length < 15 → fail`
+(`tools/build-capabilities.mjs:627-631`), so internal spaces **count** toward the 15.
+(The frozen `[CAP]` was verified to pass this rule for all 2243 objects.)
 `tooltip_quality` classifies provenance and drives presentation:
 
 | `tooltip_quality` | Count | What the UI must do |
 | --- | --- | --- |
 | `curated` | 100 CLI + 1 env + 16 model objects | Show all five sections as authoritative. |
 | `doc-mined` | 377 script options | Show all five; the impact sections quote the documented line and name the source file; label "documented in `<file>`". |
-| `registration-derived` | 403 functions + 1346 options | Show all five, but the impact sections state that GeoMeshy **does not state the direction**; render `tradeoffs_or_notes` first and never imply a numeric range or default (their `type` is literally `"unknown (GeoMeshy does not print option types)"` and `default` is `"not stated by GeoMeshy"`). |
+| `registration-derived` script **functions** (403) | Show all five, render `tradeoffs_or_notes` first and never imply a numeric range or default. Functions use `type: "function"` and `default: "n/a (called from script code)"`; their tradeoff text states that defaults and ranges "are not printed by `geomeshy api`" — the UI labels this "not printed by GeoMeshy" (verified: 403/403). |
+| `registration-derived` script **options** (1346) | Show all five, but the impact sections state that GeoMeshy **does not state the direction**; render `tradeoffs_or_notes` first and never imply a numeric range or default. Options use `type: "unknown (GeoMeshy does not print option types)"` and `default: "not stated by GeoMeshy"` (verified: 1346/1346). |
 
 ### 2.3 Honesty rules
 
@@ -88,8 +92,11 @@ Each field must be a string of **≥ 15 non-space characters** (the generator's 
    and remain readable at 200% zoom.
 6. Glossary terms inside tooltip text and inside UI labels are wrapped in a `<Term id>`
    component that resolves to a glossary entry; unknown ids fail the build.
-7. Alias matching uses the generator's rule: case-insensitive substring match against
-   `id`, `term` and `aliases`, ignoring aliases shorter than 3 characters.
+7. The `<Term>` resolver matches aliases case-insensitively against `id`, `term` and
+   `aliases`, ignoring aliases shorter than 3 characters. The **static scan** (§4.2)
+   uses whole-word matching on user-visible strings only — the generator's substring
+   rule (`tools/build-capabilities.mjs:219-226`) is frozen generator behaviour for
+   tooltip enrichment and is **not** the UI rule.
 
 ## 4. Coverage test (release gate)
 
@@ -102,17 +109,27 @@ Fails, with the offending ids listed, when any of these is untrue:
 1. `CAP.schema_version === "1.0.0"` and the §7.2 counts in `specs/01` hold
    (18 commands, 100 CLI parameters, 1 env, 9 constants, 7 model functions, 403
    functions, 1723 options, 56 glossary terms, 2243 parameter-like objects).
-2. Every parameter-like object has all twelve required fields plus
-   `tooltip.{short_definition, cad_jargon_explanation, impact_when_increased,
-   impact_when_decreased, tradeoffs_or_notes}`, each a string with ≥ 15 non-space
-   characters.
+2. Every parameter-like object has all twelve required fields — `id`, `command`,
+   `flag_or_var`, `type`, `default`, `allowed_values_or_range`, `required`,
+   `category`, `accepts_image_input`, `source_md_files`, `mode_tier` and `tooltip`
+   (the twelfth field **is** the tooltip object; it is not counted twice) — and each
+   of the five `tooltip` sub-fields (`short_definition`, `cad_jargon_explanation`,
+   `impact_when_increased`, `impact_when_decreased`, `tradeoffs_or_notes`) is a
+   string whose trimmed length is ≥ 15 characters (internal spaces count;
+   `tools/build-capabilities.mjs:627-631`).
 3. `mode_tier` ∈ `{fast, balanced, advanced}`; `source_md_files` is a non-empty array;
    `accepts_image_input` is a boolean; all `id`s are unique.
 4. Every glossary entry (`CAP` and overlay) has `term` (≥ 2 chars), `short_definition`,
-   `plain_english`, `notes` (each ≥ 15 chars); all 56 `REQUIRED_TERM_IDS` exist; no
+   `plain_english`, `notes` (each with trimmed length ≥ 15 — the generator's glossary
+   rule, `tools/build-capabilities.mjs:646-648`); all 56 `REQUIRED_TERM_IDS` exist; no
    overlay entry redefines a `CAP` id.
-5. Every `registration-derived` tooltip contains the phrase "not stated" or "does not
-   state", and no script option's `type`/`default` claims a concrete value.
+5. Marker rules, scoped per surface (verified counts against the frozen `[CAP]`):
+   every `registration-derived` script **option** tooltip contains "not stated" or
+   "does not state" (1346/1346); every `registration-derived` script **function**
+   tooltip contains "not printed" (403/403 — the function tradeoff text says defaults
+   and ranges "are not printed by `geomeshy api`", so the option-only "not stated"
+   marker is **not** required of functions); and no script option's `type`/`default`
+   claims a concrete value.
 6. `tool.core_accepts_image_input === false` and no tooltip contains an image-to-3D
    claim for core GeoMeshy.
 
@@ -120,9 +137,14 @@ Fails, with the offending ids listed, when any of these is untrue:
 
 1. Scans `web/src` for `<Term id="...">` usages and asserts every id resolves in
    `CAP.glossary ∪ overlay`.
-2. Scans `web/src` string literals for every glossary alias (≥ 3 chars, case-insensitive)
-   and asserts that a matching `<Term>` wrapper or an explicit tooltip reference exists in
-   the same file; a bare un-glossed CAD term fails.
+2. Scans **user-visible strings only** — JSX text nodes and `label`, `title`,
+   `placeholder` (and `aria-label`) prop values, never code identifiers — for every
+   glossary alias of ≥ 3 characters using **whole-word/token matching** (word-boundary
+   match, case-insensitive; substring matching is forbidden because it produces false
+   positives such as `obj` inside `object`), and asserts that a matching `<Term>`
+   wrapper or an explicit tooltip reference exists in the same file; a bare un-glossed
+   CAD term fails. An explicit stop-list suppresses known collisions. Fixture test: a
+   file containing "object" and "string" must **not** fail on the aliases `obj`/`rig`.
 3. Asserts no parameter id or flag literal appears in `web/src` outside tests/fixtures
    (cross-check with `specs/02` §10.2).
 
@@ -143,7 +165,7 @@ without Playwright; CI on the Linux box must not skip it.
 ## 5. Acceptance criteria (tooltips)
 
 1. `tests/unit/tooltip-coverage.test.ts` passes against the frozen `[CAP]` and fails when
-   any single tooltip field is blanked or shortened below 15 characters (mutation test).
+   any single tooltip field is blanked or trimmed below 15 characters (mutation test).
 2. Every one of the 2243 parameter-like objects is covered by the schema layer; the test
    output names the count it verified.
 3. The static UI layer finds zero un-glossed CAD terms and zero parameter literals.

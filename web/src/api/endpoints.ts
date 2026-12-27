@@ -1,5 +1,5 @@
-/**
- * The complete set of API calls this client makes (specs/01 §8, §9).
+﻿/**
+ * The complete set of API calls this client makes (specs/01 Â§8, Â§9).
  *
  * Every function is a thin wrapper: no flags, defaults or capability knowledge live here.
  * The header comment of each group names the spec table it mirrors so the call inventory
@@ -73,15 +73,16 @@ import type {
   ToolEntryView,
   ToolHealthResponse,
   ToolView,
-} from '@/types/api';
-import type { JobLogPage, JobView } from '@/types/job';
+} from './wire';
+import type { Job, JobLogLine } from '@shared/contract';
+interface JobLogPage { items: JobLogLine[]; next_after_seq: number | null }
 import type { JobArtifact } from '@shared/contract';
 
 type Query = Record<string, QueryValue>;
 const list = <T>(payload: unknown, mapper: (raw: unknown) => T): T[] =>
   asArray(asRecord(payload)?.items).map(mapper);
 
-// --- §8.1 meta and diagnostics --------------------------------------------------------
+// --- Â§8.1 meta and diagnostics --------------------------------------------------------
 export const getHealth = (): Promise<HealthResponse> => apiJson<HealthResponse>('/health');
 export const getMeta = (): Promise<MetaResponse> => apiJson<MetaResponse>('/meta');
 export const getDiagnostics = async (): Promise<DiagnosticsResponse> =>
@@ -89,7 +90,7 @@ export const getDiagnostics = async (): Promise<DiagnosticsResponse> =>
 export const runDiagnostics = async (): Promise<DiagnosticsResponse> =>
   normalizeDiagnostics(await apiJson('/diagnostics/run', { method: 'POST', body: {} }));
 
-// --- §8.2 tools and capabilities -----------------------------------------------------
+// --- Â§8.2 tools and capabilities -----------------------------------------------------
 export const listTools = async (): Promise<ToolView[]> => list(await apiJson('/tools'), normalizeTool);
 export const getTool = async (toolId: string): Promise<ToolView> =>
   normalizeTool(await apiJson(`/tools/${encodeURIComponent(toolId)}`));
@@ -139,7 +140,7 @@ export const fetchCapabilities = (
     ...(options.signal ? { signal: options.signal } : {}),
   });
 
-// --- §8.3 jobs -----------------------------------------------------------------------
+// --- Â§8.3 jobs -----------------------------------------------------------------------
 export const previewArgv = (toolId: string, request: JobRequest, signal?: AbortSignal): Promise<ArgvPreview> =>
   apiJson<ArgvPreview>(`/tools/${encodeURIComponent(toolId)}/argv-preview`, {
     method: 'POST',
@@ -147,15 +148,15 @@ export const previewArgv = (toolId: string, request: JobRequest, signal?: AbortS
     ...(signal ? { signal } : {}),
   });
 
-export const createJob = async (toolId: string, request: JobRequest): Promise<JobView> =>
+export const createJob = async (toolId: string, request: JobRequest): Promise<Job> =>
   normalizeJob(await apiJson(`/tools/${encodeURIComponent(toolId)}/jobs`, { method: 'POST', body: request }));
 
-export const listJobs = async (query: Query = {}): Promise<{ items: JobView[]; nextCursor: string | null }> => {
+export const listJobs = async (query: Query = {}): Promise<{ items: Job[]; nextCursor: string | null }> => {
   const payload = asRecord(await apiJson('/jobs', { query })) ?? {};
   return { items: asArray(payload.items).map(normalizeJob), nextCursor: asText(payload.next_cursor) ?? null };
 };
 
-export const getJob = async (jobId: string): Promise<JobView> =>
+export const getJob = async (jobId: string): Promise<Job> =>
   normalizeJob(await apiJson(`/jobs/${encodeURIComponent(jobId)}`));
 
 export const getJobLog = async (jobId: string, query: Query = {}): Promise<JobLogPage> => {
@@ -189,7 +190,7 @@ export const getJobArtifacts = async (jobId: string): Promise<JobArtifact[]> =>
 
 export const jobEventsPath = (jobId: string): string => `/jobs/${encodeURIComponent(jobId)}/events`;
 
-// --- §8.4 files ----------------------------------------------------------------------
+// --- Â§8.4 files ----------------------------------------------------------------------
 export const listRoots = async (): Promise<RootView[]> => list(await apiJson('/files/roots'), normalizeRoot);
 
 export const addRoot = async (body: { path: string; label?: string; tool_id?: string | null; writable?: boolean }): Promise<RootView> =>
@@ -250,10 +251,10 @@ export const statFile = async (query: { root_id: string; rel: string }): Promise
   normalizeFileEntry(await apiJson('/files/stat', { query }));
 
 export const getPreview = async (query: { root_id: string; rel: string }): Promise<PreviewView> =>
-  normalizePreview(await apiJson('/files/preview', { query }), query);
+  normalizePreview(await apiJson('/files/preview', { query }), { rootId: query.root_id, rel: query.rel });
 
 /**
- * Documented raw endpoint. specs/03 §4 prefers the descriptor's own URL; the frozen
+ * Documented raw endpoint. specs/03 Â§4 prefers the descriptor's own URL; the frozen
  * `PreviewDescriptor` has none, so this builder is the fallback (reported contract gap).
  */
 export const rawFileUrl = (query: { root_id: string; rel: string; disposition?: 'inline' | 'attachment'; html_mode?: 'sandbox' | 'network' }): string =>
@@ -285,7 +286,7 @@ export const uploadFile = async (form: FormData): Promise<FileView> =>
 export const deleteEntry = (query: { root_id: string; rel: string; recursive?: boolean }): Promise<unknown> =>
   apiJson('/files/entry', { method: 'DELETE', query });
 
-// --- §8.5 images ---------------------------------------------------------------------
+// --- Â§8.5 images ---------------------------------------------------------------------
 export const listImageRoutes = async (toolId?: string): Promise<unknown[]> => {
   const payload = asRecord(await apiJson('/images/routes', { query: toolId ? { tool_id: toolId } : {} })) ?? {};
   return asArray(payload.items);
@@ -313,9 +314,9 @@ export const runImageRouteA = async (body: {
   pipeline: 'neural-lab' | 'sf3d-cpu';
   out_root_id?: string;
   confirm_untrusted: true;
-}): Promise<JobView> => normalizeJob(await apiJson('/images/routes/A/run', { method: 'POST', body }));
+}): Promise<Job> => normalizeJob(await apiJson('/images/routes/A/run', { method: 'POST', body }));
 
-// --- §8.6 LLM harness ---------------------------------------------------------------
+// --- Â§8.6 LLM harness ---------------------------------------------------------------
 export const getLlmConfig = async (): Promise<LlmConfigView> =>
   normalizeLlmConfig(await apiJson('/llm/config'));
 
@@ -343,7 +344,7 @@ export const cancelLlmSession = (sessionId: string): Promise<unknown> =>
 export const llmSessionEventsPath = (sessionId: string): string =>
   `/llm/sessions/${encodeURIComponent(sessionId)}/events`;
 
-// --- §8.7 System 1 ------------------------------------------------------------------
+// --- Â§8.7 System 1 ------------------------------------------------------------------
 export const getSystem1Config = async (): Promise<System1ConfigView> =>
   normalizeSystem1Config(await apiJson('/system1/config'));
 
@@ -353,10 +354,12 @@ export const putSystem1Config = async (body: Record<string, unknown>): Promise<S
 export const decide = (body: SystemOneRequest): Promise<SystemOneResponse> =>
   apiJson<SystemOneResponse>('/system1/decide', { method: 'POST', body });
 
-export const suggestParams = (body: SuggestParamsRequest): Promise<SuggestParamsResponse> =>
-  apiJson<SuggestParamsResponse>('/system1/suggest-params', { method: 'POST', body });
+export const suggestParams = async (body: SuggestParamsRequest): Promise<SuggestParamsResponse> => {
+  const payload = asRecord(await apiJson('/system1/suggest-params', { method: 'POST', body: { ...body, params: body.current } })) ?? {};
+  return { ...payload, suggestions: asArray(payload.suggestions ?? payload.items) as SuggestParamsResponse['suggestions'], rejected: asArray(payload.rejected) as SuggestParamsResponse['rejected'] };
+};
 
-// --- §8.8 MCP registry --------------------------------------------------------------
+// --- Â§8.8 MCP registry --------------------------------------------------------------
 export const listMcpServers = async (): Promise<McpServerView[]> =>
   list(await apiJson('/mcp/servers'), normalizeMcpServer);
 
@@ -398,15 +401,15 @@ export const deleteMcpTool = (toolEntryId: string): Promise<unknown> =>
 export const getPermissions = async (): Promise<PermissionsResponse> => {
   const payload = asRecord(await apiJson('/mcp/permissions')) ?? {};
   return {
-    rules: normalizePermissionRules(payload.rules),
+    rules: normalizePermissionRules(payload.rules ?? payload.items),
     ...(Array.isArray(payload.base) ? { base: normalizePermissionRules(payload.base) } : {}),
     ...(Array.isArray(payload.policies) ? { policies: payload.policies } : {}),
   };
 };
 
 export const putPermissions = async (rules: PermissionRule[]): Promise<PermissionsResponse> => {
-  const payload = asRecord(await apiJson('/mcp/permissions', { method: 'PUT', body: { rules } })) ?? {};
-  return { rules: normalizePermissionRules(payload.rules ?? rules) };
+  const payload = asRecord(await apiJson('/mcp/permissions', { method: 'PUT', body: rules })) ?? {};
+  return { rules: normalizePermissionRules(payload.rules ?? payload.items ?? rules) };
 };
 
 export const validatePermissions = (rules: PermissionRule[]): Promise<PermissionsValidateResponse> =>
@@ -415,17 +418,17 @@ export const validatePermissions = (rules: PermissionRule[]): Promise<Permission
 export const listExportTargets = async (): Promise<ExportTargetView[]> =>
   list(await apiJson('/mcp/export/targets'), normalizeExportTarget);
 
-export const previewExport = async (target: 'project' | 'global'): Promise<ExportPreview> =>
-  normalizeExportPreview(await apiJson('/mcp/export/preview', { query: { target } }));
+export const previewExport = async (target: 'project' | 'global', acknowledge?: boolean): Promise<ExportPreview> =>
+  normalizeExportPreview(await apiJson('/mcp/export/preview', { query: { target, acknowledge_global_write: acknowledge } }));
 
 export const applyExport = (body: {
   target: 'project' | 'global';
   confirm: true;
   expected_sha256: string;
   acknowledge_global_write?: true;
-}): Promise<ExportApplyResponse> => apiJson<ExportApplyResponse>('/mcp/export/apply', { method: 'POST', body });
+}): Promise<ExportApplyResponse> => apiJson<ExportApplyResponse & { file?: string; backup?: string }>('/mcp/export/apply', { method: 'POST', body }).then(result => ({ ...result, written_path: result.written_path ?? result.file ?? '', backup_path: result.backup_path ?? result.backup ?? null }));
 
-// --- §8.10 MCP bridge ---------------------------------------------------------------
+// --- Â§8.10 MCP bridge ---------------------------------------------------------------
 export const createMcpSession = async (serverId: string, body: { workspace_root_id: string; allow_build?: boolean }): Promise<McpSessionView> =>
   (await apiJson(`/mcp/servers/${encodeURIComponent(serverId)}/sessions`, { method: 'POST', body })) as McpSessionView;
 
@@ -444,7 +447,7 @@ export const deleteMcpSession = (sessionId: string): Promise<unknown> =>
 export const mcpSessionEventsPath = (sessionId: string): string =>
   `/mcp/sessions/${encodeURIComponent(sessionId)}/events`;
 
-// --- §8.9 settings and secrets ------------------------------------------------------
+// --- Â§8.9 settings and secrets ------------------------------------------------------
 export const getSettings = async (): Promise<SettingsView> =>
   normalizeSettings(await apiJson('/settings'));
 

@@ -16,6 +16,7 @@ export const STATUS_BY_CODE: Record<ErrorCode, number> = {
   not_found: 404,
   conflict: 409,
   no_writable_root: 409,
+  root_not_writable: 403,
   protected_path: 403,
   path_outside_root: 403,
   symlink_escape: 403,

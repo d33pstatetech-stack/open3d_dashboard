@@ -11,7 +11,7 @@ in the UI or the API.
 | --- | --- |
 | Explicit | A root exists only because the user added it in Settings → File roots, or because it is an app-owned default (`.3dcp/outputs`, and `GEOMESHY_WORKSPACE` when set). |
 | Canonical | On registration the server resolves `fs.realpath` and stores both `path` (as typed) and `realpath` (canonical). Containment is always tested against `realpath`. |
-| Read vs write | `writable` defaults to `false`. Writes (`write`, `upload`, `mkdir`, `delete`, job `--out`) require a writable root. |
+| Read vs write | `writable` defaults to `false`. Writes (`write`, `upload`, `mkdir`, `delete`, job `--out`) require a writable root: a write into a read-only, non-protected root → `403 root_not_writable`; into the protected clone → `403 protected_path` (`specs/07` §2). |
 | Protected | The GeoMeshy clone (`GEOMESHY_REPO` / `config/protected-paths.json`) may be added **read-only**; every write attempt into it returns `403 protected_path`. |
 | No nesting | A new root that is inside, or contains, an existing root is rejected with `409 conflict` and `details.existing_root_id` (keeps containment unambiguous). |
 | Duplicates | Same canonical path twice → `409 conflict`. |
@@ -48,7 +48,10 @@ Filters (all optional, all server-side):
 | `root_id` | single root; omit for consolidated |
 | `path` | directory prefix relative to the root |
 | `ext` | one or comma list: `.glb,.obj,.stl,.png,.gif,.html,.json,.geo,.rhai,.log,.txt` |
-| `kind` | artifact kind from §4 |
+| `kind` | `FileKind` from §4 (`mesh`, `image`, `gif`, `html`, `json`, `script`, `text`, `log`, `dir`, `other`, `unsupported`) |
+| `type` | `file` \| `dir` — directories are excluded unless `type=dir` |
+| `content` | `true` — extend `q` to file contents (see below) |
+| `include_ignored` | `true` — include the ignore list (see below) |
 | `q` | case-insensitive substring on name; with `content=true` also searches `.geo`, `.rhai`, `.json`, `.txt`, `.log` files ≤ 256 KiB |
 | `since` / `until` | ISO-8601 mtime bounds |
 | `min_bytes` / `max_bytes` | size bounds |
@@ -66,19 +69,28 @@ dropped — it is returned with `meta_error: "unparsable_json"`.
 
 ## 4. Preview kinds and mapping
 
-| Extension | `kind` | Previewer | Inline cap |
-| --- | --- | --- | --- |
-| `.glb` | `glb` | Three.js mesh | 64 MiB |
-| `.obj` | `obj` | Three.js mesh | 64 MiB |
-| `.stl` | `stl` | Three.js mesh | 64 MiB |
-| `.png`, `.jpg`, `.jpeg`, `.webp` | `png`/`image` | image | 32 MiB |
-| `.gif` | `gif` | image (animated) | 32 MiB |
-| `.html`, `.htm` | `html` | sandboxed iframe | 8 MiB |
-| `.json` | `json` | report viewer | 8 MiB |
-| `.geo` | `geo` | read-only script view | 1 MiB |
-| `.rhai` | `rhai` | read-only script view | 1 MiB |
-| `.txt`, `.log`, `.md` | `txt` | capped text | 1 MiB |
-| anything else | `other` | download only | – |
+One `FileKind` vocabulary (defined in `specs/01` §8.4; mirrored in
+`shared/contract.ts`) — `FileEntry.kind` / `PreviewDescriptor.kind` use it, and
+`preview_kind` is the previewer id (`PreviewKind`: `glb`, `obj`, `stl`, `png`, `gif`,
+`html`, `json`, `geo`, `rhai`, or `null`):
+
+| Extension | `FileKind` | `preview_kind` | Previewer | Inline cap |
+| --- | --- | --- | --- | --- |
+| `.glb` | `mesh` | `glb` | Three.js mesh | 64 MiB |
+| `.obj` | `mesh` | `obj` | Three.js mesh | 64 MiB |
+| `.stl` | `mesh` | `stl` | Three.js mesh | 64 MiB |
+| `.png`, `.jpg`, `.jpeg`, `.webp` | `image` | `png` | image (shared previewer renders png/jpg/webp) | 32 MiB |
+| `.gif` | `gif` | `gif` | image (animated) | 32 MiB |
+| `.html`, `.htm` | `html` | `html` | literal source (never rendered — §5.4) | Server text limit, up to the 8 MiB preview limit |
+| `.json` | `json` | `json` | report viewer | 8 MiB |
+| `.geo` | `script` | `geo` | read-only script view | 1 MiB |
+| `.rhai` | `script` | `rhai` | read-only script view | 1 MiB |
+| `.txt`, `.md` | `text` | `null` | capped text | 1 MiB |
+| `.log` | `log` | `null` | capped text | 1 MiB |
+| anything else | `other` | `null` | download only | – |
+
+`unsupported` is reserved for descriptors of files that cannot be previewed safely
+(over the inline cap or an unknown binary); directories use `kind: "dir"`.
 
 `PreviewDescriptor` (see `specs/01` §8.4) is the only source of the preview URL, warnings
 and parsed `meta`. The client never constructs a file URL itself.
@@ -125,31 +137,24 @@ transparency, and a plain `<img>` for GIFs (plays natively). No server transform
   from a select (default `front`), and optional `--landmarks` JSON picker. `critic`
   "compares a reference PNG with a candidate PNG and reports geometric differences for
   one view"; it never generates geometry and always exits 0 `[CAP commands[critic]]`.
-- Findings are rendered from the job's stdout JSON. **UNVERIFIED**: the exact field names
-  of `critic`'s diagnostics JSON are not in `[VF]`; the viewer must render unknown JSON
-  generically and may only label the verified constants (`iou_min 0.85`,
-  `landmark_max 0.05`, foreground mask = luma ≥ 128, landmarks normalized 0..1 2D)
-  `[VF §1]`. Verify by running `geomeshy critic ref.png cand.png` on the Linux box and
-  capturing stdout.
+  The landmark picker enforces the **object** shape
+  (`{"reference":{"chin":[0.5,0.9]},"candidate":{"chin":[0.5,0.91]}}` — smoke fixture;
+  arrays are rejected by GeoMeshy with `landmarks must be objects`, exit 2,
+  `[VF §11.3]`).
+- Findings are rendered from the job's stdout JSON — the field names are **verified**
+  (`[VF §11.3]`, `crates/geomeshy-validation/src/critic.rs:21-40,88-118`,
+  `docs/cli-captures/landmarks-verification.txt`): `view`, `metrics` (`iou`,
+  `missing_fraction`, `extra_fraction`), `landmarks` (`{name: distance}`), `issues[]`
+  (`{severity, part, view, evidence, fix}`), `requires_visual_review`. The viewer may
+  label only the verified constants (`iou_min 0.85`, `landmark_max 0.05`, foreground
+  mask = luma ≥ 128, landmarks normalized 0..1 2D) `[VF §1]` and must render unknown
+  JSON generically underneath.
 
-### 5.4 HTML (GeoMeshy viewer) — sandboxed
+### 5.4 HTML (GeoMeshy viewer) — source only
 
-- Served through `GET /api/files/raw?html_mode=sandbox|network` and embedded in an
-  `<iframe sandbox="allow-scripts">`. **Never** add `allow-same-origin`,
-  `allow-top-navigation`, `allow-popups`, `allow-forms`, `allow-modals` or
-  `allow-downloads`.
-- Default `sandbox` CSP on the response:
-  `default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'`.
-- Opt-in `network` CSP (explicit per-preview toggle, off by default, with a persistent
-  warning):
-  `default-src 'none'; img-src https: data: blob:; style-src https: 'unsafe-inline'; script-src https: 'unsafe-inline'; connect-src https:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'`.
-- Always-visible warning from `[CAP] gltf_html_safety.geomeshy_html_viewer`: "Every build
-  writes an HTML orbit viewer that loads Three.js from a CDN." plus "this machine is
-  offline-safe only in sandbox mode; the viewer will render nothing without network"
-  `[VF §8]`.
-- Response headers: `X-Content-Type-Options: nosniff`, `Cache-Control: no-store`,
-  `Content-Disposition: inline`.
-- The `.html` artifact is never executed in the page's own origin.
+- Serve raw HTML as an attachment with `X-Content-Type-Options: nosniff`, `Cache-Control: no-store`, and a CSP containing `sandbox` and `default-src 'none'`.
+- Fetch HTML through the size-limited text endpoint and display it as literal source. Do not parse artifact markup or embed it in a frame.
+- Use the separate local mesh preview for interactivity.
 
 ### 5.5 JSON — pass/fail report viewer
 
@@ -159,7 +164,7 @@ Renders only verified keys; everything else goes to a collapsible raw tree.
 | --- | --- |
 | Verdict | `checks.<k>.{value, range, ok}` — pass/fail chips, failed checks first |
 | Measurements | `triangles`, `size_m.{width,height,depth}`, `ground_y`, `parts`, `colors`, `open_edges`, `nonmanifold_edges`, `degenerate_tris` |
-| Quality | `quality.schema` (warn when ≠ 2: `compare` rejects such reports `[VF §1]`), `quality.components.<name>.{triangles, bounds_m, size_m, connected_components, open_edges, nonmanifold_edges, degenerate_tris, fingerprint, smooth, metal, glow}` |
+| Quality | `quality.schema` (warn when ≠ 2: `compare` rejects such reports `[VF §1]`), `quality.components.<name>.{triangles, bounds_m, size_m, connected_components, open_edges, nonmanifold_edges, degenerate_tris, fingerprint, smooth, metal, glow}` plus the conditionally-present `material`, `joint` and `animation_tracks` keys the workflow adds when the model declares materials or a rig (`workflow/lib.rs:110-134`) |
 | Extras | `warnings[]`, `asset_exports`, `build_seconds`, `extra`, `objects` (only when present) |
 | UV / bake reports | `ok`, `errors`, `coverage`, `texels_per_meter`, `stretch`, `gutter_texels`, `faces_below_a_texel`, `charts`, `warnings`, `texels_without_detail`, `hidden_removed` `[IDX]` |
 
@@ -173,10 +178,7 @@ ok true` `[SMOKE]` / `range [5.0, 6.0], ok false` `[BAD]`.
 - Read-only, syntax-highlighted, line-numbered view with copy and download. **The browser
   never executes the script.**
 - Warning banner shown before any action that would run it:
-  "This file will be executed by GeoMeshy's Rhai engine as part of a build. The engine is
-  sandboxed: no file, network or process access, imports resolve only inside the model's
-  own directory, and it aborts after 900 seconds `[VF §2]` `[VF §1]`. Review the source
-  before running it."
+  "Only run models and dependencies you trust. GeoMeshy's Rhai imports are not confined to the model directory. The control plane's static import checks are not a sandbox."
 - Running requires an explicit confirmation that sets `confirm_untrusted: true`
   (`specs/07` §6); the confirmation names the file, its root and its origin (uploaded,
   LLM-drafted, or pre-existing).
@@ -200,16 +202,15 @@ ok true` `[SMOKE]` / `range [5.0, 6.0], ok false` `[BAD]`.
 2. `GET /api/files/raw` for `..`-escapes, absolute paths, NUL bytes, and symlinks pointing
    outside all roots returns `403 path_outside_root` / `403 symlink_escape`; no bytes are
    returned.
-3. A write, upload, mkdir or delete into a read-only or protected root returns
-   `403 protected_path`.
+3. A write, upload, mkdir or delete into a read-only, non-protected root returns
+   `403 root_not_writable`; into the protected clone returns `403 protected_path`.
 4. The consolidated browser returns entries from at least two roots, each tagged with
    `root_id` and `tool_id`, and every documented filter changes the result set.
 5. A `.glb`, an `.obj` and an `.stl` each render with orbit, wireframe toggle, reset
    camera and a bounding-box/dimension readout; a corrupt file shows an error card.
 6. A `.png` and a `.gif` preview; the baseline-vs-candidate view offers side-by-side and
    blink, and "Run critic" creates a `critic` job.
-7. The `.html` preview renders inside an iframe whose `sandbox` attribute is exactly
-   `allow-scripts`, with the CDN warning visible in both modes.
+7. The `.html` preview shows literal source. Artifact tags do not become page elements.
 8. The JSON viewer shows `checks.height` as pass for `[SMOKE]` and fail for `[BAD]`, warns
    when `quality.schema != 2`, and does not report absent optional keys as errors.
 9. A `.rhai` preview shows the untrusted-script warning and cannot be executed without a

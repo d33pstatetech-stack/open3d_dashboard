@@ -1,4 +1,4 @@
-/** Server-side adapter records and the frozen ToolSummary projection. */
+﻿/** Server-side adapter records and the frozen ToolSummary projection. */
 import type {
   AdapterState,
   HealthResult,
@@ -71,7 +71,7 @@ export interface ToolSummary {
 export function setupState(
   id: string,
   ok: boolean,
-  severity: "info" | "warning" | "error",
+  severity: "info" | "warn" | "error",
   message: string,
   remedy: string,
   docsRef?: string,

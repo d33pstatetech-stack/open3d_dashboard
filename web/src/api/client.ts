@@ -1,4 +1,4 @@
-import { authHeaders } from './token';
+﻿import { authHeaders } from './token';
 import { ApiError, errorFromResponse, networkError } from './errors';
 import { getTransport } from './transport';
 
@@ -105,6 +105,7 @@ export async function apiRequest<T = unknown>(
 
 export async function apiJson<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const response = await apiRequest<T>(path, options);
+  if (response.status === 204) return undefined as T;
   if (response.data === null) {
     throw new ApiError({ status: response.status, code: 'not_json', message: 'Empty response body' });
   }

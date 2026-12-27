@@ -1,12 +1,12 @@
-/**
- * Server-sent events client (specs/01 §9.2/§9.3).
+﻿/**
+ * Server-sent events client (specs/01 Â§9.2/Â§9.3).
  *
  * Built on `fetch` rather than `EventSource` so a bearer token can travel in a header and
  * so reconnection is explicit. Resume uses both channels the server supports: the
  * `after_seq` query parameter and the `Last-Event-ID` header. Frames whose monotonic `id`
  * was already delivered are dropped, so a reconnect never duplicates a log line.
  */
-import { authHeaders, getAuthToken } from './token';
+import { authHeaders } from './token';
 import { buildUrl, type QueryValue } from './client';
 import { getTransport } from './transport';
 
@@ -94,8 +94,7 @@ export function openSse(options: SseOptions): SseHandle {
       try {
         const query: Record<string, QueryValue> = { ...(options.query ?? {}) };
         if (lastSeq > 0) query.after_seq = lastSeq;
-        const token = getAuthToken();
-        const url = buildUrl(options.path, token ? { ...query, token } : query);
+        const url = buildUrl(options.path, query);
         const headers: Record<string, string> = {
           Accept: 'text/event-stream',
           'Cache-Control': 'no-cache',
@@ -124,7 +123,7 @@ export function openSse(options: SseOptions): SseHandle {
           continue;
         }
 
-        retries = 0;
+
         options.onOpen?.();
 
         const reader = response.body.getReader();
@@ -134,13 +133,16 @@ export function openSse(options: SseOptions): SseHandle {
           const { done, value } = await reader.read();
           if (done) break;
           buffer += decoder.decode(value, { stream: true });
+          buffer = buffer.replace(/\r\n/g, '\n');
           let boundary = buffer.indexOf('\n\n');
           while (boundary !== -1) {
             const block = buffer.slice(0, boundary);
             buffer = buffer.slice(boundary + 2);
             const frame = parseFrame(block);
             if (frame) {
-              const numericId = frame.id === null ? null : Number(frame.id);
+              const data = safeJson(frame.data);
+              const implicit = data && typeof data === 'object' && 'seq' in data && (frame.event === 'stdout' || frame.event === 'stderr') ? data.seq : null;
+              const numericId = frame.id === null ? typeof implicit === 'number' ? implicit : null : Number(frame.id);
               if (numericId !== null && Number.isFinite(numericId)) {
                 if (numericId <= lastSeq) {
                   boundary = buffer.indexOf('\n\n');
@@ -148,7 +150,7 @@ export function openSse(options: SseOptions): SseHandle {
                 }
                 lastSeq = numericId;
               }
-              options.onEvent(frame.event, safeJson(frame.data), frame.id);
+              options.onEvent(frame.event, data, frame.id);
               if (terminal.has(frame.event)) {
                 finished = true;
                 break;
