@@ -1,101 +1,68 @@
 # Handoff — 3D Control Plane (GeoMeshy dashboard)
 
-Last updated: 2026-12-26
+Last updated: 2026-12-27
 
 ## Snapshot
 
 - **Repo:** `https://github.com/d33pstatetech-stack/open3d_dashboard.git` (private), branch `main`.
-- **Latest commit:** `7b432b2` (app + specs + tests + reviews); base scaffold `4df68e7`. `handoff.md` is added in the commit after that.
-- **Project:** `C:\Users\noobdenial\Documents\AI_Tools\OpenCode\3d-control-plane` (Windows host; code targets Linux first, Windows where practical).
-- **Original GeoMeshy clone (read-only):** `C:\Users\noobdenial\Documents\AI_Tools\OpenCode\GeoMeshy\GeoMeshy`, HEAD `e8dbc00cc58ccf3a44dd7138e48ce168caa5fc31`. Never modify it; the committed tree does not include it.
-- **Status:** local app builds and Windows tests pass, but this is **not release-ready** — see review findings below.
+- **Verified code commit:** `8a6b754` (`fix: remove per-job scratch directory when a job finishes or is deleted`), following `d6130df` (`fix: harden job runner, file policy, MCP export and security boundaries`), `c2986a1`, `7b432b2`, `4df68e7`.
+- **Project:** `C:\Users\noobdenial\Documents\AI_Tools\OpenCode\3d-control-plane` (Windows host for editing; Linux is the primary verification target).
+- **Original GeoMeshy clone (read-only):** `C:\Users\noobdenial\Documents\AI_Tools\OpenCode\GeoMeshy\GeoMeshy`, HEAD `e8dbc00cc58ccf3a44dd7138e48ce168caa5fc31`. Never modify it; the only change is the pre-existing `AGENTS.md` modification. The committed tree does not include it.
+- **Status:** Linux full matrix and real-binary Chromium UI passed at `8a6b754`; released by pushing `main` to the private GitHub repo. Not an unqualified security sign-off — see remaining gaps below.
 
 ## Environment
 
-- Windows portable Node/npm: prepend `C:\Users\noobdenial\tools\node-v26.15.1-win-x64` to `PATH`.
-- Browser tests: Playwright with installed Edge (`CONTROL_PLANE_BROWSER_CHANNEL=msedge`).
-- Linux verification host: `dev@192.168.1.222` (firewall allows port 22; no verified key-based access yet). The earlier SSH password appeared in a session transcript and **must not be reused**; rotate it and use a securely handed-off key. Clone/mirror path there: `/home/dev/projects/3d-control-plane`; GeoMeshy binary: `/home/dev/projects/geomeshy-src/target/debug/geomeshy`.
-- Full command history and created files/processes: `docs/environment-log.md`. Measured results: `VERIFICATION.md`.
+- Windows portable Node/npm: prepend `C:\Users\noobdenial\tools\node-v26.15.1-win-x64` to `PATH` and invoke `npm.cmd` (PowerShell policy blocks `npm.ps1`).
+- Linux host: `dev@192.168.1.222` (`AIproxbox`, Debian 13, Node `v24.24.0`, npm `11.21.3`). Key-based SSH works (`C:\Users\noobdenial\Documents\AI_Tools\config\.ssh\id_rsa`); the old password from the earlier transcript was not reused.
+- Remote wrappers (outside the repo): `C:\Users\noobdenial\tools\remote\rk.ps1` (`exec` and `put`). Remote mirror: `/home/dev/projects/3d-control-plane` (non-git; preserves `.3dcp`, `workspace`, `node_modules`). GeoMeshy binary: `/home/dev/projects/geomeshy-src/target/debug/geomeshy` (`geomeshy 0.1.0`). Artifacts/logs: `/home/dev/artifacts/`.
+- Windows browser tests (if needed): Playwright with installed Edge (`CONTROL_PLANE_BROWSER_CHANNEL=msedge`). Linux uses installed Chromium.
+- Full command history, created files and processes: `docs/environment-log.md`. Measured results: `VERIFICATION.md`.
 
 ## What exists
 
-- **Server** (`server/src`): Hono/Node API with loopback-only startup (`CONTROL_PLANE_HOST=127.0.0.1` required), Origin gate for mutations, jobs planner/runner with SSE logs/cancel/artifacts, file roots browser with previews, image reference store (upload/fetch), heuristic System 1, MCP/skills/tools registry + OpenCode JSONC export, secrets store, adapter registry with built-in GeoMeshy adapter and disabled Blender placeholder.
+- **Server** (`server/src`): Hono/Node API with loopback-only startup (`CONTROL_PLANE_HOST=127.0.0.1`), Origin and content-type gate, jobs planner/runner with SSE logs, cancel, final artifact scan, persistence/interrupted reload, delete and `max_jobs`, file roots browser with write/upload/mkdir/delete/stat/tree/preview/raw, image reference store (upload, SSRF-guarded fetch behind env + feature flag), heuristic System 1, MCP/skills/tools/permissions registry with per-target OpenCode JSONC export, allowlisted secrets store, full settings payload, adapter registry with built-in GeoMeshy adapter and disabled Blender placeholder.
 - **Web** (`web/src`): Vite/React/Tailwind/Three.js UI — tool tabs, schema-driven Fast/Balanced/Advanced forms with tooltips, jobs drawer, dual-mode file browser, literal-source HTML preview, MCP/skills panel, export preview dialog, settings/secrets.
-- **Shared contract:** `shared/contract.ts`.
-- **Artifacts/docs:** `specs/01`–`07`, `docs/geomeshy-capabilities.json`, `docs/cli-captures/`, `reviews/code-review-00-specs.md`, `reviews/code-review-01.md`, `reviews/code-review-02.md`, `kanban/board.json` + rendered `KANBAN.md` (regenerate with `tools/render-kanban.mjs`), `VERIFICATION.md`, `.env.example`, `config/.env.example`, `README.md`.
-- **Tests:** `tests/unit`, `tests/integration`, `tests/security`, `tests/ui/smoke.spec.ts` (Playwright). `tools/verify-linux.sh` runs the Linux verification sequence against an isolated data dir and stops its server on exit.
+- **Shared contract:** `shared/contract.ts` (includes `JobPositional` kinds, `foreign` flags, nullable export fingerprint and LLM key sources).
+- **Artifacts/docs:** `specs/01`–`07`, `docs/geomeshy-capabilities.json`, `docs/cli-captures/`, `reviews/code-review-00-specs.md`, `reviews/code-review-01.md`, `reviews/code-review-02.md`, `kanban/board.json` + rendered `KANBAN.md` (regenerate with `node tools/render-kanban.mjs`), `VERIFICATION.md`, `.env.example`, `config/.env.example`, `README.md`.
+- **Tests:** `tests/unit/security-fixes.test.ts` (19), `tests/unit/server.test.ts` (27), `tests/integration/review-fixes.test.ts` (10), `tests/integration/app.test.ts` (3), `tests/security/boundaries.test.ts` (3), `tests/ui/smoke.spec.ts` (11 Playwright), web 6. `tools/verify-linux.sh` runs the Linux sequence and stops its server on exit.
 
-## Verification state (as of handoff)
+## Verification state
 
-- Windows: `npm run typecheck`, `npm run lint`, `npm run test` (27 unit + 3 integration + 3 security), `npm run build`, `npm run test --workspace web` (6), and 10/10 selected Edge UI tests against the real local API on `127.0.0.1:4318` passed on the latest tree at that time. The real-binary UI test (`a real build matches argv preview`) was excluded because no verified Windows GeoMeshy binary exists.
-- Linux: earlier production build/CLI smoke passed (36 triangles, exit 0, artifacts exposed, SPA HTTP 200, parent-import fixture refused before spawn), but it predates the latest tree. **The latest full Linux browser-to-CLI/GLB run has not been done.**
-- Not verified: provider-backed LLM (and see finding H3 — not implemented), experimental Python Route A (intentionally disabled), non-heuristic System 1 providers, MCP bridge sessions (disabled), full endpoint coverage, restart persistence, process-tree cancellation details.
+- **Linux at `8a6b754`:** `GEOMESHY_BIN=/home/dev/projects/geomeshy-src/target/debug/geomeshy bash tools/verify-linux.sh` exited 0. Typecheck, lint, build, 46 unit, 13 integration, 3 security, 6 web, and **11/11 Chromium UI tests** passed. The real-binary test submitted a build, matched argv preview, streamed logs, opened the mesh, and left no files in the per-job temp dir. Data dir `/tmp/3dcp-verify.rK1qgPjH`; log `/home/dev/artifacts/verify-linux-8a6b754.log`.
+- **Windows at `8a6b754`:** typecheck, lint, build, unit/integration/security (62) and web (6) pass. Windows browser tests were not rerun for this commit; Linux is authoritative UI evidence.
+- **Not verified / intentionally unavailable:** provider-backed LLM calls (endpoints return `409 tool_disabled` with `reason:"not_implemented"`), experimental Python Route A (disabled), non-heuristic System 1 providers, MCP bridge sessions/server tests, loading exported config in a real OpenCode install, full endpoint/browser coverage, crash-restart under real failures.
+- **Known security limits:** Rhai import scanning is best-effort defense in depth, not a sandbox; no OS-level process isolation. Run trusted models/dependencies only.
 
-## Adversarial review — fresh full-tree review (uncommitted tree vs `4df68e7`)
+## Fixes completed in the remediation batch
 
-Reviewed at commit content of `7b432b2`; no fixes applied yet. Findings in triage order.
-
-### High
-
-1. **H1 — SSRF blocklist bypass via IPv4-mapped IPv6 literals.** `server/src/security/ssrf.ts:42-43, 64-71`. WHATWG `URL` canonicalises `http://[::ffff:127.0.0.1]:4317/` to hostname `::ffff:7f00:1` (verified with Node). `blockReasonForAddress` only matches the dotted `::ffff:a.b.c.d` form; the hex form falls through the IPv6 branch and returns `null` (allowed). Reachable from `POST /api/images/fetch` (enabled by default: `config/env.ts:172`) and from adapter registration `capabilities.kind:"url"` (`adapters/register.ts:110-137`), where an HTTPS endpoint can redirect a hop to `http://[::ffff:169.254.169.254]/` (`ssrf.ts:216-238`). Fix: decode embedded-IPv4 hex forms in `blockReasonForAddress`; add tests using URL-parsed literals, not raw strings.
-2. **H2 — File write/upload overwrite silently; contract mismatch.** `specs/01-architecture.md:475` specifies `POST /api/files/write` body `{root_id, rel, content, overwrite:false, confirm_overwrite?:true}` and `201 FileEntry`, with `409 conflict` + `confirm_overwrite_required` when overwriting without confirmation. Live code (`http/app.ts:382-389, 886-891`) ignores `overwrite`/`confirm_overwrite`, always overwrites, and returns `{ok, path}`. `POST /api/files/upload` (`app.ts:399-409`) also overwrites existing targets silently. Fix: honour the fields, return 409/FileEntry per spec.
-3. **H3 — LLM drafting/iteration cannot work even when configured; errors are misleading.** `app.ts:498-511`: `/api/llm/draft` checks config, runs `guardDraft`, then returns `draftResult(content)` unchanged — never calls a provider. `app.ts:513-541`: `critique`, `diagnose`, `llm/sessions`, session events/cancel call `requireConfigured` then unconditionally throw `llm_unconfigured` ("no LLM provider is configured"), which is false once configured. Route B is still advertised as "always available; needs a configured LLM provider" (`features/images.ts:85-94`). Fix: implement the provider call path or return an explicit "not implemented in this build" code and stop asking for configuration.
-
-### Medium
-
-4. **M1 — Rhai import scan is regex-based and bypassable.** `server/src/security/imports.ts:32` anchors `import "..." as alias;` at line start with exact spacing/double quotes. A statement like `let a = 1; import "../evil" as e;` (or alternate spacing/quoting) is missed. Executable model inputs are positional-only (verified: only `path` params are `--out`, `--png`, `--landmarks`, `--workspace`), so `plan.ts:550-563` scope is adequate. The scan is documented as defense in depth, not containment, but should tokenise and cover same-line/variant syntax; add tests.
-5. **M2 — Job restart persistence and delete are missing.** `index.ts:64` calls `runner.markInterrupted()` on an empty in-memory map; persisted `.3dcp/jobs/<id>/job.json` is never reloaded (`specs/01:779-783` requires marking `queued|starting|running|cancelling` jobs `interrupted` with `failure_kind:"interrupted"` and `details.reason:"server_restart"`). `DELETE /api/jobs/:jobId` (`app.ts:264-267`) does nothing. `runner.ts:407-418` persist is write-tmp + rewrite-target, not atomic rename.
-6. **M3 — OpenCode export diverges from spec.** In `features/mcp.ts`: deleted app-written servers are never removed from the target (`mergeJsonc:246-275` only inserts/replaces); foreign import + per-target `export-state.json` tracking (`specs/05:205-213`) is not implemented (`imported` flag at `mcp.ts:46` is dead); deprecated `skills` object form `{paths, urls}` should convert losslessly and otherwise block with `block_reason:"skills_form_unconvertible"` (`specs/05:215-217`), but code blocks all non-arrays with a generic `export_blocked`; whole-object replacement warning (`[OC-MCP]`, `specs/05:225-228`) is missing; `identity` is listed in `REMOTE_EXPORT_KEYS` but never emitted; `notes` stored as `string[]` (`:102`) vs spec string. Apply-side hardening (fingerprint, `sha_mismatch`, 0o600 atomic write, backup-only-if-existed, target eligibility) looks correct.
-7. **M4 — Manifest `env.inject` accepted unvalidated and silently ignored.** `adapters/register.ts:388-391, 441` only type-checks a string map; names like `LD_PRELOAD`/`PATH` pass `FORBIDDEN_ENV_NAME` in `security/child.ts:25`. Currently dead: runner injects only `TMPDIR/TEMP/TMP` (`runner.ts:206`), health probe uses `passThrough` only (`registry.ts:321-324`), patch preserves stored `inject` (`registry.ts:276`). Either reject the field or allowlist names before wiring it. Also tighten `buildChildEnv` inject name check (`child.ts:56-63`).
-8. **M5 — Adapter PATCH bypasses validation; image-route state inconsistent.** `registry.ts:223-233` merges `binary` strings without absolute/exists checks and without re-validating health argv; `registry.ts:279-282` casts `imageRoutes` unchecked. `registry.ts:540-548` treats `availability.kind === "always"` as **unavailable**, so route B is disabled in tool summaries while `GET /api/images/routes` (`app.ts:421-425`, which also ignores `?tool_id=`) returns it enabled. `reconcile` only probes adapters with `lastHealth === null`, so `/api/diagnostics/run` never re-probes failed adapters.
-9. **M6 — `max_jobs` advertised but unenforced.** `env.maxJobs` (default 2, `config/env.ts:63,169`) returned in `/api/meta` (`app.ts:122`); `JobRunner.start` has no concurrency check or queue. Unbounded concurrent spawns from a loopback client.
-10. **M7 — Path handling Linux gaps; unused entry-name guard.** `security/paths.ts:93-99` normalises `\` to `/` on all platforms and rejects `^[A-Za-z]:`; legitimate Linux names containing `\` or starting with `X:` become unreachable. `validateEntryName` (`paths.ts:113`) has no callers, so upload `file.name` (`app.ts:406`) and rel segments never get reserved-name/trailing-dot checks. Make separator normalisation platform-conditional and use the name validator.
-
-### Low
-
-- **L1** `security/trust.ts` is dead (`mark` never called) and its docstring contradicts the reconciled policy (app-written does not confer trust); behaviour is conservative.
-- **L2** `/api/files/stat` (`app.ts:324-330`) enumerates up to 5000 entries and string-matches `rel` → `not_found` for later entries; hidden/symlink entries skipped (`features/files.ts:123`). Resolve the single entry instead.
-- **L3** `JobArtifact.sha256` is always `""` (`runner.ts:359-367`); artifact watch only for directory outputs.
-- **L4** `PUT /api/llm/config` accepts arbitrary `key_name` (`features/llm.ts:75-76`), then `GET /api/llm/config` calls `readSecret(secretsDir, key_name)` (`app.ts:486-495, 867-874`) → `has_key` file-existence oracle via traversal. Allowlist secret names.
-- **L5** Contract residuals (also in `VERIFICATION.md`): live export preview returns `sha256` and apply requires 64-hex even for a missing target vs spec nullable `expected_sha256`; `SetupState` emits duplicate `docs_ref`+`docsRef` (`registry.ts:616-624`); `System1Decision` flat in `shared/contract.ts:619-629` vs richer `specs/01` §8.7; `ExportDiff.diff` is an index-aligned `-`/`+` string (`mcp.ts:281-292`), not unified diff.
-- **L6** Origin dev check uses `NODE_ENV !== "production"` instead of `CONTROL_PLANE_DEV=1` (`app.ts:73-76`); absent `Content-Type` skips the JSON content-type check (`app.ts:82`).
-- **L7** Small mismatches: `PATCH /api/mcp/servers/:id` creates if missing (`app.ts:597-603`); `/api/mcp/export/targets` hardcodes `exists`/`writable` (`app.ts:722-731`); `/api/images/routes/A/run` unreachable `untrusted_script_confirmation_required` branch (`app.ts:474-483`); `Content-Disposition` filename unescaped (`app.ts:364`).
-
-### Checked and sound
-
-- HTML artifacts: `/api/files/raw` serves `.html` only as `attachment` with sandbox CSP, forces attachment on direct navigation (`app.ts:355-365`); UI renders HTML as literal `<pre>` source (`web/src/ui/Files.tsx:51-58`); no `innerHTML`/`dangerouslySetInnerHTML` in `web/src`.
-- Export apply gate: requires `confirm === true` + hex fingerprint, stale `sha_mismatch`, global ack (`mcp.ts:311-323`, `app.ts:745-765`); UI requires reviewed checkbox + fingerprint (`web/src/ui/Registry.tsx:84-94`).
-- Subprocess shape: `shell:false`, argv arrays, NUL guard, env pass-through allowlist, POSIX process-group kill, Windows `taskkill /T` (`security/child.ts`, `runner.ts:380-405`).
-- Path containment: canonical root re-check, `..`/absolute/drive rejection, symlink-escape walk, canonical post-check, protected/writable checks (`security/paths.ts`).
-- Mutation Origin gate and loopback-only startup (`app.ts:65-93`, `index.ts:25-27`).
-
-### Review caveats
-
-- Test matrix was not rerun during the review; last recorded Windows run was green. Review findings are static analysis plus one Node URL-normalisation probe for H1. H1 was not exercised against a live loopback listener. M1's same-line import bypass assumes Rhai accepts `import` after another statement on the same line (could not run GeoMeshy here).
+- **H1/M1/M2/M3/M4/M5/M6/M7 and selected Low items (L2–L7):** mapped/compatible/translated/NAT64/6to4/Teredo/ULA/link-local/multicast IPv6 SSRF blocking; lexer-based Rhai import scanning; persisted job reload with interrupted marking, atomic persistence, terminal delete, `max_jobs`, temp dir cleanup; per-target MCP export state with first-preview-per-target foreign import, deletion of app-written servers, foreign survival, key allowlist, `identity`/`oauth`, skills conversion/`skills_form_unconvertible`, raw-secret block, JSONC preservation, unified diff, nullable expected fingerprint, global config resolution/`ambiguous_global_config`; inject/env validation and PATCH validation; image-route consistency and re-probe; platform-aware path checks and single-entry stat/tree. L1 (`security/trust.ts` is still unused) remains open.
+- **H2/H3/L4/L6/L7:** overwrite confirmation and FileEntry/mkdir/delete contract, multipart/JSON content-type and origin policy with `CONTROL_PLANE_DEV=1`; explicit LLM `not_implemented` stubs plus env-aware config/key-source; allowlisted secrets; RFC 5987 download names; 404 on missing MCP server/session.
+- **Contract shapes:** full `/api/settings`, System 1 config/decide/suggest-params shapes, web `key_source` normalization (`secret-file`), and `some`/contract fixes recorded in `shared/contract.ts`.
 
 ## Policy decisions to preserve
 
 - Keep the original GeoMeshy clone unchanged; all work stays in the dashboard project.
 - Server binds only `CONTROL_PLANE_HOST=127.0.0.1`; `CONTROL_PLANE_TOKEN` does not enable other hosts.
 - Python Route A stays disabled even if `NEURAL_LAB_PYTHON`/`SF3D_PYTHON` is configured; no subprocess starts until a runner contract is verified.
-- App-written/LLM/uploaded `.geo`/`.rhai` models require `confirm_untrusted: true`; there is no persistent file-origin ledger and app-owned storage does not confer trust.
+- App-written/LLM/uploaded `.geo`/`.rhai` models require `confirm_untrusted: true`; there is no persistent file-origin trust ledger.
 - Rhai import scanning is best-effort defense in depth, not a sandbox. Only run trusted models and dependencies.
 - `VITE_API_MOCK=1` is opt-in fixtures only and is not live verification; core GeoMeshy is not image-to-3D.
-- Do not reuse the old SSH password from the earlier transcript; provision key-based access.
+- Never reuse the old SSH password; key-based access only. Never print secret values.
 
-## Suggested next steps (priority order)
+## Remaining board tickets and next steps
 
-1. Fix H1 (SSRF mapped-IPv6) with URL-based tests; fix H2 (overwrite confirmation contract); decide H3 (implement LLM provider path or explicitly disable/mark unimplemented).
-2. Address M1–M3: tokenise import scan; load persisted jobs at startup / mark interrupted / implement delete; complete export semantics (removal of app-written entries, foreign import + `export-state.json`, skills conversion, warning, identity).
-3. Address M4–M7 (manifest inject validation, PATCH validation + image-route consistency, enforce `max_jobs`, platform-conditional path handling + use `validateEntryName`).
-4. Clear Low findings and contract residuals (L1–L7); regenerate `KANBAN.md` via `node tools/render-kanban.mjs` if board statuses change; update `VERIFICATION.md` and `docs/environment-log.md`.
-5. Run the full Windows matrix: `npm run typecheck`, `npm run lint`, `npm run test`, `npm run build`, `npm run test --workspace web`, and Playwright Edge UI tests against an isolated server.
-6. With rotated SSH/key access: sync source to `/home/dev/projects/3d-control-plane` (preserve runtime state), run `GEOMESHY_BIN=/home/dev/projects/geomeshy-src/target/debug/geomeshy bash tools/verify-linux.sh`, then full Chromium smoke including job SSE and GLB rendering (`npx playwright install --with-deps chromium`). Record tested revision and real exit status.
-7. Recheck the original GeoMeshy clone is unchanged before final sign-off; update `VERIFICATION.md`, `KANBAN.md`, `reviews/`, and commit/push.
+- Open broad tickets (GM-063, GM-066, GM-080, GM-081, GM-082, etc.) keep their own broader acceptance criteria; `GM-093` records this completed Linux/remediation batch and `GM-090` remains In Progress until its dependency tickets close. See `kanban/board.json` / `KANBAN.md`.
+- Next useful work: verify a real OpenCode load of an exported config in a disposable profile, exercise MCP bridge sessions/server tests if enabled, expand browser coverage for cancel and image/GIF compare flows, and decide whether OS-level process isolation is in scope.
+- Recheck the original GeoMeshy clone before any future release: `git -C <clone> status --porcelain` should still show only `M AGENTS.md`.
 
 ## Useful commands
 
 - Render board: `node tools/render-kanban.mjs`
-- Typecheck/lint/test/build: in project root with portable Node on `PATH`: `npm run typecheck`, `npm run lint`, `npm run test`, `npm run build`, `npm run test --workspace web`
-- Isolated local UI run: start built server with `CONTROL_PLANE_DATA_DIR=<temp>`, `CONTROL_PLANE_HOST=127.0.0.1`, `CONTROL_PLANE_PORT=4318`, `CONTROL_PLANE_URL=http://127.0.0.1:4318`, `CONTROL_PLANE_BROWSER_CHANNEL=msedge`, `VITE_API_MOCK=0`, then `npm run test:ui -- --grep-invert "a real build matches argv preview"`.
+- Local checks (portable Node on `PATH`): `npm.cmd run typecheck`, `npm.cmd run lint`, `npm.cmd test`, `npm.cmd run build`, `npm.cmd run test --workspace web`
+- Sync to Linux:
+  - `git archive --format=tar -o $env:TEMP\3dcp-sync\sync.tar HEAD`
+  - `rk.ps1 put $env:TEMP\3dcp-sync\sync.tar /home/dev/artifacts/3dcp-sync.tar`
+  - `rk.ps1 put tools/verify-linux.sh /home/dev/artifacts/verify-linux.sh`
+  - remote: `cd /home/dev/projects/3d-control-plane && tar -xf /home/dev/artifacts/3dcp-sync.tar && cp /home/dev/artifacts/verify-linux.sh tools/verify-linux.sh && chmod +x tools/verify-linux.sh`
 - Linux verification: `GEOMESHY_BIN=/home/dev/projects/geomeshy-src/target/debug/geomeshy bash tools/verify-linux.sh`
+- Remote command wrapper: `powershell -NoProfile -ExecutionPolicy Bypass -File 'C:\Users\noobdenial\tools\remote\rk.ps1' exec '<cmd>'`

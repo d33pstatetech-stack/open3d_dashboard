@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "project": "3d-control-plane",
-  "updated_at": "2026-12-26",
+  "updated_at": "2026-12-27",
   "columns": [
     "Backlog",
     "Ready",
@@ -1264,7 +1264,7 @@
       "id": "GM-082",
       "title": "Remediate spec and export review findings",
       "status": "In Progress",
-      "notes": "Spec edits received and safety-policy conflicts reconciled. Implementation parity and export sign-off are still open; spec edits alone do not close the FIX tickets.",
+      "notes": "Spec edits received and safety-policy conflicts reconciled. Export/foreign-import/removal/skills-conversion/nullable-fingerprint behavior is now implemented and covered by tests; overall review closure and remaining contract residual review are still tracked here.",
       "assignee": "spec-architect",
       "depends_on": [
         "GM-070",
@@ -1284,8 +1284,8 @@
     {
       "id": "GM-090",
       "title": "Final verification: full matrix green, protected clone untouched, docs and log updated",
-      "status": "Blocked",
-      "notes": "Local checks are reported in VERIFICATION.md. Independent round-two findings are recorded; Linux rerun awaits secure SSH access and the real browser-to-CLI gate remains outstanding.",
+      "status": "In Progress",
+      "notes": "Linux full matrix passed on commit 8a6b754 (exit 0, 11/11 Chromium UI tests including the real-binary build; log /home/dev/artifacts/verify-linux-8a6b754.log, data dir /tmp/3dcp-verify.rK1qgPjH). Remaining dependency tickets GM-063/GM-066/GM-080/GM-081/GM-082 keep their own open acceptance criteria; see VERIFICATION.md for coverage limits.",
       "assignee": "orchestrator",
       "depends_on": [
         "GM-063",
@@ -1489,7 +1489,7 @@
     {
       "id": "FIX-010",
       "title": "Medium SP-10 — Origin / CSRF",
-      "status": "In Progress",
+      "status": "Done",
       "assignee": "spec-architect",
       "depends_on": [],
       "artifacts": [
@@ -1501,7 +1501,8 @@
       "acceptance_criteria": [
         "Require the `Origin` match for all mutating requests. Require `application/json` only for JSON bodies and `multipart/form-data` for the two uploads. Allow the Vite dev origins only in dev mode, or specify the proxy `Origin` rewrite and test both.",
         "Evidence recorded in reviews/ and the ticket moved out of Ready."
-      ]
+      ],
+      "notes": "Origin is required on mutating requests and Vite dev origins are allowed only with CONTROL_PLANE_DEV=1; JSON endpoints require application/json and uploads require multipart/form-data. Covered by tests/integration/review-fixes.test.ts."
     },
     {
       "id": "FIX-011",
@@ -1608,7 +1609,7 @@
     {
       "id": "FIX-017",
       "title": "Medium SP-17 — Export data-loss semantics",
-      "status": "In Progress",
+      "status": "Done",
       "assignee": "spec-architect",
       "depends_on": [],
       "artifacts": [
@@ -1619,12 +1620,13 @@
       "acceptance_criteria": [
         "On first preview, import existing `permissions`, `skills` and server objects into the registry, marked `foreign`. Replace only entries the app previously wrote, tracking written names in `.3dcp/registry`. Block when a deprecated `skills` object cannot be converted losslessly.",
         "Evidence recorded in reviews/ and the ticket moved out of Ready."
-      ]
+      ],
+      "notes": "First preview imports foreign servers/permissions/skills per target, tracks app-written entries in export-state.json per target, removes deleted app-written servers and blocks unconvertible skills forms. Covered by tests/unit/security-fixes.test.ts and tests/integration/review-fixes.test.ts."
     },
     {
       "id": "FIX-018",
       "title": "Medium SP-18 — Export blocked reasons / status codes",
-      "status": "In Progress",
+      "status": "Done",
       "assignee": "spec-architect",
       "depends_on": [],
       "artifacts": [
@@ -1635,7 +1637,8 @@
       "acceptance_criteria": [
         "Return `409 export_blocked` for `sha_mismatch` everywhere, or `409 conflict` everywhere. Apply `global_ack_missing` only to apply, or add `acknowledge_global_write` to the preview query. Move `no_changes` out of the block table. Define `expected_sha256: null` (or the SHA-256 of an empty file) for a missing target.",
         "Evidence recorded in reviews/ and the ticket moved out of Ready."
-      ]
+      ],
+      "notes": "sha_mismatch is 409 export_blocked on preview and apply, global_ack_missing gates apply only, and expected_sha256 is nullable for a missing target. Covered by unit and integration tests."
     },
     {
       "id": "FIX-019",
@@ -1934,7 +1937,7 @@
     {
       "id": "FIX-036",
       "title": "Low SP-36 — Child temp writes",
-      "status": "In Progress",
+      "status": "Done",
       "assignee": "spec-architect",
       "depends_on": [],
       "artifacts": [
@@ -1945,7 +1948,8 @@
       "acceptance_criteria": [
         "Set the child's `TMPDIR`, `TEMP`, `TMP` to `.3dcp/tmp/<job-id>/` and delete that directory in the kill sequence.",
         "Evidence recorded in reviews/ and the ticket moved out of Ready."
-      ]
+      ],
+      "notes": "Child TMPDIR/TEMP/TMP point at <data_dir>/tmp/<job_id>; the directory is removed when the job finishes or is deleted. Verified empty after the real-binary Linux UI build."
     },
     {
       "id": "FIX-037",
@@ -1984,7 +1988,7 @@
     {
       "id": "FIX-039",
       "title": "Low SP-39 — Global OpenCode config path",
-      "status": "In Progress",
+      "status": "Done",
       "assignee": "spec-architect",
       "depends_on": [],
       "artifacts": [
@@ -1996,7 +2000,8 @@
       "acceptance_criteria": [
         "Resolve the global directory the way OpenCode does (honour `XDG_CONFIG_HOME`; use the platform config directory on Windows) and state the create-new-file case.",
         "Evidence recorded in reviews/ and the ticket moved out of Ready."
-      ]
+      ],
+      "notes": "Global OpenCode config resolves via explicit override, XDG_CONFIG_HOME on POSIX or APPDATA on Windows, prefers an existing config, defaults to opencode.jsonc, and blocks ambiguous_global_config when both files exist. Covered by integration tests."
     },
     {
       "id": "FIX-040",
@@ -2021,8 +2026,13 @@
       "status": "In Review",
       "assignee": "backend-builder",
       "depends_on": [],
-      "artifacts": ["server/src/features/images.ts", "tests/security/boundaries.test.ts"],
-      "acceptance_criteria": ["Compare fetched and uploaded image signatures to the declared raster type; verify rejection and a valid upload."],
+      "artifacts": [
+        "server/src/features/images.ts",
+        "tests/security/boundaries.test.ts"
+      ],
+      "acceptance_criteria": [
+        "Compare fetched and uploaded image signatures to the declared raster type; verify rejection and a valid upload."
+      ],
       "notes": "Image uploads and header checks were exercised locally; no live remote URL fetch run was recorded."
     },
     {
@@ -2031,8 +2041,13 @@
       "status": "In Progress",
       "assignee": "backend-builder",
       "depends_on": [],
-      "artifacts": ["specs/07-security-and-testing.md", "server/src/jobs/plan.ts"],
-      "acceptance_criteria": ["Do not claim the static scan is a sandbox; run only trusted inputs in the current build. Require OS isolation before accepting untrusted scripts."],
+      "artifacts": [
+        "specs/07-security-and-testing.md",
+        "server/src/jobs/plan.ts"
+      ],
+      "acceptance_criteria": [
+        "Do not claim the static scan is a sandbox; run only trusted inputs in the current build. Require OS isolation before accepting untrusted scripts."
+      ],
       "notes": "Warning and confirmation changes are implemented; process isolation is not implemented."
     },
     {
@@ -2041,8 +2056,13 @@
       "status": "In Review",
       "assignee": "code-reviewer",
       "depends_on": [],
-      "artifacts": ["server/src/features/mcp.ts", "tests/integration/app.test.ts"],
-      "acceptance_criteria": ["Verify comment preservation, stale preview refusal and confirmation; review actual apply, registry changes, and existing config redaction before sign-off."]
+      "artifacts": [
+        "server/src/features/mcp.ts",
+        "tests/integration/app.test.ts"
+      ],
+      "acceptance_criteria": [
+        "Verify comment preservation, stale preview refusal and confirmation; review actual apply, registry changes, and existing config redaction before sign-off."
+      ]
     },
     {
       "id": "CR-004",
@@ -2050,8 +2070,36 @@
       "status": "Done",
       "assignee": "frontend-builder",
       "depends_on": [],
-      "artifacts": ["web/src/ui/Files.tsx", "tests/ui/smoke.spec.ts", "reviews/code-review-02.md"],
-      "acceptance_criteria": ["No artifact markup parser or iframe in the HTML preview; browser regression test shows literal markup instead of rendering it."]
+      "artifacts": [
+        "web/src/ui/Files.tsx",
+        "tests/ui/smoke.spec.ts",
+        "reviews/code-review-02.md"
+      ],
+      "acceptance_criteria": [
+        "No artifact markup parser or iframe in the HTML preview; browser regression test shows literal markup instead of rendering it."
+      ]
+    },
+    {
+      "id": "GM-093",
+      "title": "Linux-first verification and review-fix remediation batch",
+      "status": "Done",
+      "assignee": "orchestrator",
+      "depends_on": [],
+      "artifacts": [
+        "tests/unit/security-fixes.test.ts",
+        "tests/integration/review-fixes.test.ts",
+        "VERIFICATION.md",
+        "docs/environment-log.md"
+      ],
+      "acceptance_criteria": [
+        "SSRF mapped/translated/NAT64/6to4/Teredo IPv6 private-address forms are blocked and covered by unit tests.",
+        "File write/upload overwrite confirmation, entry validation, RFC 5987 disposition, single-entry stat and tree endpoints are implemented and tested.",
+        "Job runner performs a final artifact scan, loads persisted jobs, marks restarted jobs interrupted, enforces max_jobs, deletes terminal jobs and cleans per-job temp dirs.",
+        "MCP export imports foreign entries once per target, tracks app-written entries per target, removes deleted app-written entries, converts or blocks skills forms, blocks raw secrets, preserves JSONC comments and accepts a nullable fingerprint for a missing target.",
+        "LLM provider calls return explicit 409 tool_disabled not_implemented; secrets are allowlisted; System 1 config, decide and suggest-params match the documented contract shapes.",
+        "Linux verification at commit 8a6b754 passes typecheck, lint, 46 unit, 13 integration, 3 security, 6 web tests, production build and 11/11 Playwright Chromium UI tests including the real GeoMeshy build."
+      ],
+      "notes": "Measured results are recorded in VERIFICATION.md and docs/environment-log.md."
     }
   ]
 }

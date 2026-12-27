@@ -166,3 +166,43 @@ The orchestrator session itself continues on `minimax-m4`.
 - Added root `README.md`, `.env.example`, `VERIFICATION.md`, integration/security Vitest files and their temporary app fixture, `tools/verify-linux.sh`, and `tools/render-kanban.mjs`. Regenerated `KANBAN.md` from `kanban/board.json`.
 - The Linux SSH port was reachable, but no new authenticated session, sync, or Linux process was started in this continuation. The historical password appeared in the session transcript; rotate it and prefer a host-verified SSH key. The Windows GeoMeshy clone was rechecked read-only.
 - The QA subagent failed at tool validation, so the orchestrator wrote and ran the API tests locally. Review round 01 is saved. The separate round 02 read-only review is recorded in `reviews/code-review-02.md`. To address its HTML preview finding, the UI now shows artifact source as text instead of parsing or embedding it. No new dependencies were required. The post-review server on `127.0.0.1:4318` was stopped after all 10 selected Edge tests passed, including the literal HTML source check. It used `%LOCALAPPDATA%\Temp\opencode\3dcp-review-d30f73110d7144198e8e61fd57be82d3` for isolated state and logs.
+
+
+## 10. Linux-first verification and remediation (2026-12-27)
+
+### LINUX — access and tooling
+
+- Host `AIproxbox` (`dev@192.168.1.222`, Debian 13) reports Node `v24.24.0` and npm `11.21.3`.
+- Key-based SSH is active: the local key was installed into the remote `~/.ssh/authorized_keys`; `/home/dev` permissions were corrected from `0777` to `0755` so OpenSSH StrictModes accepts the key. Commands go through `C:\Users\noobdenial\tools\remote\rk.ps1` (`exec`, `put`); no password was reused or printed.
+- Remote mirror `/home/dev/projects/3d-control-plane` is a non-git copy synced with `git archive HEAD` tarballs; `.3dcp`, `workspace`, `node_modules` and `dist` are deliberately preserved/ignored by the archive.
+- `tools/verify-linux.sh` was uploaded separately from the local LF copy and marked executable (`chmod +x`).
+
+### Files uploaded to LINUX outside the mirror
+
+- `/home/dev/artifacts/verify-linux.sh` — LF verification script.
+- `/home/dev/artifacts/3dcp-sync.tar` — exported source archive (re-uploaded for `d6130df` and `8a6b754`).
+- `/home/dev/artifacts/verify-linux-d6130df.log` — first post-fix verification log (exit 0).
+- `/home/dev/artifacts/verify-linux-8a6b754.log` — final verification log (exit 0).
+- Verification runtime state left for inspection: `/tmp/3dcp-verify.1eqozHcC`, `/tmp/3dcp-verify.rK1qgPjH` (each contains isolated runtime data, server log and job records; no secrets). Earlier pre-edit run directory `/tmp/3dcp-verify.hIVV7di0` also remains.
+
+### Processes launched on LINUX
+
+| Process | Purpose | Status |
+| --- | --- | --- |
+| `tar -xf /home/dev/artifacts/3dcp-sync.tar`; `cp`; `chmod +x` | sync source, install LF script | completed |
+| `npm install --no-audit --no-fund` | refresh workspace links/lockfile | completed (`up to date`) |
+| `GEOMESHY_BIN=/home/dev/projects/geomeshy-src/target/debug/geomeshy bash tools/verify-linux.sh` (run twice: `d6130df`, `8a6b754`) | typecheck, lint, unit/integration/security/web tests, production build, isolated loopback server, Playwright Chromium UI suite including real GeoMeshy build and GLB mesh view | both completed exit 0; server stopped by script trap |
+| `node server/dist/index.js` (inside verification) | loopback production API on an ephemeral verification port | stopped by verification trap |
+| GeoMeshy debug binary `geomeshy build` (inside real UI test) | 36-triangle smoke build streamed and opened in the browser | exit 0, artifacts recorded |
+
+### Files created/updated in the repo this round
+
+- Fix commits `d6130df` and `8a6b754` touched: `server/src/adapters/{builtin,health,register,registry,types}.ts`, `server/src/features/{files,images,llm,mcp}.ts`, `server/src/http/app.ts`, `server/src/index.ts`, `server/src/jobs/{plan,runner}.ts`, `server/src/security/{child,imports,paths,ssrf}.ts`, `shared/contract.ts`, `tests/support/app-fixture.ts`, `web/src/api/{normalize,wire}.ts`, plus new `tests/unit/security-fixes.test.ts` and `tests/integration/review-fixes.test.ts`.
+- Documentation/board: `VERIFICATION.md`, `handoff.md`, `docs/environment-log.md` (this section), `kanban/board.json` and rendered `KANBAN.md` (`GM-093` added; `FIX-010/017/018/036/039` marked Done with evidence notes; `GM-090` notes updated; `updated_at` 2026-12-27).
+- Local temporary files outside the repo: `%TEMP%\3dcp-sync\sync.tar` (regenerated archive), `%TEMP%\opencode\probe-merge.mjs` (probe; not used in final code), `%TEMP%\opencode\update-board.cjs` (board edit helper), `%TEMP%\opencode\envlog-section10.md` (this section draft), `%TEMP%\board-fixes.txt` (ticket dump). No Windows system packages were installed; no global npm installs were made.
+
+### Windows/local checks this round
+
+- Portable Node `C:\Users\noobdenial\tools\node-v26.15.1-win-x64\node.exe` with `npm.cmd`: typecheck, lint, build, 46 unit, 13 integration, 3 security, 6 web tests passed at `8a6b754`. Windows Edge browser suite was not rerun in this round (Linux Chromium is authoritative).
+- Original GeoMeshy clone at `C:\Users\noobdenial\Documents\AI_Tools\OpenCode\GeoMeshy\GeoMeshy` remained at `e8dbc00cc58ccf3a44dd7138e48ce168caa5fc31` with only the pre-existing `M AGENTS.md` change.
+- `GM-093` records the completed remediation/Linux-verification batch; open broad tickets keep their own acceptance criteria.
