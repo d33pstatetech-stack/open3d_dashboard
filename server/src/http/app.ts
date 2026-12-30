@@ -9,6 +9,7 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { constants, existsSync, readFileSync, type Stats } from "node:fs";
 import { access, mkdir, readFile, readdir, rm, stat, unlink, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
+import { timingSafeEqual } from "node:crypto";
 import path from "node:path";
 
 import type { CapabilitiesDocument, PermissionRule } from "../contract.js";
@@ -33,6 +34,7 @@ import { McpRegistry, applyExport, prepareExport, recordExportState, type Regist
 import { DEFAULT_SYSTEM1_CONFIG, heuristicDecision, providerFor, suggestParams, type System1Config } from "../features/system1.js";
 import { isSecretName, llmStore, type LlmSettings } from "../features/llm.js";
 import { asRecord, asBoolean, asNumber, asString } from "../util/objects.js";
+import { PipelineService, STAGE_DEFS, type StageId } from "../pipeline/service.js";
 
 export interface AppDeps {
   env: ServerEnv;
@@ -81,6 +83,21 @@ export function createApp(deps: AppDeps): Hono<{ Variables: { requestId: string 
   });
 
   app.use("*", async (c, next) => {
+    // H2: Host allowlist on every request (DNS-rebinding defense).
+    const hostHeader = (c.req.header("host") ?? "").toLowerCase();
+    const allowedHosts = new Set([
+      `127.0.0.1:${deps.env.port}`, `localhost:${deps.env.port}`, `[::1]:${deps.env.port}`,
+      `${deps.env.host}:${deps.env.port}`.toLowerCase(),
+    ]);
+    if (process.env.CONTROL_PLANE_DEV === "1") { allowedHosts.add("localhost:5173"); allowedHosts.add("127.0.0.1:5173"); }
+    if (hostHeader && !allowedHosts.has(hostHeader)) {
+      throw new ApiError("bad_request", "foreign Host header", { reason: "host" });
+    }
+    const clen = Number(c.req.header("content-length") ?? 0);
+    const isUploadPath = c.req.path === "/api/files/upload" || c.req.path === "/api/images/upload" || c.req.path.startsWith("/api/pipeline/");
+    if (Number.isFinite(clen) && clen > (isUploadPath ? deps.env.uploadMaxBytes : deps.env.jsonMaxBytes)) {
+      throw new ApiError("payload_too_large", "request body too large");
+    }
     if (MUTATING.has(c.req.method)) {
       const origin = c.req.header("origin");
       const allowed = new Set([
@@ -96,7 +113,7 @@ export function createApp(deps: AppDeps): Hono<{ Variables: { requestId: string 
         throw new ApiError("bad_request", "missing or foreign Origin header", { reason: "origin" });
       }
       const contentType = (c.req.header("content-type") ?? "").toLowerCase();
-      const isUpload = c.req.path === "/api/files/upload" || c.req.path === "/api/images/upload";
+      const isUpload = c.req.path === "/api/files/upload" || c.req.path === "/api/images/upload" || /^\/api\/pipeline\/assets\/[^/]+\/reference$/.test(c.req.path);
       if (isUpload) {
         if (!contentType.includes("multipart/form-data")) {
           throw new ApiError("unsupported_media_type", "uploads must use multipart/form-data");
@@ -109,11 +126,13 @@ export function createApp(deps: AppDeps): Hono<{ Variables: { requestId: string 
         throw new ApiError("unsupported_media_type", "mutating requests must use application/json");
       }
     }
-    if (deps.env.token) {
+    if (deps.env.token && c.req.path.startsWith("/api/")) {
       const header = c.req.header("authorization") ?? "";
-      const query = c.req.query("token") ?? "";
-      const provided = header.startsWith("Bearer ") ? header.slice(7) : query;
-      if (provided !== deps.env.token) throw new ApiError("bad_request", "missing or invalid token", { reason: "auth" });
+      const provided = header.startsWith("Bearer ") ? header.slice(7) : "";
+      const a = Buffer.from(provided); const b = Buffer.from(deps.env.token);
+      if (a.length !== b.length || !timingSafeEqual(a, b)) {
+        throw new ApiError("bad_request", "missing or invalid token", { reason: "auth" });
+      }
     }
     await next();
   });
@@ -213,6 +232,7 @@ export function createApp(deps: AppDeps): Hono<{ Variables: { requestId: string 
 
   // ---------------------------------------------------------------- jobs
   app.post("/api/tools/:toolId/argv-preview", async (c) => {
+    // Preview is planning only (no spawn); job creation is the gated path.
     const adapter = deps.registry.require(c.req.param("toolId"));
     const plan = await planJob(await c.req.json().catch(() => ({})), await planContext(deps, adapter, true));
     return c.json({
@@ -229,7 +249,7 @@ export function createApp(deps: AppDeps): Hono<{ Variables: { requestId: string 
   });
 
   app.post("/api/tools/:toolId/jobs", async (c) => {
-    const adapter = deps.registry.require(c.req.param("toolId"));
+    const adapter = deps.registry.assertUsable(c.req.param("toolId"));
     const body = await c.req.json().catch(() => ({}));
     const plan = await planJob(body, await planContext(deps, adapter, false));
     if (plan.requiresUntrustedConfirmation && (asBoolean(asRecord(body)?.confirm_untrusted) ?? false) !== true) {
@@ -879,9 +899,10 @@ export function createApp(deps: AppDeps): Hono<{ Variables: { requestId: string 
   });
 
   app.post("/api/mcp/permissions/validate", async (c) => {
-    const body = await c.req.json().catch(() => []);
+    const body = await c.req.json().catch(() => null);
+    if (!Array.isArray(body)) return c.json({ ok: false, code: "bad_request", message: "permissions must be an array" }, 400);
     try {
-      const rules = await deps.mcp.setPermissions(body);
+      const rules = deps.mcp.validatePermissions(body);
       return c.json({ ok: true, items: rules });
     } catch (err) {
       const api = toApiError(err);
@@ -1054,6 +1075,43 @@ export function createApp(deps: AppDeps): Hono<{ Variables: { requestId: string 
     return c.body(null, 204);
   });
 
+
+  // ------------------------------------------------------------- pipeline
+  const pipeline = new PipelineService({ env: deps.env, paths: deps.paths, runner: deps.runner });
+  app.get("/api/pipeline/stages", (c) => c.json({ items: Object.entries(STAGE_DEFS).map(([id, d]) => ({ id, ...d })) }));
+  app.get("/api/pipeline/assets", async (c) => c.json({ items: await pipeline.list() }));
+  app.post("/api/pipeline/assets", async (c) => {
+    const body = asRecord(await c.req.json().catch(() => ({})));
+    const asset = await pipeline.create(asString(body?.name) ?? "asset", asString(body?.brief) ?? "");
+    return c.json(asset, 201);
+  });
+  app.get("/api/pipeline/assets/:slug", async (c) => c.json(await pipeline.get(c.req.param("slug"))));
+  app.post("/api/pipeline/assets/:slug/reference", async (c) => {
+    const form = await c.req.parseBody().catch(() => null);
+    const file = form && typeof form === "object" ? (form as Record<string, unknown>).file : null;
+    if (!(file instanceof File)) throw new ApiError("bad_request", "a file part named `file` is required");
+    const bytes = Buffer.from(await file.arrayBuffer());
+    return c.json(await pipeline.saveReference(c.req.param("slug"), file.name, bytes));
+  });
+  app.post("/api/pipeline/assets/:slug/stages/:stageId/run", async (c) => {
+    const body = asRecord(await c.req.json().catch(() => ({})));
+    const result = await pipeline.runStage(c.req.param("slug"), c.req.param("stageId") as StageId, {
+      confirmSpend: asBoolean(body?.confirm_spend) ?? false,
+      seed: asNumber(body?.seed) ?? undefined,
+    });
+    return c.json(result, 201);
+  });
+  app.get("/api/pipeline/assets/:slug/file", async (c) => {
+    const rel = c.req.query("rel") ?? "";
+    const full = pipeline.assetFile(c.req.param("slug"), rel);
+    const info = await stat(full).catch(() => null);
+    if (!info?.isFile()) throw new ApiError("not_found", "no such asset file");
+    if (info.size > 512 * 1024 * 1024) throw new ApiError("payload_too_large", "asset file too large");
+    const type = full.endsWith(".glb") ? "model/gltf-binary" : full.endsWith(".png") ? "image/png"
+      : full.endsWith(".jpg") || full.endsWith(".jpeg") ? "image/jpeg" : "application/octet-stream";
+    return c.body(await readFile(full) as unknown as ArrayBuffer, 200, { "content-type": type });
+  });
+
   // ------------------------------------------------------- static SPA (prod)
   // In production one process serves the API and the built SPA. The API routes
   // are registered first, so they win over the SPA fallback.
@@ -1071,6 +1129,9 @@ export function createApp(deps: AppDeps): Hono<{ Variables: { requestId: string 
 // ---------------------------------------------------------------------------
 
 async function planContext(deps: AppDeps, adapter: StoredAdapter, preview: boolean) {
+  if (adapter.manifest.id !== "geomeshy" && !deps.registry.provider(adapter.manifest.id)) {
+    throw new ApiError("invalid_capabilities", `adapter ${adapter.manifest.id} has no capabilities document; refusing to plan with GeoMeshy capabilities`, { tool_id: adapter.manifest.id });
+  }
   const snapshot = await deps.capabilities.snapshot();
   const capabilities = (snapshot.document ?? {}) as CapabilitiesDocument;
   return {

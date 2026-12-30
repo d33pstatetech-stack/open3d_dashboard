@@ -14,8 +14,9 @@ import { Files } from '@/ui/Files';
 import { Registry } from '@/ui/Registry';
 import { Settings } from '@/ui/Settings';
 import { Harness, Images } from '@/ui/Harness';
+import Pipeline from '@/ui/Pipeline';
 
-const pages = { commands: 'Commands', files: 'Files', registry: 'MCP / Skills', harness: 'LLM harness', images: 'Image routes', settings: 'Settings' } as const;
+const pages = { commands: 'Commands', files: 'Files', registry: 'MCP / Skills', harness: 'LLM harness', images: 'Image routes', pipeline: 'Asset pipeline', settings: 'Settings' } as const;
 type Page = keyof typeof pages | 'docs' | 'kanban';
 const labels = { ...pages, docs: 'Documentation', kanban: 'Kanban' };
 const currentPage = (): Page => Object.keys(labels).includes(location.hash.slice(1)) ? location.hash.slice(1) as Page : 'commands';
@@ -54,6 +55,7 @@ export function App() {
         {(page === 'docs' || page === 'kanban') && <Reference page={page} />}
         {page === 'files' && <Files tool={tool} selected={file} onFile={setFile} cap={cap} onJob={showJob} onJobId={id => { void getJob(id).then(showJob, e => { setDecision(previous => [...previous, { error: message(e) }]); showJobs(true); }); }} />}
         {page === 'registry' && <Registry />}
+        {page === 'pipeline' && <Pipeline />}
         {page === 'settings' && <Settings onReconnect={reconnect} />}
         {page === 'harness' && <Harness tool={tool} images={images} preview={preview} />}
         {page === 'images' && <Images tool={tool} adapter={adapter} images={images} onImage={image => setImages(previous => [...previous.filter(row => row.id !== image.id), image])} remove={id => setImages(previous => previous.filter(row => row.id !== id))} onJob={showJob} />}

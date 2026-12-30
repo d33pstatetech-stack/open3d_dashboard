@@ -230,8 +230,9 @@ export class McpRegistry {
     await this.write(state);
   }
 
-  async setPermissions(rules: unknown): Promise<PermissionRule[]> {
-    const list = Array.isArray(rules) ? rules : [];
+  validatePermissions(rules: unknown): PermissionRule[] {
+    if (!Array.isArray(rules)) throw new ApiError("bad_request", "permissions must be an array");
+    const list = rules;
     const parsed: PermissionRule[] = [];
     for (const raw of list) {
       const rule = asRecord(raw);
@@ -251,6 +252,11 @@ export class McpRegistry {
       }
       parsed.push({ action, resource, effect: effect as PermissionRule["effect"] });
     }
+    return parsed;
+  }
+
+  async setPermissions(rules: unknown): Promise<PermissionRule[]> {
+    const parsed = this.validatePermissions(rules);
     const state = await this.read();
     state.permissions = parsed;
     await this.write(state);

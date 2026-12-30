@@ -6,7 +6,7 @@
 import { lstat, realpath } from "node:fs/promises";
 import path from "node:path";
 import { ApiError } from "../http/errors.js";
-import { isProtectedPath, type ProtectedSet } from "./protected.js";
+import { isProtectedPath, isReadForbiddenPath, type ProtectedSet } from "./protected.js";
 
 export interface RootRef {
   id: string;
@@ -260,6 +260,9 @@ export async function resolveInRoot(root: RootRef, rel: string, options: Resolve
     throw new ApiError("path_outside_root", "resolved path escapes the root", { root_id: root.id });
   }
 
+  if (options.mode === "read" && options.protectedSet && isReadForbiddenPath(canonical, options.protectedSet, platform)) {
+    throw new ApiError("protected_path", "path is inside a reads-forbidden protected path", { root_id: root.id });
+  }
   if (options.mode === "write") {
     if (root.protected === true) {
       throw new ApiError("protected_path", "root is protected and read-only", { root_id: root.id });

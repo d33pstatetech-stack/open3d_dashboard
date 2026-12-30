@@ -50,6 +50,8 @@ interface InternalJob extends Job {
   timeout: NodeJS.Timeout | null;
   artifactTimer: NodeJS.Timeout | null;
   artifactsSeen: Map<string, { mtimeMs: number; size: number; sha256: string }>;
+  logBytesWritten?: number;
+  scanning?: boolean;
   details: Record<string, unknown> | null;
   outKind: "dir" | "file" | "none";
   outRootId: string | null;
@@ -397,7 +399,8 @@ export class JobRunner {
     if (name === "stdout") job.stdout_bytes += Buffer.byteLength(raw);
     else job.stderr_bytes += Buffer.byteLength(raw);
     if (job.lines.length > 4000) job.lines.splice(0, job.lines.length - 4000);
-    file.write(`${entry.line}\n`);
+    job.logBytesWritten = (job.logBytesWritten ?? 0) + Buffer.byteLength(entry.line) + 1;
+    if (job.logBytesWritten <= MAX_LOG_BYTES) file.write(`${entry.line}\n`);
     this.emit(job, name, entry);
   }
 
@@ -482,6 +485,11 @@ export class JobRunner {
 
   /** Scan the job's output path (dir or single file) and record/refresh artifacts. */
   private async scanArtifacts(job: InternalJob): Promise<void> {
+    if (job.scanning) return;
+    job.scanning = true;
+    try { await this.scanArtifactsInner(job); } finally { job.scanning = false; }
+  }
+  private async scanArtifactsInner(job: InternalJob): Promise<void> {
     const outPath = job.out;
     if (!outPath || job.outKind === "none") return;
     const files: string[] = [];
@@ -495,7 +503,7 @@ export class JobRunner {
     } else {
       await collectFiles(outPath, files, 0);
     }
-    for (const full of files) {
+    for (const full of files.slice(0, 500)) {
       const base = path.basename(full);
       if (TRANSIENT.test(base)) continue;
       const info = await stat(full).catch(() => null);
@@ -504,7 +512,7 @@ export class JobRunner {
       if (seen && seen.mtimeMs === info.mtimeMs && seen.size === info.size && seen.sha256 !== "") continue;
       let sha256 = "";
       try {
-        sha256 = createHash("sha256").update(await readFile(full)).digest("hex");
+        sha256 = info.size > 256 * 1024 * 1024 ? "" : createHash("sha256").update(await readFile(full)).digest("hex");
       } catch {
         continue;
       }

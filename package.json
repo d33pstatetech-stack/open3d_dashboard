@@ -27,8 +27,12 @@
     "test:all": "npm run test && npm run test:ui"
   },
   "devDependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
     "@playwright/test": "^1.49.0",
     "@types/node": "^22.10.0",
+    "meshoptimizer": "^1.3.0",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"
   }

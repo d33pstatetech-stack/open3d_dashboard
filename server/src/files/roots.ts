@@ -10,7 +10,7 @@ import type { ServerEnv } from "../config/env.js";
 import { ApiError } from "../http/errors.js";
 import { newId } from "../http/ids.js";
 import { containsPath, type RootRef } from "../security/paths.js";
-import { isProtectedPath, type ProtectedSet } from "../security/protected.js";
+import { isProtectedPath, isReadForbiddenPath, type ProtectedSet } from "../security/protected.js";
 import { ensureDir, nowIso, pathExists, readJsonFile, writeJsonAtomic } from "../util/fsx.js";
 
 export interface StoredRoot {
@@ -156,6 +156,9 @@ export class RootsStore {
       }
     }
 
+    if (isReadForbiddenPath(canonical, this.protectedSet)) {
+      throw new ApiError("protected_path", "a reads-forbidden path cannot be registered as a root", { reason: "reads_forbidden" });
+    }
     const isProtected = isProtectedPath(canonical, this.protectedSet);
     const writable = input.writable === true;
     if (isProtected && writable) {

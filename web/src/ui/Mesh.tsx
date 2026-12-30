@@ -4,6 +4,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
 import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Notice, message } from './common';
 import { Glossed } from './Term';
 
@@ -36,7 +38,13 @@ export default function Mesh({ bytes, kind }: { bytes: ArrayBuffer; kind: 'glb' 
   const [grid, setGrid] = useState(true);
   const [axes, setAxes] = useState(false);
   const [light, setLight] = useState(false);
+  const [clips, setClips] = useState<string[]>([]);
+  const [clip, setClip] = useState('');
+  const [playing, setPlaying] = useState(true);
+  const [skeleton, setSkeleton] = useState(false);
+  const anim = useRef<{ play: (name: string) => void; setPlaying: (on: boolean) => void; setSkeleton: (on: boolean) => void; attachProp: (b: ArrayBuffer) => Promise<void> }>();
   useEffect(() => {
+    setError(''); setStats(undefined); setClips([]); setClip('');
     const mount = host.current;
     if (!mount) return;
     const scene = new THREE.Scene();
@@ -50,6 +58,9 @@ export default function Mesh({ bytes, kind }: { bytes: ArrayBuffer; kind: 'glb' 
     let renderer: THREE.WebGLRenderer;
     try { renderer = new THREE.WebGLRenderer({ antialias: true }); } catch { gridHelper.dispose(); axesHelper.dispose(); setError('WebGL is not available. Enable hardware acceleration or download the file.'); return; }
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     mount.append(renderer.domElement);
     const orbit = new OrbitControls(camera, renderer.domElement);
     orbit.listenToKeyEvents(renderer.domElement);
@@ -71,11 +82,43 @@ export default function Mesh({ bytes, kind }: { bytes: ArrayBuffer; kind: 'glb' 
       const manager = new THREE.LoadingManager();
       manager.setURLModifier(url => { if (!/^(data|blob):/i.test(url)) throw new Error('External asset references are disabled.'); return url; });
       let model: THREE.Object3D;
-      if (kind === 'glb') { validateGlb(bytes); model = (await new GLTFLoader(manager).parseAsync(bytes, '')).scene; }
+      let animations: THREE.AnimationClip[] = [];
+      if (kind === 'glb') { validateGlb(bytes); const gltf = await new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder).parseAsync(bytes, ''); model = gltf.scene; animations = gltf.animations ?? []; }
       else if (kind === 'obj') model = new OBJLoader(manager).parse(new TextDecoder().decode(bytes));
       else model = new THREE.Mesh(new STLLoader(manager).parse(bytes), new THREE.MeshStandardMaterial({ color: '#74c7d8', side: THREE.DoubleSide }));
       if (!active) { dispose(model); return; }
       scene.add(model);
+      const mixer = animations.length ? new THREE.AnimationMixer(model) : null;
+      const actions = new Map<string, THREE.AnimationAction>();
+      for (const c of animations) actions.set(c.name, mixer!.clipAction(c));
+      const names = animations.map(c => c.name);
+      setClips(names);
+      let current: THREE.AnimationAction | null = null;
+      const play = (name: string) => {
+        const next = actions.get(name); if (!next || !mixer) return;
+        const oneShot = /death|die/i.test(name);
+        next.reset(); next.setLoop(oneShot ? THREE.LoopOnce : THREE.LoopRepeat, oneShot ? 1 : Infinity);
+        next.clampWhenFinished = oneShot;
+        if (current && current !== next) { next.crossFadeFrom(current, 0.25, false); }
+        next.play(); current = next; setClip(name);
+      };
+      const skelHelper = new THREE.SkeletonHelper(model); skelHelper.visible = false; scene.add(skelHelper);
+      anim.current = {
+        play,
+        setPlaying(on) { if (mixer) mixer.timeScale = on ? 1 : 0; },
+        setSkeleton(on) { skelHelper.visible = on; },
+        async attachProp(b: ArrayBuffer) {
+          validateGlb(b);
+          const prop = (await new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder).parseAsync(b, '')).scene;
+          const bone = model.getObjectByName('RightHand') ?? model.getObjectByName('hand_r')
+            ?? model.getObjectByName('mixamorig:RightHand');
+          (bone ?? model).add(prop);
+        },
+      };
+      const clock = new THREE.Clock();
+      let raf = 0; void raf;
+      const tick = () => { if (!active) return; raf = requestAnimationFrame(tick); mixer?.update(clock.getDelta()); display(); };
+      if (mixer) { const first = names.find(n => /idle/i.test(n)) ?? names[0]; if (first) play(first); tick(); }
       const box = new THREE.Box3().setFromObject(model);
       if (box.isEmpty() || ![...box.min.toArray(), ...box.max.toArray()].every(Number.isFinite)) throw new Error('The file contains no valid geometry.');
       const center = box.getCenter(new THREE.Vector3());
@@ -94,6 +137,12 @@ export default function Mesh({ bytes, kind }: { bytes: ArrayBuffer; kind: 'glb' 
     void load().catch(e => { if (active) setError(message(e)); });
     return () => { active = false; controls.current = undefined; resize.disconnect(); orbit.dispose(); dispose(scene); gridHelper.dispose(); axesHelper.dispose(); renderer.dispose(); renderer.domElement.remove(); };
   }, [bytes, kind]);
-  return <div className="space-y-3">{error && <Notice>{error}</Notice>}<div ref={host} className="h-80 overflow-hidden rounded-md bg-ink-950" hidden={Boolean(error)} />{stats && !error && <><div className="toolbar"><label className="toolbar"><input type="checkbox" aria-label="Wireframe" checked={wire} onChange={e => { setWire(e.target.checked); controls.current?.toggleWire(e.target.checked); }} /><Glossed text="Wireframe" /></label><button className="btn" onClick={() => controls.current?.reset()}>Reset camera</button><button className="btn" onClick={() => controls.current?.reset()}>Fit to view</button><label className="toolbar"><input type="checkbox" checked={axes} onChange={e => { setAxes(e.target.checked); controls.current?.axes(e.target.checked); }} />Axes</label><label className="toolbar"><input type="checkbox" checked={grid} onChange={e => { setGrid(e.target.checked); controls.current?.grid(e.target.checked); }} />Grid</label><label className="toolbar"><input type="checkbox" checked={light} onChange={e => { setLight(e.target.checked); controls.current?.background(e.target.checked); }} />Light background</label></div><dl className="grid-fields"><div><dt><Glossed text="Bounding box min / max" /></dt><dd>{stats.min} / {stats.max} m</dd></div><div><dt>Dimensions (W × H × D)</dt><dd>{stats.size} m</dd></div><div><dt><Glossed text="Triangles / vertices" /></dt><dd>{stats.triangles} / {stats.vertices}</dd></div><div><dt><Glossed text="Meshes / materials" /></dt><dd>{stats.meshes} / {stats.materials}</dd></div></dl></>}</div>;
+  return <div className="space-y-3">{error && <Notice>{error}</Notice>}<div ref={host} className="h-80 overflow-hidden rounded-md bg-ink-950" hidden={Boolean(error)} />{stats && !error && <>{clips.length > 0 && <div className="toolbar" aria-label="Animation clips">{clips.map(name =>
+  <button key={name} className={`btn ${clip === name ? 'btn-primary' : ''}`} aria-pressed={clip === name}
+    onClick={() => anim.current?.play(name)}>{name}</button>)}
+  <button className="btn" onClick={() => { setPlaying(!playing); anim.current?.setPlaying(!playing); }}>{playing ? 'Pause' : 'Play'}</button>
+  <label className="toolbar"><input type="checkbox" checked={skeleton} onChange={e => { setSkeleton(e.target.checked); anim.current?.setSkeleton(e.target.checked); }} />Skeleton</label>
+  <label className="btn">Attach prop GLB<input type="file" accept=".glb" hidden onChange={async e => { const f = e.target.files?.[0]; if (f) await anim.current?.attachProp(await f.arrayBuffer()); }} /></label>
+</div>}<div className="toolbar"><label className="toolbar"><input type="checkbox" aria-label="Wireframe" checked={wire} onChange={e => { setWire(e.target.checked); controls.current?.toggleWire(e.target.checked); }} /><Glossed text="Wireframe" /></label><button className="btn" onClick={() => controls.current?.reset()}>Reset camera</button><button className="btn" onClick={() => controls.current?.reset()}>Fit to view</button><label className="toolbar"><input type="checkbox" checked={axes} onChange={e => { setAxes(e.target.checked); controls.current?.axes(e.target.checked); }} />Axes</label><label className="toolbar"><input type="checkbox" checked={grid} onChange={e => { setGrid(e.target.checked); controls.current?.grid(e.target.checked); }} />Grid</label><label className="toolbar"><input type="checkbox" checked={light} onChange={e => { setLight(e.target.checked); controls.current?.background(e.target.checked); }} />Light background</label></div><dl className="grid-fields"><div><dt><Glossed text="Bounding box min / max" /></dt><dd>{stats.min} / {stats.max} m</dd></div><div><dt>Dimensions (W × H × D)</dt><dd>{stats.size} m</dd></div><div><dt><Glossed text="Triangles / vertices" /></dt><dd>{stats.triangles} / {stats.vertices}</dd></div><div><dt><Glossed text="Meshes / materials" /></dt><dd>{stats.meshes} / {stats.materials}</dd></div></dl></>}</div>;
 }
 

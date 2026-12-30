@@ -38,3 +38,15 @@ GEOMESHY_BIN=/absolute/path/to/geomeshy bash tools/verify-linux.sh
 ```
 
 The verification script starts a temporary local instance, runs the browser suite against it and stops that instance. It leaves verification logs and artifacts in the printed temporary directory. Tests do not count `VITE_API_MOCK=1` fixture mode as live verification.
+
+## Asset pipeline (branch: asset-pipeline-integration)
+
+`#pipeline` page: create asset → upload reference image → run stages
+(TRELLIS.2 Modal ~$0.05 → local glTF cleanup → UniRig Modal ~$0.08 → joint
+rename → clips) as jobs on the existing job spine, with spend confirmation.
+Modal runs via `modal run tools/pipeline/modal_*.py` child process; token from
+`MODAL_TOKEN_ID`/`MODAL_TOKEN_SECRET` (secrets store or env), never argv.
+Cleanup optimization needs root devDeps (`npm i` installs @gltf-transform/*).
+Clips stage needs Mesh2Motion CC0 `.bvh` files in `tools/pipeline/clips/`.
+Viewer: meshopt GLBs, env lighting, animation clip state machine, skeleton,
+prop GLB attach to RightHand socket.

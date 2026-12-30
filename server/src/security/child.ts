@@ -24,7 +24,7 @@ export const CHILD_ENV_ALLOWLIST: readonly string[] = [
 
 const FORBIDDEN_ENV_NAME = /(API_KEY|SECRET|TOKEN|PASSWORD|CREDENTIAL)/i;
 /** Injected values are limited to temp-dir overrides and harmless GEOMESHY_* settings. */
-const SAFE_INJECT_NAME = /^(?:TMPDIR|TEMP|TMP|GEOMESHY_[A-Z0-9_]{1,48})$/;
+const SAFE_INJECT_NAME = /^(?:TMPDIR|TEMP|TMP|GEOMESHY_[A-Z0-9_]{1,48}|MODAL_TOKEN_ID|MODAL_TOKEN_SECRET)$/;
 const MAX_ENV_VALUE = 4096;
 
 export function assertEnvNamesAllowed(names: string[]): void {
@@ -52,7 +52,7 @@ export function assertInjectAllowed(inject: unknown): Record<string, string> {
   const out: Record<string, string> = {};
   const violations: Array<{ param_id: string; code: string; message: string }> = [];
   for (const [name, value] of Object.entries(inject as Record<string, unknown>)) {
-    if (!SAFE_INJECT_NAME.test(name) || FORBIDDEN_ENV_NAME.test(name)) {
+    if (!SAFE_INJECT_NAME.test(name) || (FORBIDDEN_ENV_NAME.test(name) && !name.startsWith("MODAL_TOKEN_"))) {
       violations.push({
         param_id: "env.inject",
         code: "env_namespace_not_allowed",

@@ -21,7 +21,7 @@ export interface LlmSettings {
   max_tokens: number;
 }
 
-export const SECRET_NAME_PATTERN = /^(?:LLM_API_KEY|SYSTEM1_API_KEY|MCP_REMOTE_TOKEN|MCP_[A-Z0-9_]{1,48})$/;
+export const SECRET_NAME_PATTERN = /^(?:LLM_API_KEY|SYSTEM1_API_KEY|MCP_REMOTE_TOKEN|MCP_[A-Z0-9_]{1,48}|MODAL_TOKEN_ID|MODAL_TOKEN_SECRET)$/;
 
 /** Secret names allowed for server-side secret storage (specs/01 section 8.9). */
 export function isSecretName(name: string): boolean {
