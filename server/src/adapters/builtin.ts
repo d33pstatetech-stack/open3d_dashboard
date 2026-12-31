@@ -5,6 +5,7 @@ import { timeoutFor } from "../validation/timeouts.js";
 import type { ToolManifest } from "./types.js";
 
 export const GEOMESHY_ID = "geomeshy";
+export const MAPSYNTH_ID = "mapsynth";
 export const BLENDER_MCP_ID = "blender-mcp";
 
 const GEOMESHY_COMMANDS = [
@@ -29,6 +30,20 @@ const GEOMESHY_COMMANDS = [
 ];
 
 export const GEOMESHY_PREVIEW: PreviewKind[] = ["glb", "obj", "stl", "png", "gif", "html", "json", "geo", "rhai"];
+
+export const MAPSYNTH_COMMANDS = [
+  "gen",
+  "ab",
+  "preset",
+  "cards",
+  "oracle",
+  "relief3d",
+  "fit",
+  "marks",
+  "list",
+];
+
+export const MAPSYNTH_PREVIEW: PreviewKind[] = ["png"];
 
 function geomeshyTimeouts(): Record<string, number> {
   const out: Record<string, number> = {};
@@ -163,6 +178,47 @@ export function blenderMcpManifest(): ToolManifest {
     env: {
       passThrough: ["PATH", "HOME", "USERPROFILE", "TMPDIR", "TEMP", "TMP", "LANG", "LC_ALL", "SYSTEMROOT", "COMSPEC"],
     },
+    setupStates: [],
+  };
+}
+
+function mapsynthTimeouts(): Record<string, number> {
+  return {
+    list: 30000,
+    gen: 600000,
+    preset: 600000,
+    cards: 600000,
+    oracle: 600000,
+    ab: 900000,
+    relief3d: 900000,
+    marks: 300000,
+    fit: 3600000,
+  };
+}
+
+export function mapsynthManifest(outputRootPath: string, repoPath: string | null): ToolManifest {
+  return {
+    id: MAPSYNTH_ID,
+    displayName: "MapSynth",
+    summary:
+      "Procedural material generator: grow bark, rock, ground and masonry PBR maps from math, with A/B comparison against Poly Haven scans.",
+    capabilities: { kind: "file", path: "docs/mapsynth-capabilities.json" },
+    binary: { name: "mapsynth" },
+    health: {
+      argv: ["list"],
+      expectExitCodes: [0],
+      timeoutMs: 15000,
+      versionRegex: "^[a-z0-9_]+\\s+\\S+\\s+lum\\s+[\\d.]+\\s+slope\\s+[\\d.]+\\s+tilt\\s+[\\d.]+",
+    },
+    outputRoots: [
+      { path: outputRootPath, writable: true, label: "MapSynth outputs" },
+      ...(repoPath ? [{ path: repoPath, writable: false, label: "MapSynth clone (read-only)" }] : []),
+    ],
+    preview: [...MAPSYNTH_PREVIEW],
+    imageRoutes: [],
+    mcp: null,
+    timeouts: mapsynthTimeouts(),
+    env: { passThrough: ["PATH", "HOME", "USERPROFILE", "LANG", "LC_ALL"] },
     setupStates: [],
   };
 }

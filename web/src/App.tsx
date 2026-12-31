@@ -16,7 +16,7 @@ import { Settings } from '@/ui/Settings';
 import { Harness, Images } from '@/ui/Harness';
 import Pipeline from '@/ui/Pipeline';
 
-const pages = { commands: 'Commands', files: 'Files', registry: 'MCP / Skills', harness: 'LLM harness', images: 'Image routes', pipeline: 'Asset pipeline', settings: 'Settings' } as const;
+const pages = { commands: 'Commands', files: 'Files', registry: 'MCP / Skills', harness: 'LLM harness', images: 'Image routes', pipeline: 'Asset pipeline', settings: 'Settings', assets: 'External assets', foreplay: 'Foreplay' } as const;
 type Page = keyof typeof pages | 'docs' | 'kanban';
 const labels = { ...pages, docs: 'Documentation', kanban: 'Kanban' };
 const currentPage = (): Page => Object.keys(labels).includes(location.hash.slice(1)) ? location.hash.slice(1) as Page : 'commands';
@@ -59,6 +59,8 @@ export function App() {
         {page === 'settings' && <Settings onReconnect={reconnect} />}
         {page === 'harness' && <Harness tool={tool} images={images} preview={preview} />}
         {page === 'images' && <Images tool={tool} adapter={adapter} images={images} onImage={image => setImages(previous => [...previous.filter(row => row.id !== image.id), image])} remove={id => setImages(previous => previous.filter(row => row.id !== id))} onJob={showJob} />}
+        {page === 'assets' && <ExternalAssets />}
+        {page === 'foreplay' && <Foreplay />}
       </Boundary></main>
       {jobsOpen && <Boundary><Jobs selected={selectedJob} decision={decision} onSelect={setJob} onClose={() => showJobs(false)} onFile={preview} /></Boundary>}
     </div><AddTool modal={addModal} refresh={reconnect} />
@@ -82,6 +84,52 @@ function AddTool({ modal, refresh }: { modal: React.RefObject<HTMLDialogElement>
   return <dialog ref={modal} aria-labelledby="add-tool-title" className="panel w-[min(90vw,40rem)] p-5 text-ink-100 backdrop:bg-ink-950/75"><form className="space-y-4" onSubmit={submit}><h2 id="add-tool-title" className="text-xl">Add Tool</h2><p className="muted">Paste an adapter manifest for the local server to validate. Do not include secrets; use Settings to store them.</p><label className="field">Tool manifest JSON<textarea className="input min-h-48 font-mono" name="manifest" required /></label>{error && <Notice>{error}</Notice>}<div className="toolbar"><button className="btn btn-primary" disabled={busy}>Register adapter</button><button className="btn" type="button" onClick={() => modal.current?.close()}>Close add tool</button></div></form></dialog>;
 }
 
+function ExternalAssets() {
+  const links = [
+    { label: 'Poly Haven', href: 'https://polyhaven.com', note: 'CC0 (public domain) photo PBR scans. MapSynth ab/fit/marks/oracle --refs compare against these; the repository stores no scan files - download the scans yourself and add the folder as a read-only root. Scans used by the README: bark_willow, forrest_ground_01, rock_face_04, brown_mud_leaves_01.' },
+    { label: 'MatSynth dataset (HuggingFace)', href: 'https://huggingface.co/datasets/gvecchio/MatSynth', note: 'Unrelated to MapSynth. A well-known dataset of PBR materials that shares the project former name ("Matsynth"). The MapSynth README states the two "have nothing to do with each other" (README.md:5-6). This dashboard never presents MatSynth as a MapSynth feature or data source, and never fetches it.' },
+    { label: 'MapSynth upstream', href: 'https://github.com/xirtus/mapsynth', note: 'Source of the read-only clone at C:\\Users\\noobdenial\\Documents\\AI_Tools\\OpenCode\\GeoMeshy\\Mapsynth (commit f214b8b). MPL-2.0.' },
+    { label: 'Foreplay engine', href: 'https://github.com/xirtus/Foreplay', note: 'The game engine where MapSynth materials are used (Flora forests); FLORA_MATERIALS=mapsynth is a Foreplay-side variable, not read by the mapsynth CLI.' },
+    { label: 'MapSynth illustrated report', href: '', note: 'Browse it through the Files page (the clone is a read-only root); it is HTML - served per the global HTML safety rules. Local path: docs/reports/matsynth/index.html' },
+  ];
+  return <Panel title="External assets"><p className="muted">Static references only. The control plane never fetches these URLs server-side and never downloads content from them.</p><div className="grid gap-3">{links.map(link => <article key={link.href} className="rounded-md border border-ink-700 bg-ink-850 p-3"><h2 className="text-lg font-semibold">{link.label}</h2>{link.href ? <a className="underline" href={link.href} target="_blank" rel="noopener noreferrer">{link.href}</a> : <code>docs/reports/matsynth/index.html</code>}<p className="mt-2">{link.note}</p></article>)}</div><p className="muted">Links open in a new tab. GeoMeshy and MapSynth clones are read-only; nothing on this page writes to them.</p></Panel>;
+}
+function Foreplay() {
+  return <Panel title="Foreplay game engine"><p className="muted">Source: <a className="underline" href="https://github.com/xirtus/Foreplay" target="_blank" rel="noopener noreferrer">https://github.com/xirtus/Foreplay</a> (default branch <code>master</code>, Rust, MPL-2.0 runtime / GPL-3.0 studio).</p>
+    <h2 className="text-lg font-semibold">What it is</h2>
+    <ul className="list-disc space-y-1 pl-5">
+      <li>Foreplay is an AI-native Rust and Three.js (`3JSE`) game engine with a Godot 4-compatible studio.</li>
+      <li>It is described as 19 modular Rust crates, 98,000+ lines of code, 563+ passing tests, 52 adversarial proptest suites, and 10/10 verification gates.</li>
+      <li>It targets macOS (Metal), Linux/SteamOS (Vulkan), Windows (DX12), WebGPU/Three.js, and SexOS.</li>
+      <li>It includes Studio Obsidian & Chroma workspaces, GPU path tracing, meshlet culling, Polyamour zero-export modeling, GDScript 2.0, and an AI harness.</li>
+    </ul>
+    <h2 className="text-lg font-semibold">Relation to MapSynth</h2>
+    <ul className="list-disc space-y-1 pl-5">
+      <li>MapSynth is listed in Foreplay’s “whole stack” as the material generator for bark, soil, rock, and other materials grown from math.</li>
+      <li>Foreplay uses MapSynth materials in Flora forests.</li>
+      <li>`FLORA_MATERIALS=mapsynth` is a Foreplay-side variable; the `mapsynth` CLI does not read it.</li>
+      <li>MapSynth remains a separate Rust crate and is not bundled into this control plane.</li>
+    </ul>
+    <h2 className="text-lg font-semibold">System requirements</h2>
+    <ul className="list-disc space-y-1 pl-5">
+      <li>Rust 2024 edition toolchain and Cargo.</li>
+      <li>A GPU/backend supported by wgpu for the interactive studio: Metal, Vulkan, DX12, or WebGPU.</li>
+      <li>For SexOS-specific features, a SexOS runtime and compatible hardware; these are optional for the normal desktop path.</li>
+      <li>Platform packages or tooling may be needed for the documented macOS/Linux packaging scripts.</li>
+    </ul>
+    <h2 className="text-lg font-semibold">Installation and configuration (quick overview)</h2>
+    <ul className="list-disc space-y-1 pl-5">
+      <li>Clone: <code>git clone https://github.com/xirtus/Foreplay.git</code></li>
+      <li>Enter the repository: <code>cd Foreplay</code></li>
+      <li>Launch the studio: <code>cargo run -p foreplay-editor -- --gui</code></li>
+      <li>Run all tests: <code>cargo test --workspace</code></li>
+      <li>Run verification gates: <code>cargo run -p foreplay-harness -- verify-all-gates</code></li>
+      <li>Headless smoke: <code>cargo run -p foreplay-editor -- --headless</code></li>
+      <li>Standalone player self-test: <code>cargo run -p foreplay-player -- --self-test</code></li>
+    </ul>
+    <p className="muted">This page is informational only. The control plane does not fetch, build, or run Foreplay.</p>
+  </Panel>;
+}
 function Reference({ page }: { page: 'docs' | 'kanban' }) {
   const load = useCallback(async () => page === 'docs' ? (await import('virtual:local-fixtures/guide')).default : (await import('virtual:local-fixtures/board')).default, [page]);
   const { data, error } = useRemote(load);

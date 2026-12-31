@@ -179,9 +179,11 @@ export function buildCapabilitiesResponse(
 export class CapabilitiesStore implements CapabilitiesProvider {
   private snapshotCache: CapabilitiesSnapshot | null = null;
   private readonly filePath: string;
+  private readonly expectedCounts: Record<string, number> | undefined;
 
-  constructor(filePath: string) {
+  constructor(filePath: string, expectedCounts?: Record<string, number>) { // undefined -> shape.ts picks counts by tool.id (MapSynth 9 vs GeoMeshy 18)
     this.filePath = filePath;
+    this.expectedCounts = expectedCounts;
   }
 
   get path(): string {
@@ -213,7 +215,7 @@ export class CapabilitiesStore implements CapabilitiesProvider {
       let violations: string[] = [];
       try {
         document = JSON.parse(text) as CapabilitiesDocument;
-        violations = assertCapabilitiesShape(document);
+        violations = assertCapabilitiesShape(document, this.expectedCounts);
       } catch (err) {
         violations = [`json parse failed: ${err instanceof Error ? err.message : String(err)}`];
       }

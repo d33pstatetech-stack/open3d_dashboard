@@ -45,6 +45,16 @@ export function knownBuildLocations(env: ServerEnv): string[] {
   return out;
 }
 
+export function knownMapSynthBuildLocations(env: ServerEnv): string[] {
+  const suffix = process.platform === "win32" ? ".exe" : "";
+  const out: string[] = [];
+  if (env.mapsynthRepoPath) {
+    out.push(path.join(env.mapsynthRepoPath, "target", "release", `mapsynth${suffix}`));
+    out.push(path.join(env.mapsynthRepoPath, "target", "debug", `mapsynth${suffix}`));
+  }
+  return out;
+}
+
 export interface ResolveInput {
   manifest: ToolManifest;
   env: ServerEnv;
@@ -69,6 +79,29 @@ export async function resolveBinary(input: ResolveInput): Promise<BinaryResoluti
     probed.push({ source: "manifest.path", path: absolute, exists: present });
     if (present) {
       return { configured: manifestBinary.path, resolvedPath: absolute, resolvedFrom: "manifest", probed };
+    }
+  }
+
+  if (input.manifest.id === "mapsynth") {
+    if (input.env.mapsynthBin) {
+      const candidate = path.isAbsolute(input.env.mapsynthBin) ? input.env.mapsynthBin : path.resolve(input.env.mapsynthBin);
+      const present = await exists(candidate);
+      probed.push({ source: "MAPSYNTH_BIN", path: candidate, exists: present });
+      if (present) return { configured: input.env.mapsynthBin, resolvedPath: candidate, resolvedFrom: "env", probed };
+    }
+    if (input.configuredBinary) {
+      const configured = input.configuredBinary;
+      if (path.isAbsolute(configured)) {
+        const present = await exists(configured);
+        probed.push({ source: "settings.mapsynth.binary", path: configured, exists: present });
+        if (present) return { configured, resolvedPath: configured, resolvedFrom: "config", probed };
+      } else {
+        for (const candidate of pathCandidates(configured, source)) {
+          const present = await exists(candidate);
+          probed.push({ source: "settings.mapsynth.binary", path: candidate, exists: present });
+          if (present) return { configured, resolvedPath: candidate, resolvedFrom: "config", probed };
+        }
+      }
     }
   }
 
@@ -101,6 +134,14 @@ export async function resolveBinary(input: ResolveInput): Promise<BinaryResoluti
       const present = await exists(candidate);
       probed.push({ source: "PATH", path: candidate, exists: present });
       if (present) return { configured: name, resolvedPath: candidate, resolvedFrom: "path", probed };
+    }
+  }
+
+  if (input.manifest.id === "mapsynth") {
+    for (const candidate of knownMapSynthBuildLocations(input.env)) {
+      const present = await exists(candidate);
+      probed.push({ source: "known-build-location", path: candidate, exists: present });
+      if (present) return { configured: name ?? "mapsynth", resolvedPath: candidate, resolvedFrom: "candidates", probed };
     }
   }
 

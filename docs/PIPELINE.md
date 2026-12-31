@@ -1,9 +1,14 @@
 # Asset pipeline (branch asset-pipeline-integration)
 
 Implemented Dec 30, 2026 per PIPELINE-ARCHITECTURE.md roadmap slices
-1/2/3-plan/4-skeleton/9/9b. Merge with feat/mapsynth-adapter still parked;
-MapSynth counts bug lives only on that branch (no MapSynth adapter code
-here — texture stage invokes the mapsynth binary directly, MAPSYNTH_BIN).
+1/2/3-plan/4-skeleton/9/9b. Dec 30 (later): feat/mapsynth-adapter content
+incorporated into this branch (adapter, PBR preview, External Assets +
+Foreplay pages; counts/source_doc_files/health-regex bugs fixed; timeouts
+keyed by tool; refs-dir containment) plus Settings -> API keys & tokens
+panel (Jev/Bivia/ScaleDown/Modal/LLM/System1/MCP, write-only, last-4 mask,
+test buttons). Binary cli-captures from that branch are not in the snapshot
+push (text-only); they are documentation captures, not runtime inputs.
+docs/geomeshy-capabilities.json is inherited from main on GitHub.
 
 ## Landed
 - Tool registry + router (`server/src/pipeline/registry.ts`): capability

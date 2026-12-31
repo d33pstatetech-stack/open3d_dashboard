@@ -1,0 +1,3939 @@
+{
+  "schema_version": "1.0.0",
+  "generated_by": "spec-architect MapSynth batch (docs/mapsynth-capabilities.json)",
+  "generated_from": {
+    "mapsynth_commit": "f214b8ba8571c7a2834779e0368d5d0a961302d5",
+    "clone_path": "C:/Users/noobdenial/Documents/AI_Tools/OpenCode/GeoMeshy/Mapsynth (read-only; never modified)",
+    "method": "Static source inspection only - no CLI was executed (no Rust toolchain on the Windows host; the clone has no target/ directory). Every flag, default and output name was verified in src/bin/mapsynth.rs and the cited modules; the preset inventory was parsed from presets/*.preset (120 files) at document-generation time.",
+    "repo_docs_used": [
+      "README.md (488 lines)",
+      "docs/METHOD.md (65 lines)",
+      "docs/reports/matsynth/index.html (HTML report, present; claims \"92 presets\" - stale, see md-index D2)"
+    ],
+    "source_files": [
+      "src/bin/mapsynth.rs",
+      "src/lib.rs",
+      "src/preset.rs",
+      "src/presets.rs",
+      "src/fit.rs",
+      "src/ab.rs",
+      "src/material.rs",
+      "src/stack.rs",
+      "src/relief_proof.rs",
+      "src/cards.rs",
+      "build.rs",
+      "Cargo.toml"
+    ],
+    "preset_file_count": 120,
+    "engine_counts": {
+      "bark": 22,
+      "ground": 35,
+      "rock": 35,
+      "masonry": 28
+    },
+    "curated_by": "spec-architect (MapSynth batch), 2026-12-27",
+    "generator": "one-shot Node build script (not committed; tools/ is frozen); preset inventory parsed from presets/*.preset",
+    "unverified": [
+      "Runtime behaviour of any command (no binary executed; all facts are from source at the commit above).",
+      "The 4th value of the preset score line (list prints only the first three, as lum/slope/tilt).",
+      "fit --engine masonry (exists in preset::templates() but not in the CLI's documented enum)."
+    ]
+  },
+  "tool": {
+    "id": "mapsynth",
+    "name": "MapSynth",
+    "binary": "mapsynth",
+    "summary": "Rust PBR material synthesizer: grows tileable albedo/normal/roughness/height map sets by simulating how bark, ground, rock and masonry form, and A/B-judges them against Poly Haven photo scans. Formerly Matsynth. (README: \"Photoreal PBR materials grown from math.\")",
+    "invocation": "mapsynth <command> [positional] [--flags]",
+    "core_accepts_image_input": false,
+    "image_boundary_note": "MapSynth grows textures from math; no CLI command consumes an image file as generation input. Images enter only as reference scans - Poly Haven photo-scan map sets (<scan>_{diff,nor_gl,rough}_1k plus _disp) that ab/fit/marks/oracle measure against. Those are local files the user downloads (CC0), never URLs. The HuggingFace \"MatSynth\" dataset (gvecchio/MatSynth) is an unrelated external dataset that shares the project's former name; the MapSynth README states the two \"have nothing to do with each other\". Do not present MatSynth as a MapSynth feature or data source.",
+    "version": "0.1.0 (Cargo.toml); verified at clone commit f214b8ba8571c7a2834779e0368d5d0a961302d5",
+    "license": "MPL-2.0",
+    "cpu_only": true
+  },
+  "tiers": {
+    "fast": {
+      "description": "Grow-and-look: generate core materials, grow a shipped preset, render weather cards, list the library. No reference scans, no crate writes.",
+      "commands": [
+        "gen",
+        "preset",
+        "cards",
+        "list"
+      ],
+      "parameters": [
+        "gen.size",
+        "gen.seed",
+        "gen.out",
+        "preset.size",
+        "preset.out",
+        "cards.size",
+        "cards.out"
+      ]
+    },
+    "balanced": {
+      "description": "Quality judgement: A/B against scans, the self-consistency oracle and the parallax-vs-micro-mesh proof. Adds scan-reference and lighting parameters.",
+      "commands": [
+        "ab",
+        "oracle",
+        "relief3d"
+      ],
+      "parameters": [
+        "ab.mats",
+        "ab.size",
+        "ab.seed",
+        "ab.out",
+        "ab.refs",
+        "preset.ab",
+        "cards.sun",
+        "oracle.size",
+        "oracle.refs",
+        "oracle.out",
+        "relief3d.size",
+        "relief3d.tol",
+        "relief3d.sun",
+        "relief3d.eye",
+        "relief3d.width",
+        "relief3d.out"
+      ]
+    },
+    "advanced": {
+      "description": "Everything: all commands, all CLI flags, the preset inventory and the shader library. Includes scan fitting and the crate-writing knobs.",
+      "commands": [
+        "fit",
+        "marks"
+      ],
+      "parameter_count": 43
+    }
+  },
+  "tier_rationale": "MapSynth exposes 43 CLI parameters across 9 commands. Fast shows 7 (the grow-and-look path: gen/preset/cards size, seed and out). Balanced adds 16 (the ab scan-reference parameters, preset.ab, cards.sun, and every oracle/relief3d parameter) - 23 visible in total. The advanced-only remainder is 20 parameters (> 12), including every crate-writing and scan-fitting knob (fit.*, marks.*, gen.mats, ab.fit, preset.stack), so Balanced is a justified subset rather than `everything at once`. Visibility rule (as in specs/01 section 7.2): a control is visible at tier T when rank(param.mode_tier) <= rank(T); a command is selectable at tier T when rank(command.mode_tier) <= rank(T).",
+  "commands": [
+    {
+      "id": "gen",
+      "command": "gen",
+      "title": "Grow core materials",
+      "mode_tier": "fast",
+      "accepts_image_input": false,
+      "image_input_note": null,
+      "summary": "Grow the four built-in materials and write Poly Haven-named PBR maps (<scan>_diff/_nor_gl/_rough/_disp). Default command when no subcommand is given.",
+      "positionals": {
+        "min": 0,
+        "max": 0,
+        "kind": "none"
+      },
+      "outputs": [
+        "<scan>_diff_{k}.png",
+        "<scan>_nor_gl_{k}.png",
+        "<scan>_rough_{k}.png",
+        "<scan>_disp_{k}.png (per selected material; k = size suffix)"
+      ],
+      "notes": [
+        "Unknown subcommands (including --help, -h, --version) silently run gen and write four materials to ./mapsynth-out relative to cwd (src/bin/mapsynth.rs:23-34,309-343) - the control plane allowlists subcommands and pins cwd.",
+        "No --help flag exists; usage is documented in the source doc comment (src/bin/mapsynth.rs:1-19).",
+        "README timing: all four materials at 1024^2 take ~2.8 s on 4 CPU cores."
+      ],
+      "source_code": "src/bin/mapsynth.rs:1-4,23-41,309-347",
+      "parameters": [
+        {
+          "id": "gen.mats",
+          "command": "gen",
+          "flag_or_var": "--mats",
+          "kind": "value",
+          "repeatable": false,
+          "exposure": "cli",
+          "type": "csv-enum",
+          "default": "all four: forest_floor,bark,rock_face,mud_leaves",
+          "allowed_values_or_range": "csv subset of {forest_floor, bark, rock_face, mud_leaves}; unknown names panic (\"unknown material <n>\")",
+          "required": false,
+          "category": "cli:gen",
+          "accepts_image_input": false,
+          "accepts_reference_scans": false,
+          "source_doc_files": [
+            "README.md",
+            "src/lib.rs",
+            "src/bin/mapsynth.rs"
+          ],
+          "source_code": "src/bin/mapsynth.rs:30-33,311-316; src/lib.rs:78-83",
+          "mode_tier": "advanced",
+          "tooltip": {
+            "short_definition": "Comma-separated subset of the four built-in materials to grow.",
+            "cad_jargon_explanation": "A MapSynth \"material\" is one growth engine plus its fitted tone curves. The four core engines are forest_floor (soil bed, deposited and rotting litter, grass tufts), bark (girth-strain splits, furrows, fibre), rock_face (joint families, facets, chips) and mud_leaves (mud bed, rotting leaves, clover). Each is written under its Poly Haven scan name (bark -> bark_willow_*), so an engine can swap a scan for a grown map by path.",
+            "impact_when_increased": "Adding a material grows one more four-map set into the output directory; grow time and disk grow linearly with the material count (~2.8 s for all four at 1024^2 on 4 cores, per README).",
+            "impact_when_decreased": "Fewer materials make the job faster; omitting the flag grows all four.",
+            "tradeoffs_or_notes": "Names are fixed (src/lib.rs MATERIALS). gen and ab share this parameter. The dashboard offers it as a multi-select, not free text."
+          },
+          "tooltip_quality": "curated"
+        },
+        {
+          "id": "gen.size",
+          "command": "gen",
+          "flag_or_var": "--size",
+          "kind": "value",
+          "repeatable": false,
+          "exposure": "cli",
+          "type": "integer",
+          "default": "1024",
+          "allowed_values_or_range": "integer; the CLI enforces no bound and silently falls back to 1024 on an unparseable value; README documents 512-4k and up; control plane restricts to 64..=4096 (stricter, documented)",
+          "required": false,
+          "category": "cli:gen",
+          "accepts_image_input": false,
+          "accepts_reference_scans": false,
+          "source_doc_files": [
+            "README.md",
+            "docs/METHOD.md",
+            "src/bin/mapsynth.rs"
+          ],
+          "source_code": "src/bin/mapsynth.rs:27; src/material.rs:89-94",
+          "mode_tier": "fast",
+          "tooltip": {
+            "short_definition": "Edge length in pixels of the square tileable maps.",
+            "cad_jargon_explanation": "Texture resolution: 1024 is a 1k tile, 2048 a 2k tile. Maps are tileable, so one tile repeats across any surface area at any world scale.",
+            "impact_when_increased": "More pixels: finer up-close detail, longer grow time and bigger PNGs (roughly quadratic in edge length).",
+            "impact_when_decreased": "Coarser maps and faster jobs; below ~512 fine grain (leaves, grit, crystals) starts to smear.",
+            "tradeoffs_or_notes": "Output file names carry a size suffix: _1k at 1024, _2k at 2048, the raw number below 1000 (e.g. _512), integer division n/1024 at or above 1000 (1536 -> \"_1k\"). The CLI does not bound --size; the control plane rejects out-of-range values instead of letting the CLI silently default."
+          },
+          "tooltip_quality": "curated"
+        },
+        {
+          "id": "gen.seed",
+          "command": "gen",
+          "flag_or_var": "--seed",
+          "kind": "value",
+          "repeatable": false,
+          "exposure": "cli",
+          "type": "integer",
+          "default": "7",
+          "allowed_values_or_range": "integer (parsed as u64; no bound in source; unparseable -> silently defaults to 7); control plane restricts to 0..=9007199254740991 (stricter, documented)",
+          "required": false,
+          "category": "cli:gen",
+          "accepts_image_input": false,
+          "accepts_reference_scans": false,
+          "source_doc_files": [
+            "README.md",
+            "docs/METHOD.md",
+            "src/bin/mapsynth.rs"
+          ],
+          "source_code": "src/bin/mapsynth.rs:28",
+          "mode_tier": "fast",
+          "tooltip": {
+            "short_definition": "Deterministic seed of the growth simulation.",
+            "cad_jargon_explanation": "Same seed + material + size grows byte-identical maps (tests/grow.rs enforces tileability and per-seed determinism). A different seed grows a different instance of the same material: new crack layout, leaf scatter, chip placement.",
+            "impact_when_increased": "A larger number is not \"more detail\" - any seed is a valid instance; it simply selects a different deterministic one.",
+            "impact_when_decreased": "Same: seed 7 is the shipped default used by the README examples.",
+            "tradeoffs_or_notes": "Used by gen, ab and marks (when --mat grows a core material). The preset commands (preset/oracle/cards/relief3d) grow the preset's own compiled-in seed and ignore --seed; cards additionally hardcodes seed 7 for its condition renders."
+          },
+          "tooltip_quality": "curated"
+        },
+        {
+          "id": "gen.out",
+          "command": "gen",
+          "flag_or_var": "--out",
+          "kind": "value",
+          "repeatable": false,
+          "exposure": "cli",
+          "type": "path",
+          "default": "\"mapsynth-out\" (relative directory)",
+          "allowed_values_or_range": "directory path; control plane requires resolution inside an allowlisted writable root and always passes an explicit absolute path",
+          "required": false,
+          "category": "cli:gen",
+          "accepts_image_input": false,
+          "accepts_reference_scans": false,
+          "source_doc_files": [
+            "README.md",
+            "docs/METHOD.md",
+            "src/bin/mapsynth.rs"
+          ],
+          "source_code": "src/bin/mapsynth.rs:29,309; src/material.rs:73-94",
+          "mode_tier": "fast",
+          "tooltip": {
+            "short_definition": "Directory the command writes its output files to.",
+            "cad_jargon_explanation": "Output directory for the job's files. The control plane never relies on the CLI default: every job gets an explicit --out inside an allowlisted writable root and cwd is pinned to the job directory.",
+            "impact_when_increased": "No effect on the generated content itself; only where files land.",
+            "impact_when_decreased": "Same as increasing: no effect on the material.",
+            "tradeoffs_or_notes": "CLI default is the relative directory \"mapsynth-out\" (created with create_dir_all if missing). For gen this directory receives <scan>_diff/_nor_gl/_rough/_disp PNGs per selected material."
+          },
+          "tooltip_quality": "curated"
+        }
+      ]
+    },
+    {
+      "id": "ab",
+      "command": "ab",
+      "title": "A/B against reference scans",
+      "mode_tier": "balanced",
+      "accepts_image_input": false,
+      "image_input_note": null,
+      "summary": "Grow, optionally refit tone curves (--fit), compare against Poly Haven scans: side-by-side sheets (ab_<material>.png) and a markdown score table (ab.md). Also writes the four grown maps.",
+      "positionals": {
+        "min": 0,
+        "max": 0,
+        "kind": "none"
+      },
+      "outputs": [
+        "ab_<material>.png (per material)",
+        "ab.md",
+        "<scan>_diff/_nor_gl/_rough/_disp_{k}.png (grown maps)",
+        "fits/<material>.calib in the crate dir (only with --fit)"
+      ],
+      "notes": [
+        "Lower dB distance = closer; README treats under about 2 dB as close (mud_leaves 1.41, rock_face 2.06, bark 3.22, forest_floor 3.59).",
+        "--fit rewrites fits/<material>.calib inside the crate directory (CARGO_MANIFEST_DIR baked at build time) - gated behind MAPSYNTH_ALLOW_CRATE_WRITES=1.",
+        "Sheet rows: lit by the same low sun (each side using its own normal+roughness), albedo, normal; scan left, synth right."
+      ],
+      "source_code": "src/bin/mapsynth.rs:5-7,310-347; src/ab.rs:28-29",
+      "parameters": [
+        {
+          "id": "ab.mats",
+          "command": "ab",
+          "flag_or_var": "--mats",
+          "kind": "value",
+          "repeatable": false,
+          "exposure": "cli",
+          "type": "csv-enum",
+          "default": "all four: forest_floor,bark,rock_face,mud_leaves",
+          "allowed_values_or_range": "csv subset of {forest_floor, bark, rock_face, mud_leaves}; unknown names panic (\"unknown material <n>\")",
+          "required": false,
+          "category": "cli:ab",
+          "accepts_image_input": false,
+          "accepts_reference_scans": false,
+          "source_doc_files": [
+            "README.md",
+            "src/lib.rs",
+            "src/bin/mapsynth.rs"
+          ],
+          "source_code": "src/bin/mapsynth.rs:30-33,311-316; src/lib.rs:78-83",
+          "mode_tier": "balanced",
+          "tooltip": {
+            "short_definition": "Comma-separated subset of the four built-in materials to grow.",
+            "cad_jargon_explanation": "A MapSynth \"material\" is one growth engine plus its fitted tone curves. The four core engines are forest_floor (soil bed, deposited and rotting litter, grass tufts), bark (girth-strain splits, furrows, fibre), rock_face (joint families, facets, chips) and mud_leaves (mud bed, rotting leaves, clover). Each is written under its Poly Haven scan name (bark -> bark_willow_*), so an engine can swap a scan for a grown map by path.",
+            "impact_when_increased": "Adding a material grows one more four-map set into the output directory; grow time and disk grow linearly with the material count (~2.8 s for all four at 1024^2 on 4 cores, per README).",
+            "impact_when_decreased": "Fewer materials make the job faster; omitting the flag grows all four.",
+            "tradeoffs_or_notes": "Names are fixed (src/lib.rs MATERIALS). gen and ab share this parameter. The dashboard offers it as a multi-select, not free text."
+          },
+          "tooltip_quality": "curated"
+        },
+        {
+          "id": "ab.size",
+          "command": "ab",
+          "flag_or_var": "--size",
+          "kind": "value",
+          "repeatable": false,
+          "exposure": "cli",
+          "type": "integer",
+          "default": "1024",
+          "allowed_values_or_range": "integer; the CLI enforces no bound and silently falls back to 1024 on an unparseable value; README documents 512-4k and up; control plane restricts to 64..=4096 (stricter, documented)",
+          "required": false,
+          "category": "cli:ab",
+          "accepts_image_input": false,
+          "accepts_reference_scans": false,
+          "source_doc_files": [
+            "README.md",
+            "docs/METHOD.md",
+            "src/bin/mapsynth.rs"
+          ],
+          "source_code": "src/bin/mapsynth.rs:27",
+          "mode_tier": "balanced",
+          "tooltip": {
+            "short_definition": "Edge length in pixels of the square tileable maps.",
+            "cad_jargon_explanation": "Texture resolution: 1024 is a 1k tile, 2048 a 2k tile. Maps are tileable, so one tile repeats across any surface area at any world scale.",
+            "impact_when_increased": "More pixels: finer up-close detail, longer grow time and bigger PNGs (roughly quadratic in edge length).",
+            "impact_when_decreased": "Coarser maps and faster jobs; below ~512 fine grain (leaves, grit, crystals) starts to smear.",
+            "tradeoffs_or_notes": "Output file names carry a size suffix: _1k at 1024, _2k at 2048, the raw number below 1000 (e.g. _512), integer division n/1024 at or above 1000 (1536 -> \"_1k\"). The CLI does not bound --size; the control plane rejects out-of-range values instead of letting the CLI silently default."
+          },
+          "tooltip_quality": "curated"
+        },
+        {
+          "id": "ab.seed",
+          "command": "ab",
+          "flag_or_var": "--seed",
+          "kind": "value",
+          "repeatable": false,
+          "exposure": "cli",
+          "type": "integer",
+          "default": "7",
+          "allowed_values_or_range": "integer (parsed as u64; no bound in source; unparseable -> silently defaults to 7); control plane restricts to 0..=9007199254740991 (stricter, documented)",
+          "required": false,
+          "category": "cli:ab",
+          "accepts_image_input": false,
+          "accepts_reference_scans": false,
+          "source_doc_files": [
+            "README.md",
+            "docs/METHOD.md",
+            "src/bin/mapsynth.rs"
+          ],
+          "source_code": "src/bin/mapsynth.rs:28",
+          "mode_tier": "balanced",
+          "tooltip": {
+            "short_definition": "Deterministic seed of the growth simulation.",
+            "cad_jargon_explanation": "Same seed + material + size grows byte-identical maps (tests/grow.rs enforces tileability and per-seed determinism). A different seed grows a different instance of the same material: new crack layout, leaf scatter, chip placement.",
+            "impact_when_increased": "A larger number is not \"more detail\" - any seed is a valid instance; it simply selects a different deterministic one.",
+            "impact_when_decreased": "Same: seed 7 is the shipped default used by the README examples.",
+            "tradeoffs_or_notes": "Used by gen, ab and marks (when --mat grows a core material). The preset commands (preset/oracle/cards/relief3d) grow the preset's own compiled-in seed and ignore --seed; cards additionally hardcodes seed 7 for its condition renders."
+          },
+          "tooltip_quality": "curated"
+        },
+        {
+          "id": "ab.out",
+          "command": "ab",
+          "flag_or_var": "--out",
+          "kind": "value",
+          "repeatable": false,
+          "exposure": "cli",
+          "type": "path",
+          "default": "\"mapsynth-out\" (relative directory)",
+          "allowed_values_or_range": "directory path; control plane requires resolution inside an allowlisted writable root",
+          "required": false,
+          "category": "cli:ab",
+          "accepts_image_input": false,
+          "accepts_reference_scans": false,
+          "source_doc_files": [
+            "README.md",
+            "docs/METHOD.md",
+            "src/bin/mapsynth.rs"
+          ],
+          "source_code": "src/bin/mapsynth.rs:29,335,341,345",
+          "mode_tier": "balanced",
+          "tooltip": {
+            "short_definition": "Directory the command writes its output files to.",
+            "cad_jargon_explanation": "Output directory for the job's files. The control plane never relies on the CLI default: every job gets an explicit --out inside an allowlisted writable root and cwd is pinned to the job directory.",
+            "impact_when_increased": "No effect on the generated content itself; only where files land.",
+            "impact_when_decreased": "Same as increasing: no effect on the material.",
+            "tradeoffs_or_notes": "CLI default is the relative directory \"mapsynth-out\" (created with create_dir_all if missing). ab also writes the four grown maps here (m.write runs for ab too), plus ab_<material>.png sheets and ab.md."
+          },
+          "tooltip_quality": "curated"
+        },
+        {
+          "id": "ab.refs",
+          "command": "ab",
+          "flag_or_var": "--refs",
+          "kind": "value",
+          "repeatable": false,
+          "exposure": "cli",
+          "type": "path",
+          "default": "none (required)",
+          "allowed_values_or_range": "directory containing <scan>_{diff,nor_gl,rough}_1k.{jpg,png} for the selected materials; control plane requires an existing directory inside an allowlisted root and pre-checks file presence as a preview warning",
+          "required": true,
+          "category": "cli:ab",
+          "accepts_image_input": false,
+          "accepts_reference_scans": true,
+          "source_doc_files": [
+            "README.md",
+            "docs/METHOD.md",
+            "src/bin/mapsynth.rs",
+            "src/ab.rs"
+          ],
+          "source_code": "src/bin/mapsynth.rs:319; src/ab.rs:28-29",
+          "mode_tier": "balanced",
+          "tooltip": {
+            "short_definition": "Directory of Poly Haven reference scans to judge the grown materials against.",
+            "cad_jargon_explanation": "A/B judging needs the real scan's maps next to the synth's: <scan>_diff_1k, _nor_gl_1k, _rough_1k (jpg or png) named like the Poly Haven files (bark_willow, forrest_ground_01, rock_face_04, brown_mud_leaves_01). Scans are CC0 but the repository stores none - you download them yourself.",
+            "impact_when_increased": "No numeric effect; the directory must simply contain the required files for every selected material.",
+            "impact_when_decreased": "Same. Without --refs the CLI panics (\"--refs DIR\").",
+            "tradeoffs_or_notes": "Grain-aligned materials (bark) are auto-rotated to the scan's mean gradient before comparison. The refs root is a read-only browsing root; scan files are never uploaded or modified. README says \".jpg\"; the code also accepts .png."
+          },
+          "tooltip_quality": "curated"
+        },
+        {
+          "id": "ab.fit",
+          "command": "ab",
+          "flag_or_var": "--fit",
+          "kind": "switch",
+          "repeatable": false,
+          "exposure": "cli",
+          "type": "boolean",
+          "default": "false",
+          "allowed_values_or_range": "flag present = on; absent = off (flag omitted)",
+          "required": false,
+          "category": "cli:ab",
+          "accepts_image_input": false,
+          "accepts_reference_scans": true,
+          "source_doc_files": [
+            "README.md",
+            "docs/METHOD.md",
+            "src/bin/mapsynth.rs"
+          ],
+          "source_code": "src/bin/mapsynth.rs:313,327-333",
+          "mode_tier": "advanced",
+          "tooltip": {
+            "short_definition": "Refit the tone (calibration) curves to the scans before comparing.",
+            "cad_jargon_explanation": "Tone fitting adjusts brightness, white balance and roughness curves - 37 numbers per material - so colour mismatch cannot mask shape mismatch. Shape is never fitted by painting the output; only tone is fitted, and only by changing simulation parameters.",
+            "impact_when_increased": "On: rewrites fits/<material>.calib inside the MapSynth crate directory (CARGO_MANIFEST_DIR baked in at build time) and applies the new curves to the grown maps before the sheet is drawn.",
+            "impact_when_decreased": "Off (default): the four shipped .calib files (bark, forest_floor, mud_leaves, rock_face) are used and nothing is written to the crate.",
+            "tradeoffs_or_notes": "CRATE WRITE: gated behind MAPSYNTH_ALLOW_CRATE_WRITES=1; without it the control plane rejects the job with 409 protected_path (details.reason \"crate_write\"). With --fit the CLI grows raw (grow_raw) then fits."
+          },
+          "tooltip_quality": "curated"
+        }
+      ]
+    },
+    {
+      "id": "preset",
+      "command": "preset",
+      "title": "Grow a shipped preset",
+      "mode_tier": "fast",
+      "accepts_image_input": false,
+      "image_input_note": null,
+      "summary": "Grow one shipped preset (by name) or a .preset file, as Poly Haven-named maps; optionally a scan side-by-side (--ab) and the extra map stack (--stack).",
+      "positionals": {
+        "min": 1,
+        "max": 1,
+        "kind": "preset NAME - a shipped preset name (validated against the presets inventory; names match ^[a-z0-9_]+$) or a path to a .preset file inside an allowlisted root; a value ending in .preset is resolved as a file, anything else as an inventory name; unknown names panic in the CLI"
+      },
+      "outputs": [
+        "<scan>_diff/_nor_gl/_rough/_disp_{k}.png",
+        "ab_<name>.png (with --ab)",
+        "<scan>_curv_{k}.png, <scan>_cavity_{k}.png, <scan>_poro_{k}.png (with --stack)",
+        "<scan>_id.png, <scan>_sdf.png (with --stack, masonry only)"
+      ],
+      "notes": [
+        "Accepts a shipped name or a .preset file path (src/bin/mapsynth.rs:45-50).",
+        "Growth uses the preset's own compiled-in seed; --seed is ignored.",
+        "120 presets ship in the clone: 22 bark, 35 ground, 35 rock, 28 masonry (README says 92 and omits masonry - see docs/mapsynth-md-index.md discrepancy D1)."
+      ],
+      "source_code": "src/bin/mapsynth.rs:11-13,42-90; src/preset.rs:435-450",
+      "parameters": [
+        {
+          "id": "preset.size",
+          "command": "preset",
+          "flag_or_var": "--size",
+          "kind": "value",
+          "repeatable": false,
+          "exposure": "cli",
+          "type": "integer",
+          "default": "1024",
+          "allowed_values_or_range": "integer; the CLI enforces no bound and silently falls back to 1024 on an unparseable value; README documents 512-4k and up; control plane restricts to 64..=4096 (stricter, documented)",
+          "required": false,
+          "category": "cli:preset",
+          "accepts_image_input": false,
+          "accepts_reference_scans": false,
+          "source_doc_files": [
+            "README.md",
+            "docs/METHOD.md",
+            "src/bin/mapsynth.rs"
+          ],
+          "source_code": "src/bin/mapsynth.rs:27,53",
+          "mode_tier": "fast",
+          "tooltip": {
+            "short_definition": "Edge length in pixels of the square tileable maps.",
+            "cad_jargon_explanation": "Resolution of the grown preset. Unlike gen/ab, growth uses the preset's own compiled-in seed; --size only sets resolution.",
+            "impact_when_increased": "More pixels: finer detail, longer grow, bigger PNGs.",
+            "impact_when_decreased": "Coarser maps, faster jobs.",
+            "tradeoffs_or_notes": "Output names use the preset's scan field as stem (e.g. asphalt_01 -> asphalt_01_diff_1k.png ...)."
+          },
+          "tooltip_quality": "curated"
+        },
+        {
+          "id": "preset.out",
+          "command": "preset",
+          "flag_or_var": "--out",
+          "kind": "value",
+          "repeatable": false,
+          "exposure": "cli",
+          "type": "path",
+          "default": "\"mapsynth-out\" (relative directory)",
+          "allowed_values_or_range": "directory path; control plane requires resolution inside an allowlisted writable root",
+          "required": false,
+          "category": "cli:preset",
+          "accepts_image_input": false,
+          "accepts_reference_scans": false,
+          "source_doc_files": [
+            "README.md",
+            "docs/METHOD.md",
+            "src/bin/mapsynth.rs"
+          ],
+          "source_code": "src/bin/mapsynth.rs:29,51,61",
+          "mode_tier": "fast",
+          "tooltip": {
+            "short_definition": "Directory the command writes its output files to.",
+            "cad_jargon_explanation": "Output directory for the job's files. The control plane never relies on the CLI default: every job gets an explicit --out inside an allowlisted writable root and cwd is pinned to the job directory.",
+            "impact_when_increased": "No effect on the generated content itself; only where files land.",
+            "impact_when_decreased": "Same as increasing: no effect on the material.",
+            "tradeoffs_or_notes": "CLI default is the relative directory \"mapsynth-out\" (created with create_dir_all if missing). Receives <scan>_diff/_nor_gl/_rough/_disp PNGs (stem = the preset's scan field), plus ab/stack files when requested."
+          },
+          "tooltip_quality": "curated"
+        },
+        {
+          "id": "preset.ab",
+          "command": "preset",
+          "flag_or_var": "--ab",
+          "kind": "value",
+          "repeatable": false,
+          "exposure": "cli",
+          "type": "path",
+          "default": "absent",
+          "allowed_values_or_range": "optional directory containing the preset's reference scan maps (<scan>_{diff,nor_gl,rough}_1k.{jpg,png}); control plane requires an existing directory inside an allowlisted root",
+          "required": false,
+          "category": "cli:preset",
+          "accepts_image_input": false,
+          "accepts_reference_scans": true,
+          "source_doc_files": [
+            "README.md",
+            "docs/METHOD.md",
+            "src/bin/mapsynth.rs"
+          ],
+          "source_code": "src/bin/mapsynth.rs:55-60",
+          "mode_tier": "balanced",
+          "tooltip": {
+            "short_definition": "Also grow a side-by-side sheet against the preset's reference scan.",
+            "cad_jargon_explanation": "Writes ab_<preset>.png: scan on the left, synth on the right, rows lit by the same low sun / albedo / normal. The scan stem comes from the preset's own scan field; grain-aligned presets are rotated to the scan's grain first.",
+            "impact_when_increased": "One extra PNG per run; requires the directory to exist and contain the scan's maps.",
+            "impact_when_decreased": "Omitted (default): only the four grown maps are written.",
+            "tradeoffs_or_notes": "This sheet is the dashboard's built-in baseline-vs-candidate comparison image for a preset."
+          },
+          "tooltip_quality": "curated"
+        },
+        {
+          "id": "preset.stack",
+          "command": "preset",
+          "flag_or_var": "--stack",
+          "kind": "switch",
+          "repeatable": false,
+          "exposure": "cli",
+          "type": "boolean",
+          "default": "false",
+          "allowed_values_or_range": "flag present = on; absent = off (flag omitted)",
+          "required": false,
+          "category": "cli:preset",
+          "accepts_image_input": false,
+          "accepts_reference_scans": false,
+          "source_doc_files": [
+            "README.md",
+            "docs/METHOD.md",
+            "src/bin/mapsynth.rs"
+          ],
+          "source_code": "src/bin/mapsynth.rs:62-88; src/stack.rs:94-100",
+          "mode_tier": "advanced",
+          "tooltip": {
+            "short_definition": "Also write curvature, cavity and porosity (and per-stone id/edge-distance maps for masonry).",
+            "cad_jargon_explanation": "Curvature, cavity and porosity are 16-bit derived maps engines use for edge wear, dust settling and joint soaking. Masonry presets additionally know their individual stones: <scan>_id.png (16-bit stone ids, 0 = joint, no antialiasing) and <scan>_sdf.png (signed edge distance, 0.5 = on the edge, 1 cm span).",
+            "impact_when_increased": "Three extra 16-bit PNGs per run (plus two for masonry presets).",
+            "impact_when_decreased": "Only the four base maps are written.",
+            "tradeoffs_or_notes": "For non-masonry presets the CLI prints \"--stack: only masonry knows its stones so far\" and still writes curv/cavity/poro. 16-bit PNGs may need explicit handling in engines that expect 8-bit."
+          },
+          "tooltip_quality": "curated"
+        }
+      ]
+    },
+    {
+      "id": "cards",
+      "command": "cards",
+      "title": "Weather response cards",
+      "mode_tier": "fast",
+      "accepts_image_input": false,
+      "image_input_note": null,
+      "summary": "Render a preset's weather responses (dry, damp, puddles, worn, mossy, old+wet) as a 3x2 contact sheet under a grazing sun.",
+      "positionals": {
+        "min": 1,
+        "max": 1,
+        "kind": "shipped preset NAME only - .preset file paths are NOT supported (the CLI calls presets::get directly and panics on unknown names)"
+      },
+      "outputs": [
+        "cards_<name>.png"
+      ],
+      "notes": [
+        "Shipped preset names only (src/bin/mapsynth.rs:153).",
+        "Condition sets are fixed; render seed is hardcoded 7; camera fixed (cards::render(&mm, &cav, sun, 200.0, 35.0))."
+      ],
+      "source_code": "src/bin/mapsynth.rs:18,150-192",
+      "parameters": [
+        {
+          "id": "cards.size",
+          "command": "cards",
+          "flag_or_var": "--size",
+          "kind": "value",
+          "repeatable": false,
+          "exposure": "cli",
+          "type": "integer",
+          "default": "1024",
+          "allowed_values_or_range": "integer; the CLI enforces no bound and silently falls back to 1024 on an unparseable value; README documents 512-4k and up; control plane restricts to 64..=4096 (stricter, documented)",
+          "required": false,
+          "category": "cli:cards",
+          "accepts_image_input": false,
+          "accepts_reference_scans": false,
+          "source_doc_files": [
+            "README.md",
+            "docs/METHOD.md",
+            "src/bin/mapsynth.rs"
+          ],
+          "source_code": "src/bin/mapsynth.rs:27,155,172",
+          "mode_tier": "fast",
+          "tooltip": {
+            "short_definition": "Edge length in pixels the preset is grown at.",
+            "cad_jargon_explanation": "The contact sheet's cells are size/2 with a 6 px gap, so --size 1024 yields a 1542x1030 sheet of 512 px cells.",
+            "impact_when_increased": "Bigger cells: more detail per card, longer render.",
+            "impact_when_decreased": "Smaller cells, faster.",
+            "tradeoffs_or_notes": "Six fixed condition cards (dry, damp, puddles, worn, mossy, old+wet) as a 3x2 sheet."
+          },
+          "tooltip_quality": "curated"
+        },
+        {
+          "id": "cards.sun",
+          "command": "cards",
+          "flag_or_var": "--sun",
+          "kind": "value",
+          "repeatable": false,
+          "exposure": "cli",
+          "type": "number",
+          "default": "14.0",
+          "allowed_values_or_range": "number (degrees); no bound in source (unparseable -> silently defaults to 14); control plane restricts to 0..=90 (stricter, documented)",
+          "required": false,
+          "category": "cli:cards",
+          "accepts_image_input": false,
+          "accepts_reference_scans": false,
+          "source_doc_files": [
+            "README.md",
+            "docs/METHOD.md",
+            "src/bin/mapsynth.rs"
+          ],
+          "source_code": "src/bin/mapsynth.rs:163,180",
+          "mode_tier": "balanced",
+          "tooltip": {
+            "short_definition": "Sun elevation in degrees for the response-card renders.",
+            "cad_jargon_explanation": "Cards show the material's weather responses under a low grazing sun that reveals relief. Condition sets are fixed: damp wet 0.45, puddles wet 0.95, worn wear 0.9, mossy moss 0.7, old+wet wet 0.7 + wear 0.6 + moss 0.5.",
+            "impact_when_increased": "Higher sun = flatter, more top-lit look.",
+            "impact_when_decreased": "Lower sun = longer shadows and a stronger relief read; 0 degrees is edge-on.",
+            "tradeoffs_or_notes": "Render seed is hardcoded 7 and the camera is fixed (cards::render(&mm, &cav, sun, 200.0, 35.0)); neither is CLI-exposed. Output: cards_<name>.png."
+          },
+          "tooltip_quality": "curated"
+        },
+        {
+          "id": "cards.out",
+          "command": "cards",
+          "flag_or_var": "--out",
+          "kind": "value",
+          "repeatable": false,
+          "exposure": "cli",
+          "type": "path",
+          "default": "\"mapsynth-out\" (relative directory)",
+          "allowed_values_or_range": "directory path; control plane requires resolution inside an allowlisted writable root",
+          "required": false,
+          "category": "cli:cards",
+          "accepts_image_input": false,
+          "accepts_reference_scans": false,
+          "source_doc_files": [
+            "README.md",
+            "docs/METHOD.md",
+            "src/bin/mapsynth.rs"
+          ],
+          "source_code": "src/bin/mapsynth.rs:29,190",
+          "mode_tier": "fast",
+          "tooltip": {
+            "short_definition": "Directory the command writes its output files to.",
+            "cad_jargon_explanation": "Output directory for the job's files. The control plane never relies on the CLI default: every job gets an explicit --out inside an allowlisted writable root and cwd is pinned to the job directory.",
+            "impact_when_increased": "No effect on the generated content itself; only where files land.",
+            "impact_when_decreased": "Same as increasing: no effect on the material.",
+            "tradeoffs_or_notes": "CLI default is the relative directory \"mapsynth-out\" (created with create_dir_all if missing). Receives cards_<name>.png."
+          },
+          "tooltip_quality": "curated"
+        }
+      ]
+    },
+    {
+      "id": "oracle",
+      "command": "oracle",
+      "title": "Self-consistency oracle",
+      "mode_tier": "balanced",
+      "accepts_image_input": false,
+      "image_input_note": null,
+      "summary": "Grazing-sun renders (10 and 20 degrees), a 2x2 wrap tile and a QA table: height-normal agreement, baked light, seams, height levels; optionally the same checks on the reference scan.",
+      "positionals": {
+        "min": 1,
+        "max": 1,
+        "kind": "preset NAME or .preset file path"
+      },
+      "outputs": [
+        "grazing10_<name>.png",
+        "grazing20_<name>.png",
+        "wrap2x2_<name>.png",
+        "grazing10_<name>_scan.png, grazing20_<name>_scan.png (with --refs and a disp map)",
+        "markdown score table on stdout"
+      ],
+      "notes": [
+        "Grazing elevations are fixed at 10 and 20 degrees (src/bin/mapsynth.rs:105).",
+        "The scan comparison requires <scan>_disp_1k (the scan height is first scaled so its slopes best match its own normal map).",
+        "wrap2x2 is the tileability check: the tile rendered four times must show no seam."
+      ],
+      "source_code": "src/bin/mapsynth.rs:14-15,91-149",
+      "parameters": [
+        {
+          "id": "oracle.size",
+          "command": "oracle",
+          "flag_or_var": "--size",
+          "kind": "value",
+          "repeatable": false,
+          "exposure": "cli",
+          "type": "integer",
+          "default": "1024",
+          "allowed_values_or_range": "integer; the CLI enforces no bound and silently falls back to 1024 on an unparseable value; README documents 512-4k and up; control plane restricts to 64..=4096 (stricter, documented)",
+          "required": false,
+          "category": "cli:oracle",
+          "accepts_image_input": false,
+          "accepts_reference_scans": false,
+          "source_doc_files": [
+            "README.md",
+            "docs/METHOD.md",
+            "src/bin/mapsynth.rs"
+          ],
+          "source_code": "src/bin/mapsynth.rs:27,100",
+          "mode_tier": "balanced",
+          "tooltip": {
+            "short_definition": "Edge length in pixels the preset is grown at.",
+            "cad_jargon_explanation": "Resolution of the material under test; the grazing renders and the 2x2 wrap tile are written at this size.",
+            "impact_when_increased": "More pixels: finer renders, longer runtime.",
+            "impact_when_decreased": "Coarser, faster.",
+            "tradeoffs_or_notes": "Growth uses the preset's own compiled-in seed; --seed is ignored."
+          },
+          "tooltip_quality": "curated"
+        },
+        {
+          "id": "oracle.refs",
+          "command": "oracle",
+          "flag_or_var": "--refs",
+          "kind": "value",
+          "repeatable": false,
+          "exposure": "cli",
+          "type": "path",
+          "default": "absent",
+          "allowed_values_or_range": "optional directory containing the preset's scan maps; the scan comparison additionally requires <scan>_disp_1k.{png,jpg}",
+          "required": false,
+          "category": "cli:oracle",
+          "accepts_image_input": false,
+          "accepts_reference_scans": true,
+          "source_doc_files": [
+            "README.md",
+            "docs/METHOD.md",
+            "src/bin/mapsynth.rs"
+          ],
+          "source_code": "src/bin/mapsynth.rs:107-132",
+          "mode_tier": "balanced",
+          "tooltip": {
+            "short_definition": "Also run the oracle checks against the preset's reference scan.",
+            "cad_jargon_explanation": "The oracle is a self-consistency QA of the material stack: height-vs-normal agreement, cavity-vs-height, baked light, seam continuity (albedo x/y, height x/y) and height levels, printed as a markdown table. With --refs the same checks run on the scan - its height is first scaled so its slopes best match its own normal map - and grazing renders are written for both sides.",
+            "impact_when_increased": "Adds scan rows and scan renders; needs the scan maps, and disp for the scan row (without disp the scan comparison is skipped).",
+            "impact_when_decreased": "Omitted (default): synth-only checks.",
+            "tradeoffs_or_notes": "Grazing elevations are fixed at 10 and 20 degrees (not CLI-tunable). Files: grazing10_<name>.png, grazing20_<name>.png, wrap2x2_<name>.png, plus grazing10/20_<name>_scan.png when the scan has disp."
+          },
+          "tooltip_quality": "curated"
+        },
+        {
+          "id": "oracle.out",
+          "command": "oracle",
+          "flag_or_var": "--out",
+          "kind": "value",
+          "repeatable": false,
+          "exposure": "cli",
+          "type": "path",
+          "default": "\"mapsynth-out\" (relative directory)",
+          "allowed_values_or_range": "directory path; control plane requires resolution inside an allowlisted writable root",
+          "required": false,
+          "category": "cli:oracle",
+          "accepts_image_input": false,
+          "accepts_reference_scans": false,
+          "source_doc_files": [
+            "README.md",
+            "docs/METHOD.md",
+            "src/bin/mapsynth.rs"
+          ],
+          "source_code": "src/bin/mapsynth.rs:29,99,142-147",
+          "mode_tier": "balanced",
+          "tooltip": {
+            "short_definition": "Directory the command writes its output files to.",
+            "cad_jargon_explanation": "Output directory for the job's files. The control plane never relies on the CLI default: every job gets an explicit --out inside an allowlisted writable root and cwd is pinned to the job directory.",
+            "impact_when_increased": "No effect on the generated content itself; only where files land.",
+            "impact_when_decreased": "Same as increasing: no effect on the material.",
+            "tradeoffs_or_notes": "CLI default is the relative directory \"mapsynth-out\" (created with create_dir_all if missing). Receives grazing10/20_<name>.png and wrap2x2_<name>.png (plus _scan variants); the markdown score table goes to stdout."
+          },
+          "tooltip_quality": "curated"
+        }
+      ]
+    },
+    {
+      "id": "relief3d",
+      "command": "relief3d",
+      "title": "Parallax vs micro-mesh proof",
+      "mode_tier": "balanced",
+      "accepts_image_input": false,
+      "image_input_note": null,
+      "summary": "Render a parallax-occlusion quad beside a real displaced micro-mesh (same tracer, a ball, a low sun) and print mesh/meshlet statistics.",
+      "positionals": {
+        "min": 1,
+        "max": 1,
+        "kind": "preset NAME or .preset file path"
+      },
+      "outputs": [
+        "relief3d_<name>_sun<sun_elev>.png",
+        "stats line on stdout (relief mm, tris, verts, meshlets, KB estimates, max error mm, seconds)"
+      ],
+      "notes": [
+        "Writes only the proof sheet PNG; no OBJ file is written by this command (the bin doc comment's \"mesh (OBJ)\" refers to the in-memory mesh; only the experimental mapsynth_object binary writes OBJ files).",
+        "Shot::default fixes azimuth 215, eye_back 0.55, fov 28, ball_r 0.022 (src/relief_proof.rs:41-43).",
+        "Masonry presets grow a stone stack for per-stone relief (src/bin/mapsynth.rs:204-209)."
+      ],
+      "source_code": "src/bin/mapsynth.rs:16-17,193-239; src/relief_proof.rs:22-43",
+      "parameters": [
+        {
+          "id": "relief3d.size",
+          "command": "relief3d",
+          "flag_or_var": "--size",
+          "kind": "value",
+          "repeatable": false,
+          "exposure": "cli",
+          "type": "integer",
+          "default": "1024",
+          "allowed_values_or_range": "integer; the CLI enforces no bound and silently falls back to 1024 on an unparseable value; README documents 512-4k and up; control plane restricts to 64..=4096 (stricter, documented)",
+          "required": false,
+          "category": "cli:relief3d",
+          "accepts_image_input": false,
+          "accepts_reference_scans": false,
+          "source_doc_files": [
+            "README.md",
+            "docs/METHOD.md",
+            "src/bin/mapsynth.rs"
+          ],
+          "source_code": "src/bin/mapsynth.rs:27,204-209",
+          "mode_tier": "balanced",
+          "tooltip": {
+            "short_definition": "Edge length in pixels the preset is grown at.",
+            "cad_jargon_explanation": "Resolution of the height field both the parallax quad and the micro-mesh are built from.",
+            "impact_when_increased": "More pixels: finer relief, slower mesh build.",
+            "impact_when_decreased": "Coarser, faster.",
+            "tradeoffs_or_notes": "Masonry presets additionally grow their stone stack at this size for per-stone relief."
+          },
+          "tooltip_quality": "curated"
+        },
+        {
+          "id": "relief3d.tol",
+          "command": "relief3d",
+          "flag_or_var": "--tol",
+          "kind": "value",
+          "repeatable": false,
+          "exposure": "cli",
+          "type": "number",
+          "default": "0.0002",
+          "allowed_values_or_range": "number (metres); no bound in source (unparseable -> silently defaults to 0.0002); control plane restricts to 0.000001..=0.01 (stricter, documented)",
+          "required": false,
+          "category": "cli:relief3d",
+          "accepts_image_input": false,
+          "accepts_reference_scans": false,
+          "source_doc_files": [
+            "README.md",
+            "docs/METHOD.md",
+            "src/bin/mapsynth.rs"
+          ],
+          "source_code": "src/bin/mapsynth.rs:203,222",
+          "mode_tier": "balanced",
+          "tooltip": {
+            "short_definition": "Height tolerance in metres for the micro-mesh simplification.",
+            "cad_jargon_explanation": "relief3d builds a real displaced triangle mesh (micro-mesh) from the height map and renders it beside a parallax-occlusion quad under the same tracer, a ball and a low sun, so you can see what parallax fakes and what real geometry adds. --tol is the maximum deviation the mesher may introduce while dropping triangles.",
+            "impact_when_increased": "Coarser mesh: fewer triangles and meshlets, faster build, but the printed max error (mm) grows - the relief deviates more from the true height field.",
+            "impact_when_decreased": "Denser, more faithful mesh; more triangles, verts and memory.",
+            "tradeoffs_or_notes": "Default 0.0002 m = 0.2 mm. The stats line (relief mm, tris, percent of full grid, verts, meshlets, KB estimates, max error mm, seconds) goes to stdout, not a file."
+          },
+          "tooltip_quality": "curated"
+        },
+        {
+          "id": "relief3d.sun",
+          "command": "relief3d",
+          "flag_or_var": "--sun",
+          "kind": "value",
+          "repeatable": false,
+          "exposure": "cli",
+          "type": "number",
+          "default": "10.0 (relief_proof::Shot::default sun_elev)",
+          "allowed_values_or_range": "number (degrees); no bound in source; control plane restricts to 0..=90 (stricter)",
+          "required": false,
+          "category": "cli:relief3d",
+          "accepts_image_input": false,
+          "accepts_reference_scans": false,
+          "source_doc_files": [
+            "README.md",
+            "docs/METHOD.md",
+            "src/bin/mapsynth.rs"
+          ],
+          "source_code": "src/bin/mapsynth.rs:210-213; src/relief_proof.rs:33-43",
+          "mode_tier": "balanced",
+          "tooltip": {
+            "short_definition": "Sun elevation in degrees for both proof renders.",
+            "cad_jargon_explanation": "A grazing low sun (default 10 degrees) makes the relief comparison readable: quad and micro-mesh are lit by the same low light with the same tracer. Sun azimuth is fixed at 215 degrees (Shot::default) and is not CLI-exposed.",
+            "impact_when_increased": "Higher sun = flatter shading, less relief separation.",
+            "impact_when_decreased": "Lower sun = longer shadows, stronger relief read.",
+            "tradeoffs_or_notes": "The output file name embeds the elevation: relief3d_<name>_sun<sun_elev>.png. Shot::default also fixes eye_back 0.55, fov 28.0 and ball_r 0.022 (not CLI-exposed)."
+          },
+          "tooltip_quality": "curated"
+        },
+        {
+          "id": "relief3d.eye",
+          "command": "relief3d",
+          "flag_or_var": "--eye",
+          "kind": "value",
+          "repeatable": false,
+          "exposure": "cli",
+          "type": "number",
+          "default": "0.05 (relief_proof::Shot::default eye_h)",
+          "allowed_values_or_range": "number (metres); no bound in source; control plane restricts to 0.001..=2 (stricter)",
+          "required": false,
+          "category": "cli:relief3d",
+          "accepts_image_input": false,
+          "accepts_reference_scans": false,
+          "source_doc_files": [
+            "README.md",
+            "docs/METHOD.md",
+            "src/bin/mapsynth.rs"
+          ],
+          "source_code": "src/bin/mapsynth.rs:214-216; src/relief_proof.rs:28,43,153",
+          "mode_tier": "balanced",
+          "tooltip": {
+            "short_definition": "Eye height in metres above the tile for the proof shot.",
+            "cad_jargon_explanation": "Camera height over the surface; the default 0.05 m is a hand's breadth skim. The eye sits eye_back 0.55 m behind the tile centre (fixed) with a 28 degree fov (fixed).",
+            "impact_when_increased": "Higher eye = more oblique view, more parallax separation between quad and mesh.",
+            "impact_when_decreased": "Lower = grazing view closer to the surface.",
+            "tradeoffs_or_notes": "eye_back, fov and ball_r are Shot::default fields not exposed by the CLI."
+          },
+          "tooltip_quality": "curated"
+        },
+        {
+          "id": "relief3d.width",
+          "command": "relief3d",
+          "flag_or_var": "--width",
+          "kind": "value",
+          "repeatable": false,
+          "exposure": "cli",
+          "type": "integer",
+          "default": "1280 (relief_proof::Shot::default w; h = w*9/16 = 720)",
+          "allowed_values_or_range": "integer (pixels); no bound in source; control plane restricts to 320..=3840 (stricter)",
+          "required": false,
+          "category": "cli:relief3d",
+          "accepts_image_input": false,
+          "accepts_reference_scans": false,
+          "source_doc_files": [
+            "README.md",
+            "docs/METHOD.md",
+            "src/bin/mapsynth.rs"
+          ],
+          "source_code": "src/bin/mapsynth.rs:217-220; src/relief_proof.rs:24,43",
+          "mode_tier": "balanced",
+          "tooltip": {
+            "short_definition": "Render width in pixels; height is derived as width x 9/16.",
+            "cad_jargon_explanation": "Sheet width for the side-by-side proof image (parallax quad | micro-mesh). Height is computed, not set: 1280 -> 720.",
+            "impact_when_increased": "Larger sheet, slower render.",
+            "impact_when_decreased": "Smaller sheet, faster.",
+            "tradeoffs_or_notes": "h is not independently settable via the CLI."
+          },
+          "tooltip_quality": "curated"
+        },
+        {
+          "id": "relief3d.out",
+          "command": "relief3d",
+          "flag_or_var": "--out",
+          "kind": "value",
+          "repeatable": false,
+          "exposure": "cli",
+          "type": "path",
+          "default": "\"mapsynth-out\" (relative directory)",
+          "allowed_values_or_range": "directory path; control plane requires resolution inside an allowlisted writable root",
+          "required": false,
+          "category": "cli:relief3d",
+          "accepts_image_input": false,
+          "accepts_reference_scans": false,
+          "source_doc_files": [
+            "README.md",
+            "docs/METHOD.md",
+            "src/bin/mapsynth.rs"
+          ],
+          "source_code": "src/bin/mapsynth.rs:29,202,223",
+          "mode_tier": "balanced",
+          "tooltip": {
+            "short_definition": "Directory the command writes its output files to.",
+            "cad_jargon_explanation": "Output directory for the job's files. The control plane never relies on the CLI default: every job gets an explicit --out inside an allowlisted writable root and cwd is pinned to the job directory.",
+            "impact_when_increased": "No effect on the generated content itself; only where files land.",
+            "impact_when_decreased": "Same as increasing: no effect on the material.",
+            "tradeoffs_or_notes": "CLI default is the relative directory \"mapsynth-out\" (created with create_dir_all if missing). Receives relief3d_<name>_sun<sun_elev>.png; mesh stats go to stdout only."
+          },
+          "tooltip_quality": "curated"
+        }
+      ]
+    },
+    {
+      "id": "fit",
+      "command": "fit",
+      "title": "Fit a new preset to a scan",
+      "mode_tier": "advanced",
+      "accepts_image_input": false,
+      "image_input_note": null,
+      "summary": "Fit a new preset to a Poly Haven scan: palette, template, measured structure, shape search, tone. Writes presets/<name>.preset in the crate and an A/B sheet + report in --out.",
+      "positionals": {
+        "min": 0,
+        "max": 0,
+        "kind": "none"
+      },
+      "outputs": [
+        "<crate>/presets/<name>.preset (CRATE WRITE)",
+        "<out>/ab_<name>.png",
+        "<out>/<name>.md"
+      ],
+      "notes": [
+        "CRATE WRITE: presets/<name>.preset is written to CARGO_MANIFEST_DIR/presets (baked at build time); gated behind MAPSYNTH_ALLOW_CRATE_WRITES=1 (409 protected_path otherwise).",
+        "Shape search runs at 256 px (fit::SEARCH_N, src/fit.rs:30); tone is fitted at full size.",
+        "Unknown --engine strings silently fall back to the ground template set (src/preset.rs:574-597 wildcard arm) - the dashboard enforces a strict enum.",
+        "fit is the slowest command; MapSynth states no runtime - control-plane timeout is policy, not a tool limit."
+      ],
+      "source_code": "src/bin/mapsynth.rs:8-10,260-308; src/fit.rs:30-58",
+      "parameters": [
+        {
+          "id": "fit.refs",
+          "command": "fit",
+          "flag_or_var": "--refs",
+          "kind": "value",
+          "repeatable": false,
+          "exposure": "cli",
+          "type": "path",
+          "default": "none (required)",
+          "allowed_values_or_range": "directory containing <scan>_{diff,nor_gl,rough}_1k.{jpg,png}; README also lists <scan>_disp_1k (code treats disp as optional: without it the crack-width measurement is skipped); control plane requires an existing directory inside an allowlisted root",
+          "required": true,
+          "category": "cli:fit",
+          "accepts_image_input": false,
+          "accepts_reference_scans": true,
+          "source_doc_files": [
+            "README.md",
+            "src/bin/mapsynth.rs",
+            "src/fit.rs"
+          ],
+          "source_code": "src/bin/mapsynth.rs:261; src/fit.rs:33-58",
+          "mode_tier": "advanced",
+          "tooltip": {
+            "short_definition": "Directory of the reference scan to fit a new preset to.",
+            "cad_jargon_explanation": "The fitter works the way tuning a synth patch to a recording would: k-means palette of the scan's colours, closest engine template wins, measured structure (rock joint directions from the scan's edge directions; crack width from the scan's height map at full size), coordinate shape search at 256 px judged by A/B distance after a tone fit, then full-size tone curves.",
+            "impact_when_increased": "No numeric effect.",
+            "impact_when_decreased": "Same. Without --refs the CLI panics (\"--refs DIR\").",
+            "tradeoffs_or_notes": "README says fit needs {diff,nor_gl,rough,disp}_1k.jpg; the code treats disp as optional (skipping crack-width measurement) - documented discrepancy. Scans are CC0 (Poly Haven) and downloaded by the user."
+          },
+          "tooltip_quality": "curated"
+        },
+        {
+          "id": "fit.scan",
+          "command": "fit",
+          "flag_or_var": "--scan",
+          "kind": "value",
+          "repeatable": false,
+          "exposure": "cli",
+          "type": "string",
+          "default": "none (required)",
+          "allowed_values_or_range": "scan stem matching ^[a-z0-9_]{1,64}$ (Poly Haven naming, e.g. rock_wall_08); files <scan>_{diff,nor_gl,rough}_1k must exist in refs",
+          "required": true,
+          "category": "cli:fit",
+          "accepts_image_input": false,
+          "accepts_reference_scans": false,
+          "source_doc_files": [
+            "README.md",
+            "docs/METHOD.md",
+            "src/bin/mapsynth.rs"
+          ],
+          "source_code": "src/bin/mapsynth.rs:262",
+          "mode_tier": "advanced",
+          "tooltip": {
+            "short_definition": "Poly Haven scan name (stem) of the reference material.",
+            "cad_jargon_explanation": "The scan stem keys every file the fitter loads and names the grown comparison maps. Poly Haven stems are lowercase with underscores (bark_willow, forrest_ground_01, rock_face_04, brown_mud_leaves_01).",
+            "impact_when_increased": "No numeric effect.",
+            "impact_when_decreased": "Same.",
+            "tradeoffs_or_notes": "The CLI does not validate the stem (it simply builds file names); the control plane enforces the pattern and pre-checks the files as a preview warning."
+          },
+          "tooltip_quality": "curated"
+        },
+        {
+          "id": "fit.name",
+          "command": "fit",
+          "flag_or_var": "--name",
+          "kind": "value",
+          "repeatable": false,
+          "exposure": "cli",
+          "type": "string",
+          "default": "the value of --scan",
+          "allowed_values_or_range": "preset name; control plane restricts to ^[a-z0-9_]{1,64}$; written as presets/<name>.preset inside the crate directory",
+          "required": false,
+          "category": "cli:fit",
+          "accepts_image_input": false,
+          "accepts_reference_scans": false,
+          "source_doc_files": [
+            "README.md",
+            "docs/METHOD.md",
+            "src/bin/mapsynth.rs"
+          ],
+          "source_code": "src/bin/mapsynth.rs:263,298-300",
+          "mode_tier": "advanced",
+          "tooltip": {
+            "short_definition": "Name of the fitted preset to write.",
+            "cad_jargon_explanation": "A preset is a ~1 KB text file: which engine grows it, its shape knobs, a patina layer and the fitted tone curves. New presets are compiled into the crate on the next build (build.rs), so a fitted preset becomes a shipped one for future builds.",
+            "impact_when_increased": "No numeric effect.",
+            "impact_when_decreased": "Same.",
+            "tradeoffs_or_notes": "CRATE WRITE: presets/<name>.preset is written to CARGO_MANIFEST_DIR/presets (baked at build time) - gated behind MAPSYNTH_ALLOW_CRATE_WRITES=1. The A/B sheet ab_<name>.png and report <name>.md go to --out."
+          },
+          "tooltip_quality": "curated"
+        },
+        {
+          "id": "fit.engine",
+          "command": "fit",
+          "flag_or_var": "--engine",
+          "kind": "value",
+          "repeatable": false,
+          "exposure": "cli",
+          "type": "enum",
+          "default": "none (required)",
+          "allowed_values_or_range": "bark | rock | ground (documented in the CLI doc comment and the expect message); source templates() also handles \"masonry\" (undocumented - UNVERIFIED for CLI use; verify by running fit --engine masonry against a scan); any other string silently falls back to the ground template set",
+          "required": true,
+          "category": "cli:fit",
+          "accepts_image_input": false,
+          "accepts_reference_scans": false,
+          "source_doc_files": [
+            "src/bin/mapsynth.rs",
+            "src/preset.rs"
+          ],
+          "source_code": "src/bin/mapsynth.rs:264,267; src/preset.rs:574-597",
+          "mode_tier": "advanced",
+          "tooltip": {
+            "short_definition": "Which growth engine the fitted preset uses.",
+            "cad_jargon_explanation": "Engines model different physical formation processes: bark (girth-strain splits), rock (joint families and weathering), ground (deposition: litter, mud, gravel, grass, sand). The engine selects the shape knobs, the colour components and the template set the fitter starts from.",
+            "impact_when_increased": "n/a (choice).",
+            "impact_when_decreased": "n/a (choice).",
+            "tradeoffs_or_notes": "The control plane exposes only the documented bark|rock|ground. masonry exists in preset::templates() (ashlar, setts, cobble, plastered, asphalt) but is not in the CLI's documented enum; unknown engines silently become ground templates, which the dashboard prevents with a strict enum."
+          },
+          "tooltip_quality": "curated"
+        },
+        {
+          "id": "fit.size-m",
+          "command": "fit",
+          "flag_or_var": "--size-m",
+          "kind": "value",
+          "repeatable": false,
+          "exposure": "cli",
+          "type": "number",
+          "default": "none (required; the CLI panics \"--size-m M\" when missing or unparseable)",
+          "allowed_values_or_range": "number (metres): the scan's real width from Poly Haven metadata; control plane restricts to >0..=100 (stricter)",
+          "required": true,
+          "category": "cli:fit",
+          "accepts_image_input": false,
+          "accepts_reference_scans": false,
+          "source_doc_files": [
+            "README.md",
+            "src/bin/mapsynth.rs"
+          ],
+          "source_code": "src/bin/mapsynth.rs:265; README.md:128-129",
+          "mode_tier": "advanced",
+          "tooltip": {
+            "short_definition": "Real-world width of the scan, in metres.",
+            "cad_jargon_explanation": "Tile size comes from Poly Haven's metadata so a fitted preset has the right scale in metres: a 2 m-wide scan grown at 1024 px means ~2 mm per texel. Size also fills the preset's size_m field used later by relief3d and oracle.",
+            "impact_when_increased": "Larger tile = coarser millimetres-per-texel; the same shape numbers describe a physically bigger surface.",
+            "impact_when_decreased": "Smaller tile = finer detail per metre.",
+            "tradeoffs_or_notes": "This is the one required numeric parameter the CLI parses strictly (a bad value panics instead of defaulting)."
+          },
+          "tooltip_quality": "curated"
+        },
+        {
+          "id": "fit.passes",
+          "command": "fit",
+          "flag_or_var": "--passes",
+          "kind": "value",
+          "repeatable": false,
+          "exposure": "cli",
+          "type": "integer",
+          "default": "3",
+          "allowed_values_or_range": "integer; unparseable -> silently defaults to 3; 0 = keep the starting shape and refit only what is measured (crack width, moss, palette, tone); control plane restricts to 0..=10 (stricter)",
+          "required": false,
+          "category": "cli:fit",
+          "accepts_image_input": false,
+          "accepts_reference_scans": false,
+          "source_doc_files": [
+            "README.md",
+            "docs/METHOD.md",
+            "src/bin/mapsynth.rs"
+          ],
+          "source_code": "src/bin/mapsynth.rs:266,272-273,297",
+          "mode_tier": "advanced",
+          "tooltip": {
+            "short_definition": "Number of coordinate-search passes over the shape knobs.",
+            "cad_jargon_explanation": "Each pass nudges the engine's shape knobs at 256 px and keeps improvements judged by A/B distance after a tone fit - like turning one patch knob at a time while listening. More passes explore more of the knob space.",
+            "impact_when_increased": "Better-converged shape at proportionally more fit time (fit is the slowest MapSynth command; no runtime is stated in the docs).",
+            "impact_when_decreased": "Faster fit, coarser shape match. 0 keeps the starting shape entirely and refits only measured quantities.",
+            "tradeoffs_or_notes": "Combined with --from, passes 0 is the documented \"keep its shape, refit only what is measured\" mode."
+          },
+          "tooltip_quality": "curated"
+        },
+        {
+          "id": "fit.template",
+          "command": "fit",
+          "flag_or_var": "--template",
+          "kind": "value",
+          "repeatable": false,
+          "exposure": "cli",
+          "type": "string",
+          "default": "absent (all engine templates are grown and the closest wins)",
+          "allowed_values_or_range": "template name within the --engine set - bark: bark, scarred, shingle; rock: rock; ground: litter, mud, gravel, grass, sand, leaves; (undocumented masonry: ashlar, setts, cobble, plastered, asphalt); unknown -> panic \"unknown template <t>\"",
+          "required": false,
+          "category": "cli:fit",
+          "accepts_image_input": false,
+          "accepts_reference_scans": false,
+          "source_doc_files": [
+            "docs/reports/matsynth/index.html",
+            "src/preset.rs"
+          ],
+          "source_code": "src/bin/mapsynth.rs:268-271; src/preset.rs:574-597",
+          "mode_tier": "advanced",
+          "tooltip": {
+            "short_definition": "Restrict the fit to one starting template of the engine.",
+            "cad_jargon_explanation": "By default every starting preset of the engine is grown once and the closest to the scan wins (template selection). Naming one template skips the selection and fits only that template's knobs.",
+            "impact_when_increased": "n/a (choice).",
+            "impact_when_decreased": "n/a (choice).",
+            "tradeoffs_or_notes": "--from overrides --template: when both are given, --from replaces the start list with the shipped preset (src/bin/mapsynth.rs:274-277 runs after the template filter)."
+          },
+          "tooltip_quality": "curated"
+        },
+        {
+          "id": "fit.from",
+          "command": "fit",
+          "flag_or_var": "--from",
+          "kind": "value",
+          "repeatable": false,
+          "exposure": "cli",
+          "type": "string",
+          "default": "absent",
+          "allowed_values_or_range": "shipped preset name; unknown -> panic \"unknown preset <n>\"",
+          "required": false,
+          "category": "cli:fit",
+          "accepts_image_input": false,
+          "accepts_reference_scans": false,
+          "source_doc_files": [
+            "README.md",
+            "docs/METHOD.md",
+            "src/bin/mapsynth.rs"
+          ],
+          "source_code": "src/bin/mapsynth.rs:274-277",
+          "mode_tier": "advanced",
+          "tooltip": {
+            "short_definition": "Start the fit from a shipped preset instead of the engine templates.",
+            "cad_jargon_explanation": "Useful to adapt an existing good preset to a new scan of the same family: its shape is kept and only what is measured is refit (with --passes 0: crack width, moss, palette, tone).",
+            "impact_when_increased": "n/a (choice).",
+            "impact_when_decreased": "n/a (choice).",
+            "tradeoffs_or_notes": "Replaces the template list entirely; combined with --template, --from wins."
+          },
+          "tooltip_quality": "curated"
+        },
+        {
+          "id": "fit.set",
+          "command": "fit",
+          "flag_or_var": "--set",
+          "kind": "value",
+          "repeatable": false,
+          "exposure": "cli",
+          "type": "string",
+          "default": "absent",
+          "allowed_values_or_range": "comma-separated name=value pairs with finite numeric values (e.g. \"knots=4,grit=0.2\"); unknown knob -> panic \"no knob <k>\"; non-numeric value -> panic \"number\"",
+          "required": false,
+          "category": "cli:fit",
+          "accepts_image_input": false,
+          "accepts_reference_scans": false,
+          "source_doc_files": [
+            "src/preset.rs"
+          ],
+          "source_code": "src/bin/mapsynth.rs:278-293; src/preset.rs:261-303",
+          "mode_tier": "advanced",
+          "tooltip": {
+            "short_definition": "Pin engine knobs before fitting.",
+            "cad_jargon_explanation": "Knobs are the engine's shape numbers. bark: crit_width, wander, mean_len, lean, tip, open_max, depth_max, crown, flake_density, flake_len, flake_wid, flake_lift, scale_wid, scale_len, scale_lift, shards, shard_len, shard_wid, shard_lift, ridge, knots, knot_r, knot_h, moss, runoff, bulge, fibre. masonry: courses, aspect, irregular, joint_w, corner, wobble, joint_d, round_r, dome, tilt, rough_amp, chip, plaster, plaster_d, wet. rock: block_step, facet_tilt, rough_amp, round_r, round_d, joint_d, chips, stain_w, j0..j3_count, j0..j3_aperture. ground: bed_relief, f0..f9_per_m2, f0..f9_size. Plus patina_amp, patina_cells, patina_cover, grit on every engine. Pinned knobs hold their value through the shape search.",
+            "impact_when_increased": "n/a (per-knob).",
+            "impact_when_decreased": "n/a (per-knob).",
+            "tradeoffs_or_notes": "Knob names and ranges are engine-specific (src/preset.rs scalars! lists); the dashboard validates only the name=value format and offers known knobs as suggestions. The CLI panics on an unknown knob name, so a typo fails loudly rather than silently."
+          },
+          "tooltip_quality": "curated"
+        },
+        {
+          "id": "fit.out",
+          "command": "fit",
+          "flag_or_var": "--out",
+          "kind": "value",
+          "repeatable": false,
+          "exposure": "cli",
+          "type": "path",
+          "default": "\"mapsynth-out\" (relative directory)",
+          "allowed_values_or_range": "directory path; ab_<name>.png and <name>.md are written there",
+          "required": false,
+          "category": "cli:fit",
+          "accepts_image_input": false,
+          "accepts_reference_scans": false,
+          "source_doc_files": [
+            "README.md",
+            "docs/METHOD.md",
+            "src/bin/mapsynth.rs"
+          ],
+          "source_code": "src/bin/mapsynth.rs:29,301-305",
+          "mode_tier": "advanced",
+          "tooltip": {
+            "short_definition": "Directory the command writes its output files to.",
+            "cad_jargon_explanation": "Output directory for the job's files. The control plane never relies on the CLI default: every job gets an explicit --out inside an allowlisted writable root and cwd is pinned to the job directory.",
+            "impact_when_increased": "No effect on the generated content itself; only where files land.",
+            "impact_when_decreased": "Same as increasing: no effect on the material.",
+            "tradeoffs_or_notes": "CLI default is the relative directory \"mapsynth-out\" (created with create_dir_all if missing). Receives ab_<name>.png (scan left, fitted synth right) and <name>.md (the A/B score table). The preset file itself goes to the crate's presets/ directory, not here."
+          },
+          "tooltip_quality": "curated"
+        }
+      ]
+    },
+    {
+      "id": "marks",
+      "command": "marks",
+      "title": "Crack/ridge mark statistics",
+      "mode_tier": "advanced",
+      "accepts_image_input": false,
+      "image_input_note": null,
+      "summary": "Compare mark statistics (cracks, ridges) of a scan's height map against a synth grown at the scan's resolution. Writes no files; prints to stdout.",
+      "positionals": {
+        "min": 0,
+        "max": 0,
+        "kind": "none"
+      },
+      "outputs": [
+        "stdout only (cracks/ridges descriptors + distance for scan and synth)"
+      ],
+      "notes": [
+        "Requires the scan's disp map (panic \"scan needs a disp map\", src/bin/mapsynth.rs:246).",
+        "Grows at the scan's resolution (t.full.n); --size is ignored.",
+        "At least one of --preset / --mat is required; --preset takes precedence."
+      ],
+      "source_code": "src/bin/mapsynth.rs:240-259",
+      "parameters": [
+        {
+          "id": "marks.refs",
+          "command": "marks",
+          "flag_or_var": "--refs",
+          "kind": "value",
+          "repeatable": false,
+          "exposure": "cli",
+          "type": "path",
+          "default": "none (required)",
+          "allowed_values_or_range": "directory containing <scan>_{diff,nor_gl,rough}_1k.{jpg,png} plus <scan>_disp_1k.{png,jpg} (disp is hard-required: the CLI panics \"scan needs a disp map\")",
+          "required": true,
+          "category": "cli:marks",
+          "accepts_image_input": false,
+          "accepts_reference_scans": true,
+          "source_doc_files": [
+            "README.md",
+            "docs/METHOD.md",
+            "src/bin/mapsynth.rs"
+          ],
+          "source_code": "src/bin/mapsynth.rs:242,245-246; src/fit.rs:50-58",
+          "mode_tier": "advanced",
+          "tooltip": {
+            "short_definition": "Directory of the reference scan whose height marks are measured.",
+            "cad_jargon_explanation": "marks compares mark statistics - cracks and ridges found in the scan's height map against a synth's - as line descriptors plus a distance number. It is the finest-grain check: not whole-image spectra (ab) but the presence, length and wander of individual marks.",
+            "impact_when_increased": "No numeric effect.",
+            "impact_when_decreased": "Same. Without --refs the CLI panics (\"--refs DIR\").",
+            "tradeoffs_or_notes": "Unlike ab/fit, marks requires the disp map unconditionally."
+          },
+          "tooltip_quality": "curated"
+        },
+        {
+          "id": "marks.scan",
+          "command": "marks",
+          "flag_or_var": "--scan",
+          "kind": "value",
+          "repeatable": false,
+          "exposure": "cli",
+          "type": "string",
+          "default": "none (required)",
+          "allowed_values_or_range": "scan stem matching ^[a-z0-9_]{1,64}$",
+          "required": true,
+          "category": "cli:marks",
+          "accepts_image_input": false,
+          "accepts_reference_scans": false,
+          "source_doc_files": [
+            "README.md",
+            "docs/METHOD.md",
+            "src/bin/mapsynth.rs"
+          ],
+          "source_code": "src/bin/mapsynth.rs:243",
+          "mode_tier": "advanced",
+          "tooltip": {
+            "short_definition": "Poly Haven scan name (stem) to measure.",
+            "cad_jargon_explanation": "Keys the file names loaded from --refs; marks grows at the scan's own resolution (t.full.n), not at --size.",
+            "impact_when_increased": "No numeric effect.",
+            "impact_when_decreased": "Same.",
+            "tradeoffs_or_notes": "marks ignores --size entirely."
+          },
+          "tooltip_quality": "curated"
+        },
+        {
+          "id": "marks.preset",
+          "command": "marks",
+          "flag_or_var": "--preset",
+          "kind": "value",
+          "repeatable": false,
+          "exposure": "cli",
+          "type": "string",
+          "default": "absent",
+          "allowed_values_or_range": "shipped preset name; unknown -> panic \"unknown preset <n>\"",
+          "required": false,
+          "category": "cli:marks",
+          "accepts_image_input": false,
+          "accepts_reference_scans": false,
+          "source_doc_files": [
+            "README.md",
+            "docs/METHOD.md",
+            "src/bin/mapsynth.rs"
+          ],
+          "source_code": "src/bin/mapsynth.rs:247-248",
+          "mode_tier": "advanced",
+          "tooltip": {
+            "short_definition": "Compare against a shipped preset grown at the scan's resolution.",
+            "cad_jargon_explanation": "Grows the named preset at the scan's texel count and measures its crack/ridge marks against the scan's. Presets carry their own fitted seed, so --seed does not affect this branch.",
+            "impact_when_increased": "n/a (choice).",
+            "impact_when_decreased": "n/a (choice).",
+            "tradeoffs_or_notes": "At least one of --preset / --mat is required; --preset takes precedence when both are given."
+          },
+          "tooltip_quality": "curated"
+        },
+        {
+          "id": "marks.mat",
+          "command": "marks",
+          "flag_or_var": "--mat",
+          "kind": "value",
+          "repeatable": false,
+          "exposure": "cli",
+          "type": "string",
+          "default": "absent",
+          "allowed_values_or_range": "one of forest_floor, bark, rock_face, mud_leaves; unknown -> grow() returns None -> panic \"known material\"",
+          "required": false,
+          "category": "cli:marks",
+          "accepts_image_input": false,
+          "accepts_reference_scans": false,
+          "source_doc_files": [
+            "README.md",
+            "docs/METHOD.md",
+            "src/bin/mapsynth.rs"
+          ],
+          "source_code": "src/bin/mapsynth.rs:249-251",
+          "mode_tier": "advanced",
+          "tooltip": {
+            "short_definition": "Compare against a core material grown at the scan's resolution and seed.",
+            "cad_jargon_explanation": "Same measurement as --preset but for the four built-in engines; this branch honours --seed (grow(name, n, seed)).",
+            "impact_when_increased": "n/a (choice).",
+            "impact_when_decreased": "n/a (choice).",
+            "tradeoffs_or_notes": "Required when --preset is absent; the CLI's expect message is \"--preset NAME or --mat NAME\"."
+          },
+          "tooltip_quality": "curated"
+        },
+        {
+          "id": "marks.radius",
+          "command": "marks",
+          "flag_or_var": "--radius",
+          "kind": "value",
+          "repeatable": false,
+          "exposure": "cli",
+          "type": "integer",
+          "default": "12",
+          "allowed_values_or_range": "integer (texels); unparseable -> silently defaults to 12; control plane restricts to 1..=256 (stricter)",
+          "required": false,
+          "category": "cli:marks",
+          "accepts_image_input": false,
+          "accepts_reference_scans": false,
+          "source_doc_files": [
+            "README.md",
+            "docs/METHOD.md",
+            "src/bin/mapsynth.rs"
+          ],
+          "source_code": "src/bin/mapsynth.rs:252-254",
+          "mode_tier": "advanced",
+          "tooltip": {
+            "short_definition": "Detection radius for crack/ridge mark finding.",
+            "cad_jargon_explanation": "marks::find walks the height map with a radius (and a contrast threshold of 6) to locate crack lines and ridge lines; the radius sets the neighbourhood over which local height variation counts as a mark.",
+            "impact_when_increased": "Larger radius: marks aggregate over a wider neighbourhood - fewer, longer descriptors.",
+            "impact_when_decreased": "Smaller radius: finer, more numerous marks.",
+            "tradeoffs_or_notes": "The contrast threshold 6 is hardcoded in the CLI (marks::find(disp, kind, r, 6))."
+          },
+          "tooltip_quality": "curated"
+        },
+        {
+          "id": "marks.align",
+          "command": "marks",
+          "flag_or_var": "--align",
+          "kind": "switch",
+          "repeatable": false,
+          "exposure": "cli",
+          "type": "boolean",
+          "default": "false",
+          "allowed_values_or_range": "flag present = on; absent = off (flag omitted)",
+          "required": false,
+          "category": "cli:marks",
+          "accepts_image_input": false,
+          "accepts_reference_scans": false,
+          "source_doc_files": [
+            "README.md",
+            "docs/METHOD.md",
+            "src/bin/mapsynth.rs"
+          ],
+          "source_code": "src/bin/mapsynth.rs:244-245; src/fit.rs:37-41",
+          "mode_tier": "advanced",
+          "tooltip": {
+            "short_definition": "Rotate the scan to its mean gradient (grain alignment) before measuring.",
+            "cad_jargon_explanation": "Grain-aligned materials (bark grows along the trunk) are compared after turning features perpendicular to the mean gradient so they run along the tile axis - the same alignment fit::Target::load applies for grain-aligned presets.",
+            "impact_when_increased": "On: the scan (and its disp) is rotated by the measured grain angle.",
+            "impact_when_decreased": "Off (default): no rotation.",
+            "tradeoffs_or_notes": "Only meaningful for grain-following materials; the shipped bark presets carry align_grain 1."
+          },
+          "tooltip_quality": "curated"
+        },
+        {
+          "id": "marks.seed",
+          "command": "marks",
+          "flag_or_var": "--seed",
+          "kind": "value",
+          "repeatable": false,
+          "exposure": "cli",
+          "type": "integer",
+          "default": "7",
+          "allowed_values_or_range": "integer; only used when --mat grows a core material; unparseable -> silently defaults to 7",
+          "required": false,
+          "category": "cli:marks",
+          "accepts_image_input": false,
+          "accepts_reference_scans": false,
+          "source_doc_files": [
+            "README.md",
+            "docs/METHOD.md",
+            "src/bin/mapsynth.rs"
+          ],
+          "source_code": "src/bin/mapsynth.rs:28,250",
+          "mode_tier": "advanced",
+          "tooltip": {
+            "short_definition": "Growth seed for the --mat branch.",
+            "cad_jargon_explanation": "Same determinism as gen --seed: it selects which instance of the core material is measured. The --preset branch ignores it (the preset's own seed is used).",
+            "impact_when_increased": "Different instance.",
+            "impact_when_decreased": "Different instance; 7 is the default.",
+            "tradeoffs_or_notes": "Parsed globally but only read by the --mat branch."
+          },
+          "tooltip_quality": "curated"
+        }
+      ]
+    },
+    {
+      "id": "list",
+      "command": "list",
+      "title": "List shipped presets",
+      "mode_tier": "fast",
+      "accepts_image_input": false,
+      "image_input_note": null,
+      "summary": "Print every shipped preset with its scores (lum, slope, tilt). Read-only; writes nothing. Used as the adapter health probe.",
+      "positionals": {
+        "min": 0,
+        "max": 0,
+        "kind": "none"
+      },
+      "outputs": [
+        "stdout only (one line per preset: name, engine, lum, slope, tilt)"
+      ],
+      "notes": [
+        "Read-only and side-effect free (src/bin/mapsynth.rs:35-41) - safe as a health probe, unlike --version which would run gen.",
+        "Preset files carry a 4-value score line; list prints the first three as lum/slope/tilt. The fourth value's meaning is not documented (UNVERIFIED).",
+        "Output columns: name left-padded to 28, engine to 6, then lum/slope/tilt (format!(\"{:28} {:6} lum {:5.2} slope {:5.2} tilt {:4.1}\"))."
+      ],
+      "source_code": "src/bin/mapsynth.rs:19,35-41; src/presets.rs:8-22; build.rs:1-19",
+      "parameters": []
+    }
+  ],
+  "presets": {
+    "note": "Inventory parsed from presets/*.preset at generation time (build.rs compiles the same files into the crate). `mapsynth list` is the runtime authority and adds lum/slope/tilt scores; score below is the file's 4-value score line.",
+    "count": 120,
+    "engine_counts": {
+      "bark": 22,
+      "ground": 35,
+      "rock": 35,
+      "masonry": 28
+    },
+    "items": [
+      {
+        "name": "asphalt_01",
+        "scan": "asphalt_01",
+        "engine": "masonry",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 2.08,
+        "score": [
+          7.83797,
+          7.9969916,
+          1.6209049,
+          0.0024619587
+        ]
+      },
+      {
+        "name": "asphalt_03",
+        "scan": "asphalt_03",
+        "engine": "masonry",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 2.05,
+        "score": [
+          19.22625,
+          6.9598446,
+          3.3552735,
+          0.046509393
+        ]
+      },
+      {
+        "name": "bark_bluegum",
+        "scan": "bark_bluegum",
+        "engine": "bark",
+        "align_grain": 1,
+        "seed": 7,
+        "size_m": 1.82,
+        "score": [
+          3.3180177,
+          5.5559306,
+          1.8608084,
+          0.0037732124
+        ]
+      },
+      {
+        "name": "bark_brown_01",
+        "scan": "bark_brown_01",
+        "engine": "bark",
+        "align_grain": 1,
+        "seed": 7,
+        "size_m": 1,
+        "score": [
+          5.245979,
+          2.365584,
+          0.74549484,
+          0.0016086698
+        ]
+      },
+      {
+        "name": "bark_brown_02",
+        "scan": "bark_brown_02",
+        "engine": "bark",
+        "align_grain": 1,
+        "seed": 7,
+        "size_m": 1,
+        "score": [
+          3.1431248,
+          3.8703043,
+          1.7862797,
+          0.08631843
+        ]
+      },
+      {
+        "name": "bark_platanus",
+        "scan": "bark_platanus",
+        "engine": "bark",
+        "align_grain": 1,
+        "seed": 7,
+        "size_m": 1.5,
+        "score": [
+          4.2649126,
+          4.7651052,
+          3.9978142,
+          0.18692711
+        ]
+      },
+      {
+        "name": "bark_willow",
+        "scan": "bark_willow",
+        "engine": "bark",
+        "align_grain": 1,
+        "seed": 7,
+        "size_m": 1,
+        "score": [
+          3.4046705,
+          4.2051053,
+          0.33363533,
+          0.18909118
+        ]
+      },
+      {
+        "name": "bark_willow_02",
+        "scan": "bark_willow_02",
+        "engine": "bark",
+        "align_grain": 1,
+        "seed": 7,
+        "size_m": 2.15,
+        "score": [
+          0.65535,
+          4.0993395,
+          3.5225868,
+          0.008422673
+        ]
+      },
+      {
+        "name": "brown_mud",
+        "scan": "brown_mud",
+        "engine": "ground",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 1.3,
+        "score": [
+          4.3673244,
+          4.089498,
+          1.664856,
+          0.13903162
+        ]
+      },
+      {
+        "name": "brown_mud_02",
+        "scan": "brown_mud_02",
+        "engine": "ground",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 1.3,
+        "score": [
+          2.4661007,
+          3.9600499,
+          2.9832916,
+          0.0999466
+        ]
+      },
+      {
+        "name": "brown_mud_03",
+        "scan": "brown_mud_03",
+        "engine": "ground",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 1.3,
+        "score": [
+          1.8142935,
+          3.6562696,
+          2.8048573,
+          0.1071028
+        ]
+      },
+      {
+        "name": "brown_mud_leaves_01",
+        "scan": "brown_mud_leaves_01",
+        "engine": "ground",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 1.3,
+        "score": [
+          3.9307806,
+          5.1627846,
+          1.5918446,
+          0.023368103
+        ]
+      },
+      {
+        "name": "chinese_cedar_bark",
+        "scan": "chinese_cedar_bark",
+        "engine": "bark",
+        "align_grain": 1,
+        "seed": 7,
+        "size_m": 2.27,
+        "score": [
+          4.5483336,
+          5.621092,
+          1.8597946,
+          0.05423528
+        ]
+      },
+      {
+        "name": "chinese_hackberry_bark",
+        "scan": "chinese_hackberry_bark",
+        "engine": "bark",
+        "align_grain": 1,
+        "seed": 7,
+        "size_m": 1.8,
+        "score": [
+          2.27064,
+          7.0503407,
+          3.1669664,
+          0.22002995
+        ]
+      },
+      {
+        "name": "clean_pebbles",
+        "scan": "clean_pebbles",
+        "engine": "ground",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 2,
+        "score": [
+          2.0319088,
+          6.471792,
+          9.67226,
+          0.029267747
+        ]
+      },
+      {
+        "name": "cliff_side",
+        "scan": "cliff_side",
+        "engine": "rock",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 1.83,
+        "score": [
+          3.5008366,
+          4.8759003,
+          4.5549603,
+          0.25247952
+        ]
+      },
+      {
+        "name": "coast_sand_01",
+        "scan": "coast_sand_01",
+        "engine": "ground",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 15,
+        "score": [
+          10.950547,
+          12.855751,
+          0.9297619,
+          0.09281685
+        ]
+      },
+      {
+        "name": "cobblestone_01",
+        "scan": "cobblestone_01",
+        "engine": "masonry",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 2.4,
+        "score": [
+          4.9777045,
+          2.5106134,
+          5.1444054,
+          0.07157084
+        ]
+      },
+      {
+        "name": "cobblestone_02",
+        "scan": "cobblestone_02",
+        "engine": "masonry",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 1.8,
+        "score": [
+          10.750039,
+          4.8043966,
+          5.4568405,
+          0.011130702
+        ]
+      },
+      {
+        "name": "cobblestone_floor_01",
+        "scan": "cobblestone_floor_01",
+        "engine": "masonry",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 1,
+        "score": [
+          3.9820616,
+          2.8988485,
+          0.87623215,
+          0.14627603
+        ]
+      },
+      {
+        "name": "cobblestone_large_01",
+        "scan": "cobblestone_large_01",
+        "engine": "masonry",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 4,
+        "score": [
+          3.8813436,
+          2.9883237,
+          1.5859041,
+          0.18935247
+        ]
+      },
+      {
+        "name": "cobblestone_square",
+        "scan": "cobblestone_square",
+        "engine": "masonry",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 1,
+        "score": [
+          3.0812743,
+          3.6150048,
+          5.0747013,
+          0.00009097159
+        ]
+      },
+      {
+        "name": "dark_rock",
+        "scan": "dark_rock",
+        "engine": "rock",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 2.421,
+        "score": [
+          3.5894969,
+          1.2370514,
+          1.0969172,
+          0.022101812
+        ]
+      },
+      {
+        "name": "dirt_floor",
+        "scan": "dirt_floor",
+        "engine": "ground",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 2.07,
+        "score": [
+          2.6993558,
+          5.1380043,
+          1.9805727,
+          0.00039110426
+        ]
+      },
+      {
+        "name": "dry_decay_leaves",
+        "scan": "dry_decay_leaves",
+        "engine": "ground",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 2,
+        "score": [
+          0.86278343,
+          4.404301,
+          2.2610035,
+          0.0060956134
+        ]
+      },
+      {
+        "name": "dry_river_pebbles",
+        "scan": "dry_river_pebbles",
+        "engine": "ground",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 2.001,
+        "score": [
+          1.0107986,
+          2.2601712,
+          2.1951656,
+          0.0037015565
+        ]
+      },
+      {
+        "name": "eucalyptus_bark",
+        "scan": "eucalyptus_bark",
+        "engine": "bark",
+        "align_grain": 1,
+        "seed": 7,
+        "size_m": 1.81,
+        "score": [
+          2.1987305,
+          3.9732153,
+          1.5734892,
+          0.024866208
+        ]
+      },
+      {
+        "name": "farm_soil",
+        "scan": "farm_soil",
+        "engine": "ground",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 2,
+        "score": [
+          2.7891674,
+          8.868153,
+          3.3977833,
+          0.010920662
+        ]
+      },
+      {
+        "name": "fever_tree_bark",
+        "scan": "fever_tree_bark",
+        "engine": "bark",
+        "align_grain": 1,
+        "seed": 7,
+        "size_m": 1.36,
+        "score": [
+          3.3009393,
+          7.677282,
+          11.617839,
+          0.22828934
+        ]
+      },
+      {
+        "name": "forest_floor",
+        "scan": "forest_floor",
+        "engine": "ground",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 2.14,
+        "score": [
+          1.9335734,
+          4.937314,
+          2.8307085,
+          0.033777244
+        ]
+      },
+      {
+        "name": "forest_ground_04",
+        "scan": "forest_ground_04",
+        "engine": "ground",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 3.15,
+        "score": [
+          4.1114435,
+          5.1890464,
+          13.931877,
+          0.19057879
+        ]
+      },
+      {
+        "name": "forest_ground_05",
+        "scan": "forest_ground_05",
+        "engine": "ground",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 2,
+        "score": [
+          6.0090003,
+          4.2902412,
+          2.7653046,
+          0.051897403
+        ]
+      },
+      {
+        "name": "forest_ground_06",
+        "scan": "forest_ground_06",
+        "engine": "ground",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 2.11,
+        "score": [
+          2.0621834,
+          5.074301,
+          1.5631523,
+          0.015883856
+        ]
+      },
+      {
+        "name": "forest_leaves_03",
+        "scan": "forest_leaves_03",
+        "engine": "ground",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 2.3,
+        "score": [
+          1.8133857,
+          5.7211246,
+          1.4318657,
+          0.066228785
+        ]
+      },
+      {
+        "name": "forest_leaves_04",
+        "scan": "forest_leaves_04",
+        "engine": "ground",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 1.5,
+        "score": [
+          3.5090718,
+          7.4756756,
+          1.9884701,
+          0.08371037
+        ]
+      },
+      {
+        "name": "forrest_ground_01",
+        "scan": "forrest_ground_01",
+        "engine": "ground",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 2,
+        "score": [
+          1.9344265,
+          7.337216,
+          8.564802,
+          0.06713366
+        ]
+      },
+      {
+        "name": "forrest_ground_03",
+        "scan": "forrest_ground_03",
+        "engine": "ground",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 2,
+        "score": [
+          4.250624,
+          7.5274854,
+          6.6184654,
+          0.10677715
+        ]
+      },
+      {
+        "name": "grass_ground",
+        "scan": "grass_ground",
+        "engine": "ground",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 2.51,
+        "score": [
+          3.0854359,
+          5.17199,
+          5.5400805,
+          0.012059525
+        ]
+      },
+      {
+        "name": "grass_path_2",
+        "scan": "grass_path_2",
+        "engine": "ground",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 1,
+        "score": [
+          2.924844,
+          3.4651105,
+          4.728758,
+          0.06695451
+        ]
+      },
+      {
+        "name": "gravel_ground_01",
+        "scan": "gravel_ground_01",
+        "engine": "ground",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 3,
+        "score": [
+          3.8468769,
+          9.332229,
+          31.921978,
+          0.012338901
+        ]
+      },
+      {
+        "name": "gravel_stones",
+        "scan": "gravel_stones",
+        "engine": "ground",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 2,
+        "score": [
+          3.7398708,
+          7.4587646,
+          0.13191032,
+          0.025722887
+        ]
+      },
+      {
+        "name": "japanese_camphor_bark",
+        "scan": "japanese_camphor_bark",
+        "engine": "bark",
+        "align_grain": 1,
+        "seed": 7,
+        "size_m": 1.8,
+        "score": [
+          3.1878145,
+          3.1606028,
+          7.815442,
+          0.0882971
+        ]
+      },
+      {
+        "name": "japanese_cedar_bark",
+        "scan": "japanese_cedar_bark",
+        "engine": "bark",
+        "align_grain": 1,
+        "seed": 7,
+        "size_m": 1,
+        "score": [
+          3.5610738,
+          5.1540155,
+          16.128536,
+          0.18595243
+        ]
+      },
+      {
+        "name": "japanese_hackberry_bark",
+        "scan": "japanese_hackberry_bark",
+        "engine": "bark",
+        "align_grain": 1,
+        "seed": 7,
+        "size_m": 1.889,
+        "score": [
+          3.0928867,
+          4.9084954,
+          1.6761417,
+          0.3021134
+        ]
+      },
+      {
+        "name": "japanese_sycamore",
+        "scan": "japanese_sycamore",
+        "engine": "bark",
+        "align_grain": 1,
+        "seed": 7,
+        "size_m": 1.1,
+        "score": [
+          3.6448326,
+          7.85725,
+          6.726798,
+          0.2042355
+        ]
+      },
+      {
+        "name": "japanese_zelkova_bark",
+        "scan": "japanese_zelkova_bark",
+        "engine": "bark",
+        "align_grain": 1,
+        "seed": 7,
+        "size_m": 1.8,
+        "score": [
+          1.4981623,
+          7.115804,
+          1.0208101,
+          0.2773994
+        ]
+      },
+      {
+        "name": "jolcham_oak_bark_01",
+        "scan": "jolcham_oak_bark_01",
+        "engine": "bark",
+        "align_grain": 1,
+        "seed": 7,
+        "size_m": 1,
+        "score": [
+          4.6878705,
+          4.314586,
+          9.165478,
+          0.38651985
+        ]
+      },
+      {
+        "name": "knotted_pine_bark",
+        "scan": "knotted_pine_bark",
+        "engine": "bark",
+        "align_grain": 1,
+        "seed": 7,
+        "size_m": 1.7,
+        "score": [
+          3.5499527,
+          3.9220994,
+          4.344364,
+          0.11142813
+        ]
+      },
+      {
+        "name": "large_sandstone_blocks",
+        "scan": "large_sandstone_blocks",
+        "engine": "masonry",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 3,
+        "score": [
+          2.9369867,
+          3.301702,
+          1.368753,
+          0.27414405
+        ]
+      },
+      {
+        "name": "leaf_scattered_gravel",
+        "scan": "leaf_scattered_gravel",
+        "engine": "ground",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 1.8,
+        "score": [
+          3.830804,
+          1.2421879,
+          10.903505,
+          0.006556742
+        ]
+      },
+      {
+        "name": "leaves_forest_ground",
+        "scan": "leaves_forest_ground",
+        "engine": "ground",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 1.26,
+        "score": [
+          0.84390223,
+          3.3297994,
+          1.8022423,
+          0.017030697
+        ]
+      },
+      {
+        "name": "marble_cliff_01",
+        "scan": "marble_cliff_01",
+        "engine": "rock",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 4.299,
+        "score": [
+          1.6824626,
+          5.7594995,
+          7.9676647,
+          0.36998934
+        ]
+      },
+      {
+        "name": "marble_cliff_02",
+        "scan": "marble_cliff_02",
+        "engine": "rock",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 6.801,
+        "score": [
+          2.9301724,
+          3.2485895,
+          12.937015,
+          0.0805276
+        ]
+      },
+      {
+        "name": "marble_cliff_03",
+        "scan": "marble_cliff_03",
+        "engine": "rock",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 5.748,
+        "score": [
+          4.43296,
+          2.6044495,
+          10.629173,
+          0.11673304
+        ]
+      },
+      {
+        "name": "marble_cliff_04",
+        "scan": "marble_cliff_04",
+        "engine": "rock",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 12.657,
+        "score": [
+          3.0183237,
+          2.3714643,
+          19.825695,
+          0.21368662
+        ]
+      },
+      {
+        "name": "marble_cliff_05",
+        "scan": "marble_cliff_05",
+        "engine": "rock",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 20.002,
+        "score": [
+          2.8434882,
+          2.5526981,
+          7.379043,
+          0.14911918
+        ]
+      },
+      {
+        "name": "marble_cliff_06",
+        "scan": "marble_cliff_06",
+        "engine": "rock",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 8.141,
+        "score": [
+          1.5058502,
+          1.9514116,
+          11.29543,
+          0.007683769
+        ]
+      },
+      {
+        "name": "medieval_blocks_02",
+        "scan": "medieval_blocks_02",
+        "engine": "masonry",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 1.5,
+        "score": [
+          4.484904,
+          3.2215037,
+          19.547508,
+          0.09152149
+        ]
+      },
+      {
+        "name": "medieval_blocks_05",
+        "scan": "medieval_blocks_05",
+        "engine": "masonry",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 2,
+        "score": [
+          2.0148196,
+          3.141727,
+          16.31687,
+          0.114983946
+        ]
+      },
+      {
+        "name": "metasequoia_bark",
+        "scan": "metasequoia_bark",
+        "engine": "bark",
+        "align_grain": 1,
+        "seed": 7,
+        "size_m": 1.94,
+        "score": [
+          1.1151427,
+          5.6837835,
+          12.273789,
+          0.34738296
+        ]
+      },
+      {
+        "name": "mossy_cobblestone",
+        "scan": "mossy_cobblestone",
+        "engine": "masonry",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 2,
+        "score": [
+          4.3896337,
+          4.2392464,
+          0.58184433,
+          0.17602757
+        ]
+      },
+      {
+        "name": "mud_forest",
+        "scan": "mud_forest",
+        "engine": "ground",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 2.35,
+        "score": [
+          3.0746796,
+          5.195348,
+          4.430952,
+          0.010889132
+        ]
+      },
+      {
+        "name": "muddy_tracks",
+        "scan": "muddy_tracks",
+        "engine": "ground",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 2.25,
+        "score": [
+          3.8168886,
+          3.2173235,
+          5.623289,
+          0.10344536
+        ]
+      },
+      {
+        "name": "old_stone_wall",
+        "scan": "old_stone_wall",
+        "engine": "masonry",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 2,
+        "score": [
+          6.346999,
+          3.678231,
+          4.727417,
+          0.14107095
+        ]
+      },
+      {
+        "name": "park_dirt",
+        "scan": "park_dirt",
+        "engine": "ground",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 3,
+        "score": [
+          2.414914,
+          7.0111403,
+          2.5911512,
+          0.033454042
+        ]
+      },
+      {
+        "name": "pebble_ground_01",
+        "scan": "pebble_ground_01",
+        "engine": "ground",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 1.5,
+        "score": [
+          2.6618996,
+          3.5142667,
+          1.100194,
+          0.006578801
+        ]
+      },
+      {
+        "name": "pine_bark",
+        "scan": "pine_bark",
+        "engine": "bark",
+        "align_grain": 1,
+        "seed": 7,
+        "size_m": 2,
+        "score": [
+          3.3224068,
+          3.855781,
+          0.86273,
+          0.20303172
+        ]
+      },
+      {
+        "name": "plaster_stone_wall_01",
+        "scan": "plaster_stone_wall_01",
+        "engine": "masonry",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 2.3,
+        "score": [
+          4.1415467,
+          3.4511342,
+          3.1146648,
+          0.28329355
+        ]
+      },
+      {
+        "name": "plastered_stone_wall",
+        "scan": "plastered_stone_wall",
+        "engine": "masonry",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 2.5,
+        "score": [
+          4.2209487,
+          4.491734,
+          2.8625565,
+          0.13459347
+        ]
+      },
+      {
+        "name": "quarry_wall",
+        "scan": "quarry_wall",
+        "engine": "rock",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 1.8,
+        "score": [
+          4.4582787,
+          1.4370792,
+          2.2057323,
+          0.010441072
+        ]
+      },
+      {
+        "name": "quarry_wall_02",
+        "scan": "quarry_wall_02",
+        "engine": "rock",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 1.8,
+        "score": [
+          5.325059,
+          1.6227125,
+          0.99810123,
+          0.111243874
+        ]
+      },
+      {
+        "name": "red_dirt_mud_01",
+        "scan": "red_dirt_mud_01",
+        "engine": "ground",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 1.5,
+        "score": [
+          2.4217036,
+          3.294478,
+          3.1260052,
+          0.06822893
+        ]
+      },
+      {
+        "name": "red_plaster_weathered",
+        "scan": "red_plaster_weathered",
+        "engine": "masonry",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 2,
+        "score": [
+          5.00615,
+          1.8836317,
+          0.33633578,
+          0.16209972
+        ]
+      },
+      {
+        "name": "river_small_rocks",
+        "scan": "river_small_rocks",
+        "engine": "ground",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 2.9,
+        "score": [
+          2.3665898,
+          4.0363226,
+          7.1664696,
+          0.14306723
+        ]
+      },
+      {
+        "name": "road_damaged",
+        "scan": "road_damaged",
+        "engine": "masonry",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 2.2,
+        "score": [
+          7.0510697,
+          3.9533808,
+          1.898993,
+          0.00069895387
+        ]
+      },
+      {
+        "name": "rock_boulder_cracked",
+        "scan": "rock_boulder_cracked",
+        "engine": "rock",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 1.39,
+        "score": [
+          2.7064836,
+          3.392288,
+          2.469079,
+          0.20448008
+        ]
+      },
+      {
+        "name": "rock_boulder_dry",
+        "scan": "rock_boulder_dry",
+        "engine": "rock",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 1.8,
+        "score": [
+          3.5759668,
+          6.3064084,
+          8.61136,
+          0.01981144
+        ]
+      },
+      {
+        "name": "rock_face",
+        "scan": "rock_face",
+        "engine": "rock",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 2.38,
+        "score": [
+          3.8821707,
+          1.2705984,
+          2.2690477,
+          0.043071643
+        ]
+      },
+      {
+        "name": "rock_face_03",
+        "scan": "rock_face_03",
+        "engine": "rock",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 2.7,
+        "score": [
+          3.7326145,
+          5.729541,
+          0.4199524,
+          0.0052486137
+        ]
+      },
+      {
+        "name": "rock_face_04",
+        "scan": "rock_face_04",
+        "engine": "rock",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 2,
+        "score": [
+          2.2497478,
+          2.2519186,
+          1.4387293,
+          0.013024136
+        ]
+      },
+      {
+        "name": "rock_surface",
+        "scan": "rock_surface",
+        "engine": "rock",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 2,
+        "score": [
+          5.008103,
+          3.351481,
+          4.671217,
+          0.023321949
+        ]
+      },
+      {
+        "name": "rock_wall_02",
+        "scan": "rock_wall_02",
+        "engine": "rock",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 2,
+        "score": [
+          2.974918,
+          5.0427814,
+          3.9917736,
+          0.045086075
+        ]
+      },
+      {
+        "name": "rock_wall_03",
+        "scan": "rock_wall_03",
+        "engine": "rock",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 2.57,
+        "score": [
+          2.3212352,
+          4.226082,
+          0.024684906,
+          0.15478861
+        ]
+      },
+      {
+        "name": "rock_wall_04",
+        "scan": "rock_wall_04",
+        "engine": "rock",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 2.27,
+        "score": [
+          2.342787,
+          3.9773786,
+          3.8940144,
+          0.20883954
+        ]
+      },
+      {
+        "name": "rock_wall_05",
+        "scan": "rock_wall_05",
+        "engine": "rock",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 2.26,
+        "score": [
+          3.95274,
+          2.7240658,
+          3.6572552,
+          0.03226155
+        ]
+      },
+      {
+        "name": "rock_wall_06",
+        "scan": "rock_wall_06",
+        "engine": "rock",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 1.31,
+        "score": [
+          4.626745,
+          1.6083269,
+          4.6062126,
+          0.40351272
+        ]
+      },
+      {
+        "name": "rock_wall_07",
+        "scan": "rock_wall_07",
+        "engine": "rock",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 1.8,
+        "score": [
+          2.0931082,
+          1.8428382,
+          2.1613884,
+          0.08853293
+        ]
+      },
+      {
+        "name": "rock_wall_08",
+        "scan": "rock_wall_08",
+        "engine": "rock",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 1.8,
+        "score": [
+          1.9334813,
+          3.1433322,
+          0.8098335,
+          0.101362035
+        ]
+      },
+      {
+        "name": "rock_wall_09",
+        "scan": "rock_wall_09",
+        "engine": "rock",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 1.22,
+        "score": [
+          1.7322677,
+          3.8851736,
+          0.58236504,
+          0.07644741
+        ]
+      },
+      {
+        "name": "rock_wall_10",
+        "scan": "rock_wall_10",
+        "engine": "rock",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 1.8,
+        "score": [
+          3.3503048,
+          2.8394008,
+          7.038761,
+          0.18302056
+        ]
+      },
+      {
+        "name": "rock_wall_11",
+        "scan": "rock_wall_11",
+        "engine": "rock",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 1.91,
+        "score": [
+          3.963052,
+          2.6792789,
+          6.305622,
+          0.08190046
+        ]
+      },
+      {
+        "name": "rock_wall_12",
+        "scan": "rock_wall_12",
+        "engine": "rock",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 1.6,
+        "score": [
+          2.9119737,
+          1.8949431,
+          1.4951563,
+          0.015892856
+        ]
+      },
+      {
+        "name": "rock_wall_13",
+        "scan": "rock_wall_13",
+        "engine": "rock",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 2,
+        "score": [
+          2.3570087,
+          2.3565469,
+          4.0457544,
+          0.06383462
+        ]
+      },
+      {
+        "name": "rock_wall_14",
+        "scan": "rock_wall_14",
+        "engine": "rock",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 1.8,
+        "score": [
+          2.9601085,
+          2.587182,
+          3.691743,
+          0.040711932
+        ]
+      },
+      {
+        "name": "rock_wall_15",
+        "scan": "rock_wall_15",
+        "engine": "rock",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 1.85,
+        "score": [
+          1.9633408,
+          5.3954525,
+          4.277609,
+          0.0006982498
+        ]
+      },
+      {
+        "name": "rock_wall_16",
+        "scan": "rock_wall_16",
+        "engine": "rock",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 2,
+        "score": [
+          2.4643366,
+          1.0456097,
+          4.336503,
+          0.019885687
+        ]
+      },
+      {
+        "name": "rock_wall_17",
+        "scan": "rock_wall_17",
+        "engine": "rock",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 1.8,
+        "score": [
+          2.808156,
+          1.3986541,
+          5.4101105,
+          0.13080032
+        ]
+      },
+      {
+        "name": "rocky_gravel",
+        "scan": "rocky_gravel",
+        "engine": "ground",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 1.81,
+        "score": [
+          4.1897974,
+          4.7036753,
+          3.8381443,
+          0.015532139
+        ]
+      },
+      {
+        "name": "rustic_stone_wall",
+        "scan": "rustic_stone_wall",
+        "engine": "masonry",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 1.52,
+        "score": [
+          4.0572033,
+          2.5824668,
+          8.794052,
+          0.014572112
+        ]
+      },
+      {
+        "name": "sakura_bark",
+        "scan": "sakura_bark",
+        "engine": "bark",
+        "align_grain": 1,
+        "seed": 7,
+        "size_m": 1.6,
+        "score": [
+          4.7672315,
+          3.7299905,
+          0.16083908,
+          0.044246748
+        ]
+      },
+      {
+        "name": "sand_01",
+        "scan": "sand_01",
+        "engine": "ground",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 1.5,
+        "score": [
+          2.7694933,
+          3.8221004,
+          3.9799938,
+          0.045846645
+        ]
+      },
+      {
+        "name": "sandstone_blocks_04",
+        "scan": "sandstone_blocks_04",
+        "engine": "masonry",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 3,
+        "score": [
+          4.0573897,
+          4.4739633,
+          4.864104,
+          0.28531617
+        ]
+      },
+      {
+        "name": "sandstone_cracks",
+        "scan": "sandstone_cracks",
+        "engine": "rock",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 2,
+        "score": [
+          4.015466,
+          3.7760618,
+          0.33076668,
+          0.22343472
+        ]
+      },
+      {
+        "name": "sparse_grass",
+        "scan": "sparse_grass",
+        "engine": "ground",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 2,
+        "score": [
+          4.209784,
+          3.6173992,
+          7.04698,
+          0.015085887
+        ]
+      },
+      {
+        "name": "square_cobblestone",
+        "scan": "square_cobblestone",
+        "engine": "masonry",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 2,
+        "score": [
+          5.3781724,
+          4.0742774,
+          5.766218,
+          0.034674875
+        ]
+      },
+      {
+        "name": "stacked_stone_wall",
+        "scan": "stacked_stone_wall",
+        "engine": "masonry",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 2,
+        "score": [
+          3.457065,
+          2.5847025,
+          3.908165,
+          0.4565465
+        ]
+      },
+      {
+        "name": "stone_wall",
+        "scan": "stone_wall",
+        "engine": "masonry",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 2,
+        "score": [
+          2.6714673,
+          2.6546683,
+          10.368322,
+          0.107379556
+        ]
+      },
+      {
+        "name": "tarred_gravel",
+        "scan": "tarred_gravel",
+        "engine": "masonry",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 2.2,
+        "score": [
+          15.703913,
+          5.0800366,
+          1.585455,
+          0.000994945
+        ]
+      },
+      {
+        "name": "tiger_rock",
+        "scan": "tiger_rock",
+        "engine": "rock",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 2.55,
+        "score": [
+          1.8424519,
+          1.0531825,
+          4.361539,
+          0.15963739
+        ]
+      },
+      {
+        "name": "tree_bark_03",
+        "scan": "tree_bark_03",
+        "engine": "bark",
+        "align_grain": 1,
+        "seed": 7,
+        "size_m": 1,
+        "score": [
+          3.6283562,
+          3.7662134,
+          5.170292,
+          0.09022614
+        ]
+      },
+      {
+        "name": "trident_maple_bark",
+        "scan": "trident_maple_bark",
+        "engine": "bark",
+        "align_grain": 1,
+        "seed": 7,
+        "size_m": 1.8,
+        "score": [
+          2.1294694,
+          3.8944557,
+          2.0377674,
+          0.22366303
+        ]
+      },
+      {
+        "name": "white_sandstone_blocks_02",
+        "scan": "white_sandstone_blocks_02",
+        "engine": "masonry",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 2,
+        "score": [
+          3.2322874,
+          4.0196357,
+          0.26867676,
+          0.64036024
+        ]
+      },
+      {
+        "name": "white_stucco",
+        "scan": "white_stucco",
+        "engine": "masonry",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 1.998,
+        "score": [
+          22.956507,
+          7.665033,
+          2.9330072,
+          0.0019513387
+        ]
+      },
+      {
+        "name": "winter_leaves",
+        "scan": "winter_leaves",
+        "engine": "ground",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 2,
+        "score": [
+          2.8530266,
+          5.83846,
+          2.4707108,
+          0.0037397668
+        ]
+      },
+      {
+        "name": "withered_grass",
+        "scan": "withered_grass",
+        "engine": "ground",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 2,
+        "score": [
+          3.2100976,
+          6.041463,
+          6.506135,
+          0.02646882
+        ]
+      },
+      {
+        "name": "worn_asphalt",
+        "scan": "worn_asphalt",
+        "engine": "masonry",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 2,
+        "score": [
+          10.311482,
+          4.1652775,
+          2.8396168,
+          0.0077865203
+        ]
+      },
+      {
+        "name": "worn_cracked_plaster",
+        "scan": "worn_cracked_plaster",
+        "engine": "masonry",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 1.8,
+        "score": [
+          4.1737623,
+          2.8910346,
+          1.3454428,
+          0.028818063
+        ]
+      },
+      {
+        "name": "worn_plaster_wall",
+        "scan": "worn_plaster_wall",
+        "engine": "masonry",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 1.8,
+        "score": [
+          3.2437,
+          1.9452215,
+          0.93070793,
+          0.3043399
+        ]
+      },
+      {
+        "name": "worn_rock_natural_01",
+        "scan": "worn_rock_natural_01",
+        "engine": "rock",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 2,
+        "score": [
+          2.3441043,
+          2.7453692,
+          5.3651457,
+          0.08969858
+        ]
+      },
+      {
+        "name": "yellow_stone_wall",
+        "scan": "yellow_stone_wall",
+        "engine": "masonry",
+        "align_grain": 0,
+        "seed": 7,
+        "size_m": 2,
+        "score": [
+          3.4413214,
+          3.6360412,
+          1.665287,
+          0.15332188
+        ]
+      }
+    ]
+  },
+  "library": {
+    "note": "Shader sources that exist in src/shaders/ but are NOT exported as public library constants (internal to CPU/GPU modules): knit.wgsl, horizon_bake.wgsl, trace_bake.wgsl, trace_mips.wgsl, trace_squeeze.wgsl. They are listed here for completeness and carry no library entry.",
+    "items": [
+      {
+        "id": "lib.solid_wgsl",
+        "command": "library",
+        "flag_or_var": "SOLID_WGSL",
+        "exposure": "library_only",
+        "kind": "value",
+        "repeatable": false,
+        "type": "string",
+        "default": "n/a (Rust library export, not a CLI value)",
+        "allowed_values_or_range": "n/a - a WGSL source string or generator function",
+        "required": false,
+        "category": "library:wgsl",
+        "accepts_image_input": false,
+        "accepts_reference_scans": false,
+        "source_doc_files": [
+          "README.md"
+        ],
+        "source_code": "src/solid.rs:31 (concat of shaders/tools.wgsl + shaders/solid.wgsl); entry solid_look at src/shaders/solid.wgsl:876",
+        "mode_tier": "advanced",
+        "tooltip": {
+          "short_definition": "The solid-materials shader: 27 building materials as functions of a point inside a piece.",
+          "cad_jargon_explanation": "A plank is wood right to its middle: the good side, the sawn end and the snapped end show the same growth rings, stones or flakes, and no two pieces match. Nothing is stored - no maps, no UVs. Call solid_look(SolidAt) with p/n in the piece's own metres.",
+          "impact_when_increased": "Consuming it adds shader source (tools + solid); paste order matters - it already includes TOOLS_WGSL.",
+          "impact_when_decreased": "Not consuming it removes solid materials from a shader; nothing else breaks.",
+          "tradeoffs_or_notes": "SOLID_WGSL = concat!(tools.wgsl, solid.wgsl). The CPU twin is solid.rs look(Matter, &At); tests/solid_gpu.rs holds the two together. Returns l.albedo (linear), l.normal, l.rough, l.height (m), l.metal. Knobs: burn (scorched..charred), wet (dry..soaked), wear (new..worn), px (pixel width - detail finer than it fades to its average)."
+        },
+        "tooltip_quality": "curated",
+        "examples": [
+          "use mapsynth::solid::{At, Face, Matter, look}; let l = look(Matter::Pine, &At { p, n, half, seed, px, face: Face::Broken, burn: 0.4, ..At::default() });"
+        ]
+      },
+      {
+        "id": "lib.tools_wgsl",
+        "command": "library",
+        "flag_or_var": "TOOLS_WGSL",
+        "exposure": "library_only",
+        "kind": "value",
+        "repeatable": false,
+        "type": "string",
+        "default": "n/a (Rust library export, not a CLI value)",
+        "allowed_values_or_range": "n/a - a WGSL source string or generator function",
+        "required": false,
+        "category": "library:wgsl",
+        "accepts_image_input": false,
+        "accepts_reference_scans": false,
+        "source_doc_files": [
+          "README.md"
+        ],
+        "source_code": "src/solid.rs:35 (include_str of shaders/tools.wgsl)",
+        "mode_tier": "advanced",
+        "tooltip": {
+          "short_definition": "Shared shader helpers the other pasted libraries expect.",
+          "cad_jargon_explanation": "Hashing, noise, fbm and grain helpers (solid_ss, solid_hash, solid_unit, solid_own, solid_three, solid_corner, solid_noise, solid_fbm, solid_keep, solid_grains) under the solid_ namespace.",
+          "impact_when_increased": "Paste it once before EARTH_WGSL/SNOW_WGSL when not using SOLID_WGSL (which already contains it).",
+          "impact_when_decreased": "Omitting it leaves earth/snow shaders without their helper functions.",
+          "tradeoffs_or_notes": "SOLID_WGSL already begins with TOOLS_WGSL - do not paste both twice."
+        },
+        "tooltip_quality": "curated",
+        "examples": [
+          "// paste TOOLS_WGSL, then EARTH_WGSL, then call earth_look(EarthAt)"
+        ]
+      },
+      {
+        "id": "lib.earth_wgsl",
+        "command": "library",
+        "flag_or_var": "EARTH_WGSL",
+        "exposure": "library_only",
+        "kind": "value",
+        "repeatable": false,
+        "type": "string",
+        "default": "n/a (Rust library export, not a CLI value)",
+        "allowed_values_or_range": "n/a - a WGSL source string or generator function",
+        "required": false,
+        "category": "library:wgsl",
+        "accepts_image_input": false,
+        "accepts_reference_scans": false,
+        "source_doc_files": [
+          "README.md"
+        ],
+        "source_code": "src/earth.rs:23 (include_str of shaders/earth.wgsl); entry earth_look",
+        "mode_tier": "advanced",
+        "tooltip": {
+          "short_definition": "The earth shader: ground with something under it.",
+          "cad_jargon_explanation": "Knows how deep a point lies below the untouched surface, so a footprint, a trench wall and the heap beside it each show the right layer: thatch, topsoil with roots, subsoil, the rock below. Six soils: forest, loam, garden bed, clay, sandy, chalk. Call earth_look(EarthAt).",
+          "impact_when_increased": "Paste after TOOLS_WGSL (or after all of SOLID_WGSL) and call earth_look(EarthAt).",
+          "impact_when_decreased": "Without it, ground state (loose, water in pores, wear, living cover) has no shader twin.",
+          "tradeoffs_or_notes": "The state is what Foreplay's shared ground map (foreplay-ground) holds. Cover is for ground seen from standing height or further; up close, draw real blades over it. CPU twin: earth.rs look(Earth, &Here)."
+        },
+        "tooltip_quality": "curated",
+        "examples": [
+          "use mapsynth::earth::{Earth, Here, look}; let l = look(Earth::Clay, &Here { p, n, deep, px, loose, sat, film, wear, cover });"
+        ]
+      },
+      {
+        "id": "lib.snow_wgsl",
+        "command": "library",
+        "flag_or_var": "SNOW_WGSL",
+        "exposure": "library_only",
+        "kind": "value",
+        "repeatable": false,
+        "type": "string",
+        "default": "n/a (Rust library export, not a CLI value)",
+        "allowed_values_or_range": "n/a - a WGSL source string or generator function",
+        "required": false,
+        "category": "library:wgsl",
+        "accepts_image_input": false,
+        "accepts_reference_scans": false,
+        "source_doc_files": [
+          "README.md"
+        ],
+        "source_code": "src/snow.rs:27 (include_str of shaders/snow.wgsl); entries snow_look, snow_glint",
+        "mode_tier": "advanced",
+        "tooltip": {
+          "short_definition": "The snow and ice shader, coloured by measured ice optics.",
+          "cad_jargon_explanation": "Colours come from what ice was measured to do to light (Warren and Brandt 2008), as a function of grain size and density: powder white, old wet snow darker, a hole in the snow blue inside, bubble-poor ice blue all through. Reach = how far each colour gets into the snow for light entering through a lip or a track; glint = the sparks of single crystals.",
+          "impact_when_increased": "Paste after TOOLS_WGSL; call snow_look / snow_glint.",
+          "impact_when_decreased": "Without it, snow/ice has no physically-coloured shader twin.",
+          "tradeoffs_or_notes": "Relief (loose flakes, wind scales, groomer ribs, lumps) is by eye. CPU twin: snow.rs look(&At { broken, ..At::powder() })."
+        },
+        "tooltip_quality": "curated",
+        "examples": [
+          "use mapsynth::snow::{At, look}; let l = look(&At { p, n, px, broken: 0.6, ..At::powder() });"
+        ]
+      },
+      {
+        "id": "lib.horizon_sun_wgsl",
+        "command": "library",
+        "flag_or_var": "HORIZON_SUN_WGSL",
+        "exposure": "library_only",
+        "kind": "value",
+        "repeatable": false,
+        "type": "string",
+        "default": "n/a (Rust library export, not a CLI value)",
+        "allowed_values_or_range": "n/a - a WGSL source string or generator function",
+        "required": false,
+        "category": "library:wgsl",
+        "accepts_image_input": false,
+        "accepts_reference_scans": false,
+        "source_doc_files": [
+          "README.md"
+        ],
+        "source_code": "src/horizon_gpu.rs:8 (include_str of shaders/horizon_sun.wgsl); entries horizon_sun, horizon_byte",
+        "mode_tier": "advanced",
+        "tooltip": {
+          "short_definition": "The sky-occlusion (\"light memory\") reader for any shader.",
+          "cad_jargon_explanation": "horizon.rs stores, for every texel, how high the relief blocks the sky in a ring of directions (Max 1988); this is the reader that turns those bytes into self-shadowing for any sun with two reads and a compare.",
+          "impact_when_increased": "Paste into a shader that samples baked horizon maps; it holds the surface only.",
+          "impact_when_decreased": "Without it, baked horizon maps cannot be sampled - surfaces lose their self-shadowing.",
+          "tradeoffs_or_notes": "Things that move over the surface need their own shadow (ball_blocks is the simplest case); a changed surface needs a rebake around the change. CPU bake: 10-13 s for 16 azimuths on 4 cores; horizon_gpu (feature gpu) runs the same march as a compute shader."
+        },
+        "tooltip_quality": "curated",
+        "examples": [
+          "// after baking horizon maps: horizon_sun(...) per texel for any sun direction"
+        ]
+      },
+      {
+        "id": "lib.trace_wgsl",
+        "command": "library",
+        "flag_or_var": "TRACE_WGSL",
+        "exposure": "library_only",
+        "kind": "value",
+        "repeatable": false,
+        "type": "string",
+        "default": "n/a (Rust library export, not a CLI value)",
+        "allowed_values_or_range": "n/a - a WGSL source string or generator function",
+        "required": false,
+        "category": "library:wgsl",
+        "accepts_image_input": false,
+        "accepts_reference_scans": false,
+        "source_doc_files": [
+          "README.md"
+        ],
+        "source_code": "src/trace_gpu.rs:18 (include_str of shaders/trace.wgsl)",
+        "mode_tier": "advanced",
+        "tooltip": {
+          "short_definition": "The traced-scan renderer for laid-stone photo scans.",
+          "cad_jargon_explanation": "Does to a scanned PBR material what tracing a photo into vector art does to a picture: keeps every stone's outline (64 distances from the middle), how it lies, two soft colour meshes (stones, bed) and per-stone grain strength. 85 KB per square metre of granite setts, against 28 MB for the 4k scan.",
+          "impact_when_increased": "Used by Press (feature gpu) with TRACE_BINDINGS_WGSL; bake -> ordinary compressed textures, grain -> sub-texel grain overlays, live -> trace_look per pixel.",
+          "impact_when_decreased": "Without it, traced scans cannot be rendered on the GPU.",
+          "tradeoffs_or_notes": "Needs laid stones, about six to fourteen across the picture; bark or grass have no outlines to trace. What a tracing loses: litter, moss tufts and anything that is not a stone or the bed."
+        },
+        "tooltip_quality": "curated",
+        "examples": [
+          "let press = Press::new(&device); let recipe = press.load(&device, &queue, &drawing); let maps = press.bake(&device, &queue, &recipe, 1024);"
+        ]
+      },
+      {
+        "id": "lib.trace_bindings_wgsl",
+        "command": "library",
+        "flag_or_var": "TRACE_BINDINGS_WGSL",
+        "exposure": "library_only",
+        "kind": "value",
+        "repeatable": false,
+        "type": "string",
+        "default": "n/a (Rust library export, not a CLI value)",
+        "allowed_values_or_range": "n/a - a WGSL source string or generator function",
+        "required": false,
+        "category": "library:wgsl",
+        "accepts_image_input": false,
+        "accepts_reference_scans": false,
+        "source_doc_files": [
+          "README.md"
+        ],
+        "source_code": "src/trace_gpu.rs:20 (inline const string, not include_str)",
+        "mode_tier": "advanced",
+        "tooltip": {
+          "short_definition": "Binding declarations paired with TRACE_WGSL.",
+          "cad_jargon_explanation": "A generated WGSL string declaring the buffer/texture bindings the trace renderer expects.",
+          "impact_when_increased": "Paste alongside TRACE_WGSL when wiring a trace pipeline.",
+          "impact_when_decreased": "Without it, TRACE_WGSL has no declared bindings to connect.",
+          "tradeoffs_or_notes": "Part of the feature-gpu trace stack only."
+        },
+        "tooltip_quality": "curated",
+        "examples": []
+      },
+      {
+        "id": "lib.cloth_wgsl",
+        "command": "library",
+        "flag_or_var": "cloth_wgsl()",
+        "exposure": "library_only",
+        "kind": "value",
+        "repeatable": false,
+        "type": "string",
+        "default": "n/a (Rust library export, not a CLI value)",
+        "allowed_values_or_range": "n/a - a WGSL source string or generator function",
+        "required": false,
+        "category": "library:wgsl",
+        "accepts_image_input": false,
+        "accepts_reference_scans": false,
+        "source_doc_files": [
+          "README.md"
+        ],
+        "source_code": "src/cloth.rs:859 (generated kind table + include_str of shaders/cloth.wgsl); entry cloth_look",
+        "mode_tier": "advanced",
+        "tooltip": {
+          "short_definition": "The cloth shader: woven, piled and napped fabrics.",
+          "cad_jargon_explanation": "A generated Cloth struct (bind, draft, felt, knit, pitch, net, silver, pile, wale, slub, torn, yarn, crimp, plies, twist, hand, fibre, nap, gaps, warp, weft, fleck, odd, sheen, gloss, through) plus the cloth.wgsl functions; cloth_look gives the fabric at any distance.",
+          "impact_when_increased": "Generated per build from the CLOTHS table; paste the returned string into a shader.",
+          "impact_when_decreased": "Without it, fabrics (including the coarse hopsack \"seat cloth\" of car seats) have no shader twin.",
+          "tradeoffs_or_notes": "The coarse hopsack of car seats is cloth \"seat cloth\"; set its dye to the colour of the car. tests hold the CPU/GPU twins together."
+        },
+        "tooltip_quality": "curated",
+        "examples": []
+      },
+      {
+        "id": "lib.hide_wgsl",
+        "command": "library",
+        "flag_or_var": "hide_wgsl()",
+        "exposure": "library_only",
+        "kind": "value",
+        "repeatable": false,
+        "type": "string",
+        "default": "n/a (Rust library export, not a CLI value)",
+        "allowed_values_or_range": "n/a - a WGSL source string or generator function",
+        "required": false,
+        "category": "library:wgsl",
+        "accepts_image_input": false,
+        "accepts_reference_scans": false,
+        "source_doc_files": [
+          "README.md"
+        ],
+        "source_code": "src/hide.rs:87 (generated + include_str of shaders/hide.wgsl); entry hide_skin (hide.wgsl also defines hide_fbm3)",
+        "mode_tier": "advanced",
+        "tooltip": {
+          "short_definition": "The leather and seat-cloth shader.",
+          "cad_jargon_explanation": "A skin with a grain: pads with creases between them, finer pads inside, wrinkles where it has been sat upon. HIDES has seat leather, old leather, vinyl and smooth calf. skin(&hide, p, seed, px, wear) gives tone, height and roughness at a place in the space of the piece, so nothing needs unwrapping.",
+          "impact_when_increased": "Generated per build from the HIDES table; paste the returned string into a shader.",
+          "impact_when_decreased": "Without it, leather surfaces have no shader twin.",
+          "tradeoffs_or_notes": "Companion to cloth_wgsl for car interiors."
+        },
+        "tooltip_quality": "curated",
+        "examples": []
+      },
+      {
+        "id": "lib.pile_wgsl",
+        "command": "library",
+        "flag_or_var": "pile_wgsl()",
+        "exposure": "library_only",
+        "kind": "value",
+        "repeatable": false,
+        "type": "string",
+        "default": "n/a (Rust library export, not a CLI value)",
+        "allowed_values_or_range": "n/a - a WGSL source string or generator function",
+        "required": false,
+        "category": "library:wgsl",
+        "accepts_image_input": false,
+        "accepts_reference_scans": false,
+        "source_doc_files": [
+          "README.md"
+        ],
+        "source_code": "src/pile.rs:139 (generated + include_str of shaders/pile.wgsl); entries pile_stand, pile_glance (pile.wgsl also defines pile_field, pile_width)",
+        "mode_tier": "advanced",
+        "tooltip": {
+          "short_definition": "The velvet and pile shader: light among standing fibres.",
+          "cad_jargon_explanation": "stand says which way the fibres point at a place (brushed, pushed about by hands, a little unruly from tuft to tuft); glance says what light they send back (little when looked down between them, more from their sides). Velvet is dark face on, pale along its edges, and keeps the mark of a hand. PILES has silk velvet, mohair plush, velour, carpet, and silk thread lying flat (which gives damask its turn from light to dark).",
+          "impact_when_increased": "Generated per build from the PILES table; paste the returned string into a shader.",
+          "impact_when_decreased": "Without it, pile fabrics have no shader twin.",
+          "tradeoffs_or_notes": "CPU twins: pile.rs pile/stand/glance; a test holds the two together."
+        },
+        "tooltip_quality": "curated",
+        "examples": []
+      }
+    ]
+  },
+  "glossary": [
+    {
+      "id": "albedo",
+      "term": "Albedo",
+      "aliases": [
+        "base colour",
+        "diffuse map",
+        "_diff"
+      ],
+      "short_definition": "The colour-only layer of a PBR material, with lighting removed.",
+      "plain_english": "What the surface is coloured, painted as if lit by flat white light. MapSynth writes it as <scan>_diff_<k>.png.",
+      "notes": "Poly Haven calls the same layer _diff."
+    },
+    {
+      "id": "normal-map-gl",
+      "term": "Normal map (OpenGL)",
+      "aliases": [
+        "normal map",
+        "GL normal",
+        "_nor_gl"
+      ],
+      "short_definition": "A tangent-space map storing per-texel surface orientation in the OpenGL Y+ convention.",
+      "plain_english": "Fake depth: the renderer tilts each pixel's lighting using this map instead of real geometry. \"_nor_gl\" is the OpenGL convention (Y+ up); DirectX uses Y-.",
+      "notes": "MapSynth bakes OpenGL normals; flipping the green channel is the usual GL-to-DirectX conversion."
+    },
+    {
+      "id": "roughness",
+      "term": "Roughness",
+      "aliases": [
+        "_rough",
+        "rough"
+      ],
+      "short_definition": "A map of microsurface roughness: 0 = mirror-smooth, 1 = fully rough.",
+      "plain_english": "How blurry reflections are. Wet surfaces and polished stone read low; dry soil and fresh fractures read high.",
+      "notes": "MapSynth fits a roughness tone curve per material (part of the 37-number calib)."
+    },
+    {
+      "id": "height-displacement",
+      "term": "Height / displacement map",
+      "aliases": [
+        "height",
+        "_disp",
+        "displacement"
+      ],
+      "short_definition": "A per-texel height field used to displace or parallax-occlude geometry.",
+      "plain_english": "The surface's actual bumps, as numbers. Feeds relief3d micro-meshes, cavity/curvature derivation and sun-shadow baking.",
+      "notes": "MapSynth writes <scan>_disp_<k>.png; scans supply _disp_1k."
+    },
+    {
+      "id": "pbr-set",
+      "term": "PBR set",
+      "aliases": [
+        "PBR",
+        "physically based rendering",
+        "the four maps"
+      ],
+      "short_definition": "The four-map set a scan ships: albedo, normal, roughness, height.",
+      "plain_english": "The standard bundle game engines expect for one material surface.",
+      "notes": "MapSynth's whole point: grow the same four maps from math instead of shipping photo scans."
+    },
+    {
+      "id": "tileable",
+      "term": "Tileable",
+      "aliases": [
+        "seamless",
+        "wrapping"
+      ],
+      "short_definition": "Edges match so the tile repeats without a visible seam.",
+      "plain_english": "You can stamp the texture across a huge surface and never see the join.",
+      "notes": "Checked by the oracle's wrap2x2 render and by tests/grow.rs seam tests."
+    },
+    {
+      "id": "poly-haven",
+      "term": "Poly Haven",
+      "aliases": [],
+      "short_definition": "A CC0 (public domain) library of photo PBR scans.",
+      "plain_english": "Where MapSynth's reference scans come from; the repo stores none - ab/fit/marks/oracle read them from a folder you download yourself.",
+      "notes": "Scan stems like bark_willow, forrest_ground_01, rock_face_04, brown_mud_leaves_01."
+    },
+    {
+      "id": "scan-stem",
+      "term": "Scan stem",
+      "aliases": [
+        "scan name"
+      ],
+      "short_definition": "The Poly Haven base file name a material maps to (e.g. bark_willow).",
+      "plain_english": "The key that ties a grown material to the scan it replaces: outputs are named <stem>_diff_1k.png etc. so an engine swaps by path.",
+      "notes": "Also the value of a preset's scan field."
+    },
+    {
+      "id": "patina",
+      "term": "Patina",
+      "aliases": [],
+      "short_definition": "A broad, low-frequency layer of stains, moss tint and fine grit laid over the grown shape.",
+      "plain_english": "Weathering on top of the structure: what makes two instances of the same material age differently.",
+      "notes": "Knobs: patina_amp, patina_cells, patina_cover, grit (present on every engine)."
+    },
+    {
+      "id": "tone-calib",
+      "term": "Tone calibration",
+      "aliases": [
+        "calib",
+        "calibration",
+        "tone curves"
+      ],
+      "short_definition": "Fitted brightness, white-balance and roughness curves - 37 numbers per material.",
+      "plain_english": "Colour/tone matching to a scan without touching shape: only tone is ever fitted; shape only changes by simulation.",
+      "notes": "Stored as fits/<material>.calib; four are shipped (bark, forest_floor, mud_leaves, rock_face); ab --fit rewrites them."
+    },
+    {
+      "id": "ab-distance",
+      "term": "A/B distance",
+      "aliases": [
+        "spectra distance",
+        "dB distance"
+      ],
+      "short_definition": "Distance between brightness spectra per octave of scan and synth, in dB.",
+      "plain_english": "A number for \"how close does it look\": lower is closer; README treats under about 2 dB as close (mud_leaves 1.41 dB ... forest_floor 3.59 dB).",
+      "notes": "Written into ab.md next to colour and tilt rows."
+    },
+    {
+      "id": "grazing-sun",
+      "term": "Grazing sun",
+      "aliases": [
+        "low sun",
+        "grazing light"
+      ],
+      "short_definition": "Light from near the horizon (10-20 degrees elevation).",
+      "plain_english": "Skims across the surface so every bump casts a long shadow - the standard way to judge relief.",
+      "notes": "oracle uses 10 and 20 degrees; cards default 14; relief3d default 10."
+    },
+    {
+      "id": "cavity",
+      "term": "Cavity",
+      "aliases": [
+        "_cavity"
+      ],
+      "short_definition": "A map of how concave each point is, derived from the height field.",
+      "plain_english": "Dirt settles in cavities; engines tint crevices with it. Computed by stack::cavity.",
+      "notes": "Written by preset --stack; compared against height by the oracle."
+    },
+    {
+      "id": "curvature",
+      "term": "Curvature",
+      "aliases": [
+        "_curv"
+      ],
+      "short_definition": "A map of how the height bends (edges, ridges, flats).",
+      "plain_english": "Tells an engine where edges wear and where dust collects.",
+      "notes": "Written by preset --stack (16-bit)."
+    },
+    {
+      "id": "porosity",
+      "term": "Porosity",
+      "aliases": [
+        "_poro"
+      ],
+      "short_definition": "A map of how much a surface soaks water and dirt.",
+      "plain_english": "Masonry joints soak, stone faces do not; masonry presets grow their joint map for this.",
+      "notes": "Written by preset --stack."
+    },
+    {
+      "id": "micromesh",
+      "term": "Micro-mesh",
+      "aliases": [
+        "micro-mesh",
+        "micro-geometry"
+      ],
+      "short_definition": "A real displaced triangle mesh built from the height map.",
+      "plain_english": "Actual geometry instead of a fake-relief quad; relief3d compares the two under identical lighting.",
+      "notes": "Simplified by tolerance (--tol) and reported as tris/verts/meshlets."
+    },
+    {
+      "id": "meshlet",
+      "term": "Meshlet",
+      "aliases": [],
+      "short_definition": "A small cluster of triangles, the unit GPU relief pipelines dispatch.",
+      "plain_english": "How relief geometry is budgeted: relief3d reports meshlet count and an estimate in 128-byte blocks.",
+      "notes": "A statistic, not a MapSynth file output."
+    },
+    {
+      "id": "pom",
+      "term": "Parallax occlusion mapping",
+      "aliases": [
+        "parallax quad",
+        "POM"
+      ],
+      "short_definition": "A shader trick that fakes relief by offsetting texture lookups per pixel.",
+      "plain_english": "Cheap fake 3D bumps on a flat quad; relief3d shows where it diverges from real micro-mesh geometry.",
+      "notes": "The left half of the relief3d sheet."
+    },
+    {
+      "id": "grain-alignment",
+      "term": "Grain alignment",
+      "aliases": [
+        "align_grain",
+        "grain rotation"
+      ],
+      "short_definition": "Rotating scan and synth so growth features run along the tile axis.",
+      "plain_english": "Bark grows along the trunk; comparing unrotated would measure the wrong angle. Measured from the mean gradient; bark presets ship align_grain 1.",
+      "notes": "Applied by ab/fit and marks (--align) for grain-aligned materials."
+    },
+    {
+      "id": "size-m",
+      "term": "size_m",
+      "aliases": [
+        "tile width in metres"
+      ],
+      "short_definition": "The real-world width of the tile, in metres.",
+      "plain_english": "Makes procedural scale physical: a preset fitted to a 2 m scan means ~2 mm per texel at 1024. Taken from Poly Haven metadata.",
+      "notes": "Stored per preset; fit --size-m sets it."
+    }
+  ],
+  "limits": {
+    "tool": {
+      "version": "0.1.0 (Cargo.toml)",
+      "rust_version": "1.95 (Cargo.toml rust-version); edition 2024",
+      "license": "MPL-2.0",
+      "internal_timeouts": "none stated in source or docs",
+      "help_flag": "none - --help/-h/--version are not handled; any unknown first argument falls through to the gen path and writes four materials to ./mapsynth-out (cwd). Verified: src/bin/mapsynth.rs:23-34,309-347.",
+      "unknown_numeric_fallback": "--size, --seed, --tol, --sun, --eye, --width, --radius, --passes silently fall back to their defaults on unparseable values; --size-m and --set values panic instead.",
+      "exit_codes": "0 = success; 101 = Rust panic (every CLI error path panics: unknown material/preset/knob/template, missing required flags, unwritable dirs); other codes are not produced by the CLI.",
+      "gpu": "optional feature \"gpu\" (wgpu) for horizon_gpu/trace_gpu; the nine CLI commands need no GPU (\"the generators need no GPU\" - Cargo.toml).",
+      "preset_count": 120,
+      "engine_counts": {
+        "bark": 22,
+        "ground": 35,
+        "rock": 35,
+        "masonry": 28
+      },
+      "core_materials": [
+        "forest_floor",
+        "bark",
+        "rock_face",
+        "mud_leaves"
+      ],
+      "engines": [
+        "bark",
+        "rock",
+        "ground",
+        "masonry"
+      ],
+      "masonry_note": "The masonry engine (28 presets) exists in source and is the report's \"4th engine\", but the README preset-library paragraph counts only 92 (22 bark + 35 rock + 35 ground) and never mentions masonry - see docs/mapsynth-md-index.md discrepancies D1/D2.",
+      "shader_files_internal": [
+        "knit.wgsl",
+        "horizon_bake.wgsl",
+        "trace_bake.wgsl",
+        "trace_mips.wgsl",
+        "trace_squeeze.wgsl"
+      ]
+    },
+    "control_plane": {
+      "subcommand_allowlist": [
+        "gen",
+        "ab",
+        "preset",
+        "cards",
+        "oracle",
+        "relief3d",
+        "fit",
+        "marks",
+        "list"
+      ],
+      "subcommand_rule": "Any other first argument is rejected with 400 unknown_command and never spawned (the CLI would silently run gen).",
+      "size_range": "64..=4096 (control-plane restriction, stricter than the tool)",
+      "seed_range": "0..=9007199254740991 (control-plane restriction)",
+      "sun_range": "0..=90 degrees (control-plane restriction)",
+      "tol_range": "0.000001..=0.01 (control-plane restriction)",
+      "eye_range": "0.001..=2 metres (control-plane restriction)",
+      "width_range": "320..=3840 (control-plane restriction)",
+      "radius_range": "1..=256 (control-plane restriction)",
+      "passes_range": "0..=10 (control-plane restriction)",
+      "size_m_range": ">0..=100 (control-plane restriction)",
+      "scan_stem_pattern": "^[a-z0-9_]{1,64}$",
+      "timeouts_ms": {
+        "note": "MapSynth states no internal limits; these are control-plane policy numbers.",
+        "health": 15000,
+        "list": 30000,
+        "marks": 300000,
+        "gen": 600000,
+        "preset": 600000,
+        "cards": 600000,
+        "oracle": 600000,
+        "ab": 900000,
+        "relief3d": 900000,
+        "fit": 3600000,
+        "hard_caps": {
+          "list": 60000,
+          "marks": 600000,
+          "gen": 1200000,
+          "preset": 1200000,
+          "cards": 1200000,
+          "oracle": 1200000,
+          "ab": 1800000,
+          "relief3d": 1800000,
+          "fit": 7200000
+        }
+      },
+      "crate_write_gate": "fit and ab --fit write into the crate directory (CARGO_MANIFEST_DIR baked at build time); they require MAPSYNTH_ALLOW_CRATE_WRITES=1, otherwise 409 protected_path (details.reason \"crate_write\").",
+      "out_policy": "every job gets an explicit --out inside an allowlisted writable root (<writable root>/mapsynth/<job-id>/); cwd is pinned to the job directory so even the CLI default cannot escape.",
+      "exit_code_mapping": "0 -> succeeded; 101 -> failed (failure_kind model_error when stderr matches /panicked at/, else unknown); other non-zero -> failed/unknown. No check_failed concept (MapSynth writes no JSON report)."
+    }
+  }
+}

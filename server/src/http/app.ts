@@ -36,7 +36,8 @@ import { isSecretName, llmStore, type LlmSettings } from "../features/llm.js";
 import { asRecord, asBoolean, asNumber, asString } from "../util/objects.js";
 import { PipelineService, STAGE_DEFS, type StageId } from "../pipeline/service.js";
 import { TOOL_REGISTRY, bm25Shortlist, routeJob, type JobConstraints, type Phase } from "../pipeline/registry.js";
-import { DecisionLayer } from "../pipeline/decision.js";
+import { DecisionLayer, PROVIDERS, type ProviderId } from "../pipeline/decision.js";
+import { SECRET_CATALOG, SECRET_CATALOG_NAMES, catalogEntry, maskSecret } from "../secrets-catalog.js";
 import { resolveBundle, scanSkills } from "../pipeline/skills.js";
 import { QA_QUESTIONS, opencodeAdapter, planBatch, validateManifest } from "../pipeline/manifest.js";
 
@@ -1042,7 +1043,7 @@ export function createApp(deps: AppDeps): Hono<{ Variables: { requestId: string 
   });
 
   app.get("/api/secrets", async (c) => {
-    const names = new Set(["LLM_API_KEY", "SYSTEM1_API_KEY", "MCP_REMOTE_TOKEN"]);
+    const names = new Set(SECRET_CATALOG_NAMES);
     const files = await readdir(deps.paths.secrets).catch(() => [] as string[]);
     for (const file of files) {
       if (/^MCP_[A-Z0-9_]{1,48}$/.test(file)) names.add(file);
@@ -1055,19 +1056,19 @@ export function createApp(deps: AppDeps): Hono<{ Variables: { requestId: string 
     const name = c.req.param("name");
     if (!isSecretName(name)) {
       throw new ApiError("validation_failed", `unknown secret ${name}`, {
-        allowed: ["LLM_API_KEY", "SYSTEM1_API_KEY", "MCP_REMOTE_TOKEN", "MCP_*"],
+        allowed: [...SECRET_CATALOG_NAMES, "MCP_*"],
       });
     }
     const body = asRecord(await c.req.json().catch(() => ({})));
     const value = asString(body?.value);
-    if (value === null || value.includes("\u0000") || value.length > 16_384) {
+    if (value === null || value.trim() === "" || value.includes("\u0000") || value.length > 16_384) {
       throw new ApiError("validation_failed", "value must be a string without NUL (max 16384 chars)");
     }
     await mkdir(deps.paths.secrets, { recursive: true });
     const target = path.join(deps.paths.secrets, name);
     await writeFile(target, value, { encoding: "utf8", mode: 0o600 });
     const info = await stat(target).catch(() => null);
-    return c.json({ name, present: true, source: "file", updated_at: info?.mtime.toISOString() ?? null });
+    return c.json({ ...(await secretEntry(deps, name)), updated_at: info?.mtime.toISOString() ?? null });
   });
 
   app.delete("/api/secrets/:name", async (c) => {
@@ -1077,6 +1078,48 @@ export function createApp(deps: AppDeps): Hono<{ Variables: { requestId: string 
     }
     await unlink(path.join(deps.paths.secrets, name)).catch(() => undefined);
     return c.body(null, 204);
+  });
+
+  // Test a stored key. Live probes are one minimal authenticated request;
+  // response carries status only — never the key, never provider error bodies.
+  app.post("/api/secrets/:name/test", async (c) => {
+    const name = c.req.param("name");
+    if (!isSecretName(name)) throw new ApiError("validation_failed", `unknown secret ${name}`);
+    const entry = catalogEntry(name);
+    const value = readSecret(deps.paths.secrets, name) ?? (process.env[name]?.trim() || null);
+    if (!value) return c.json({ name, ok: false, configured: false, detail: "not configured (no stored file, no env var)" });
+    if (!entry || entry.test === "presence") {
+      let detail = "present (presence check only; no safe no-spend probe)";
+      if (name.startsWith("MODAL_TOKEN_")) {
+        const other = name === "MODAL_TOKEN_ID" ? "MODAL_TOKEN_SECRET" : "MODAL_TOKEN_ID";
+        const paired = Boolean(readSecret(deps.paths.secrets, other) ?? process.env[other]);
+        detail = paired ? "present and paired with " + other : `present but ${other} is missing — Modal stages need both`;
+        return c.json({ name, ok: paired, configured: true, detail });
+      }
+      return c.json({ name, ok: true, configured: true, detail });
+    }
+    try {
+      const provider = (name === "JEV_API_KEY" ? "jev" : name === "BIVIA_API_KEY" ? "bivia" : "scaledown") as ProviderId;
+      const cfg = PROVIDERS[provider];
+      const isScaleDown = provider === "scaledown";
+      const res = await fetch(isScaleDown ? `${cfg.baseUrl}/classify` : `${cfg.baseUrl}/v1/systemone`, {
+        method: "POST",
+        headers: isScaleDown
+          ? { "content-type": "application/json", "x-api-key": value }
+          : { "content-type": "application/json", authorization: `Bearer ${value}` },
+        body: JSON.stringify(isScaleDown
+          ? { text: "ping", labels: [{ name: "ping", rubric: "The text is a ping." }, { name: "other", rubric: "Anything else." }] }
+          : { model: cfg.model, state: "ping", questions: { pick: { type: "choice", instructions: "Is the state a ping?", criteria: { ping: "The state is a ping.", other: "Anything else." } } } }),
+        signal: AbortSignal.timeout(10_000),
+      });
+      await res.body?.cancel().catch(() => undefined); // discard body unread: may echo request data
+      return c.json({ name, ok: res.ok, configured: true,
+        detail: res.ok ? `provider accepted the key (HTTP ${res.status})`
+          : res.status === 401 || res.status === 403 ? `provider rejected the key (HTTP ${res.status})`
+          : `provider returned HTTP ${res.status} (key validity inconclusive)` });
+    } catch {
+      return c.json({ name, ok: false, configured: true, detail: "provider unreachable (network/timeout); key validity inconclusive" });
+    }
   });
 
 
@@ -1264,7 +1307,12 @@ async function secretEntry(deps: AppDeps, name: string) {
   else if (name === "SYSTEM1_API_KEY") envPresent = Boolean(deps.env.system1.apiKey);
   else envPresent = Boolean(process.env[name]);
   const source: "env" | "file" | "none" = envPresent ? "env" : filePresent ? "file" : "none";
-  return { name, present: source !== "none", source, updated_at: fileMtime };
+  const raw = source === "file" ? readSecret(deps.paths.secrets, name)
+    : source === "env" ? (name === "LLM_API_KEY" ? deps.env.llm.apiKey : name === "SYSTEM1_API_KEY" ? deps.env.system1.apiKey : process.env[name]) : null;
+  const meta = catalogEntry(name);
+  return { name, present: source !== "none", source, updated_at: fileMtime, masked: maskSecret(raw),
+    label: meta?.label ?? name, unlocks: meta?.unlocks ?? null, fallback: meta?.fallback ?? null,
+    test: meta?.test ?? "presence", test_note: meta?.testNote ?? null };
 }
 
 function opencodeGlobalDir(): string {

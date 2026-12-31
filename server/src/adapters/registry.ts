@@ -17,7 +17,7 @@ import { pathExists, readJsonFile, writeJsonAtomic } from "../util/fsx.js";
 import type { SettingsStore } from "../settings.js";
 import { runHealthProbe } from "./health.js";
 import { resolveBinary } from "./resolve.js";
-import { blenderMcpManifest, geomeshyManifest, BLENDER_MCP_ID, GEOMESHY_ID } from "./builtin.js";
+import { blenderMcpManifest, geomeshyManifest, mapsynthManifest, BLENDER_MCP_ID, GEOMESHY_ID, MAPSYNTH_ID } from "./builtin.js";
 import type { StoredAdapter, ToolManifest, ToolSummary } from "./types.js";
 import { validateManifest } from "./register.js";
 
@@ -54,6 +54,9 @@ const SHELL_NAMES = new Set([
 const GEOMESHY_BINARY_REMEDY =
   "Set GEOMESHY_BIN or pick the binary in Settings -> GeoMeshy. On Linux the debug build is at /home/dev/projects/geomeshy-src/target/debug/geomeshy; Windows has no Rust toolchain, so point at a prebuilt binary or run the control plane on the Linux box.";
 
+const MAPSYNTH_BINARY_REMEDY =
+  "Set MAPSYNTH_BIN or pick the binary in Settings -> MapSynth. MapSynth is a Rust crate (rust-version 1.95); build it with cargo build --release in a writable checkout - there is no Rust toolchain on the Windows host, so point at a prebuilt binary or build on the Linux box.";
+
 export class AdapterRegistry {
   private readonly deps: RegistryDeps;
   private readonly adapters = new Map<string, StoredAdapter>();
@@ -77,6 +80,21 @@ export class AdapterRegistry {
     const geomeshy = geomeshyManifest(outputs);
     this.adapters.set(geomeshy.id, {
       manifest: geomeshy,
+      builtin: true,
+      enabled: true,
+      placeholder: false,
+      lastHealth: null,
+      resolution: null,
+      capabilitiesOk: false,
+      capabilitiesEtag: null,
+      capabilitiesSchemaVersion: null,
+      capabilitiesError: null,
+      setupStates: [],
+      state: "unavailable",
+    });
+    const mapsynth = mapsynthManifest(join(this.deps.env.dataDir, "outputs", "mapsynth"), this.deps.env.mapsynthRepoPath);
+    this.adapters.set(mapsynth.id, {
+      manifest: mapsynth,
       builtin: true,
       enabled: true,
       placeholder: false,
@@ -402,7 +420,8 @@ export class AdapterRegistry {
     adapter.resolution = await resolveBinary({
       manifest: adapter.manifest,
       env: this.deps.env,
-      configuredBinary: this.deps.settings.geomeshyBinary,
+      configuredBinary:
+        adapter.manifest.id === "mapsynth" ? this.deps.settings.mapsynthBinary : this.deps.settings.geomeshyBinary,
     });
 
     const providerResult = await this.buildProvider(adapter.manifest);
@@ -462,6 +481,7 @@ export class AdapterRegistry {
     const id = adapter.manifest.id;
     const states: SetupState[] = [];
     const isGeomeshy = id === GEOMESHY_ID;
+    const isMapSynth = id === MAPSYNTH_ID;
 
     if (adapter.placeholder) {
       states.push({
@@ -482,7 +502,11 @@ export class AdapterRegistry {
         ok: false,
         severity: "error",
         message: "The tool binary could not be resolved.",
-        remedy: isGeomeshy ? GEOMESHY_BINARY_REMEDY : "Set the adapter binary path or put the binary on PATH.",
+        remedy: isGeomeshy
+          ? GEOMESHY_BINARY_REMEDY
+          : isMapSynth
+            ? MAPSYNTH_BINARY_REMEDY
+            : "Set the adapter binary path or put the binary on PATH.",
         docsRef: DOCS_REF,
       });
     }
@@ -546,6 +570,19 @@ export class AdapterRegistry {
         message: writableRoots.length > 0 ? "At least one writable root is registered." : "No writable allowlisted root exists.",
         remedy: "Add a writable output root in Settings -> File roots.",
         docsRef: "specs/01-architecture.md#104",
+      });
+    }
+
+    if (isMapSynth) {
+      states.push({
+        id: "mapsynth-crate-writes",
+        ok: this.deps.env.mapsynthAllowCrateWrites,
+        severity: "info",
+        message: this.deps.env.mapsynthAllowCrateWrites
+          ? "Crate writes are enabled for fit and ab --fit."
+          : "Crate writes are disabled for fit and ab --fit.",
+        remedy: "Set MAPSYNTH_ALLOW_CRATE_WRITES=1 and run from a writable checkout to enable fit and ab --fit.",
+        docsRef: "specs/mapsynth-adapter.md#6",
       });
     }
 

@@ -47,6 +47,10 @@ export interface ServerEnv {
   geomeshyBrowser: string | null;
   meshcraftBrowser: string | null;
   geomeshyWorkspace: string | null;
+  mapsynthBin: string | null;
+  mapsynthRepoPath: string | null;
+  mapsynthOutDir: string | null;
+  mapsynthAllowCrateWrites: boolean;
   neuralLabPython: string | null;
   sf3dPython: string | null;
   opencodeProjectConfig: string;
@@ -180,6 +184,10 @@ export function loadEnv(options: LoadEnvOptions = {}): ServerEnv {
     geomeshyBrowser: nonEmpty(get("GEOMESHY_BROWSER")),
     meshcraftBrowser: nonEmpty(get("MESHCRAFT_BROWSER")),
     geomeshyWorkspace: nonEmpty(get("GEOMESHY_WORKSPACE")),
+    mapsynthBin: nonEmpty(get("MAPSYNTH_BIN")),
+    mapsynthRepoPath: nonEmpty(get("MAPSYNTH_REPO_PATH")),
+    mapsynthOutDir: nonEmpty(get("MAPSYNTH_OUT_DIR")),
+    mapsynthAllowCrateWrites: (nonEmpty(get("MAPSYNTH_ALLOW_CRATE_WRITES")) ?? "") === "1",
     neuralLabPython: nonEmpty(get("NEURAL_LAB_PYTHON")),
     sf3dPython: nonEmpty(get("SF3D_PYTHON")),
     opencodeProjectConfig,

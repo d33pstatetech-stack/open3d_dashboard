@@ -32,7 +32,15 @@
       "specs/06-tooltip-glossary.md",
       "specs/07-security-and-testing.md",
       "docs/verified-geomeshy-facts.md",
-      "docs/geomeshy-capabilities.json"
+      "docs/geomeshy-capabilities.json",
+      "specs/mapsynth-adapter.md",
+      "specs/mapsynth-gui.md",
+      "specs/mapsynth-preview.md",
+      "specs/mapsynth-tooltips.md",
+      "specs/mapsynth-harness-system1.md",
+      "specs/external-assets-placeholder.md",
+      "docs/mapsynth-md-index.md",
+      "docs/mapsynth-capabilities.json"
     ]
   },
   "tickets": [
@@ -2100,6 +2108,215 @@
         "Linux verification at commit 8a6b754 passes typecheck, lint, 46 unit, 13 integration, 3 security, 6 web tests, production build and 11/11 Playwright Chromium UI tests including the real GeoMeshy build."
       ],
       "notes": "Measured results are recorded in VERIFICATION.md and docs/environment-log.md."
+    },
+    {
+      "id": "MS-001",
+      "title": "MapSynth discovery: verify clone facts and write docs/mapsynth-md-index.md",
+      "status": "Done",
+      "assignee": "spec-architect",
+      "depends_on": [],
+      "artifacts": [
+        "docs/mapsynth-md-index.md"
+      ],
+      "acceptance_criteria": [
+        "README.md (488 lines) and docs/METHOD.md (65 lines) inventoried with TL;DR, documented commands/params and tags; docs/reports/matsynth/index.html noted as present with its claims.",
+        "Discrepancy register D1-D12 written, including: README says 92 presets (22 bark, 35 ground, 35 rock) while the clone holds 120 .preset files incl 28 masonry; README omits the masonry count; the report says 92 while also naming masonry as the 4th engine.",
+        "Legacy \"matsynth 1\" alias verified (preset.rs:438 accepts both headers; 0 shipped files use it); MPL-2.0 licence recorded; MatSynth HF dataset explicitly distinguished from MapSynth.",
+        "UNVERIFIED register lists runtime behaviour, the 4th score value, fit --engine masonry and binary availability.",
+        "MapSynth clone git status clean before and after; clone never written."
+      ],
+      "notes": "Static source inspection only - no binary executed (no Rust toolchain on Windows; clone has no target/)."
+    },
+    {
+      "id": "MS-002",
+      "title": "Freeze MapSynth capabilities schema and the six mapsynth specs",
+      "status": "Done",
+      "assignee": "spec-architect",
+      "depends_on": [
+        "MS-001"
+      ],
+      "artifacts": [
+        "docs/mapsynth-capabilities.json",
+        "specs/mapsynth-adapter.md",
+        "specs/mapsynth-gui.md",
+        "specs/mapsynth-preview.md",
+        "specs/mapsynth-tooltips.md",
+        "specs/mapsynth-harness-system1.md",
+        "specs/external-assets-placeholder.md"
+      ],
+      "acceptance_criteria": [
+        "docs/mapsynth-capabilities.json: 9 commands (gen, ab, preset, cards, oracle, relief3d, fit, marks, list) with positionals; 43 CLI parameters (7 fast / 16 balanced / 20 advanced), each with id, command, flag_or_var, exposure \"cli\", type, default, allowed_values_or_range, required, category, accepts_reference_scans, source_doc_files, source_code, mode_tier and a five-field curated tooltip.",
+        "Top-level \"library\" array: 10 library_only WGSL entries (SOLID_WGSL, TOOLS_WGSL, EARTH_WGSL, SNOW_WGSL, HORIZON_SUN_WGSL, TRACE_WGSL, TRACE_BINDINGS_WGSL, cloth_wgsl(), hide_wgsl(), pile_wgsl()) with verified source cites and examples.",
+        "Presets inventory parsed from all 120 .preset files (22 bark / 35 ground / 35 rock / 28 masonry); 20-term PBR glossary; limits section with control-plane ranges, timeouts, crate-write gate and exit-code mapping.",
+        "Frozen contracts stated explicitly: env vars MAPSYNTH_BIN / MAPSYNTH_REPO_PATH / MAPSYNTH_OUT_DIR / MAPSYNTH_ALLOW_CRATE_WRITES; tool tab + #assets route; health probe = \"list\" (never --version/--help); subcommand allowlist; explicit --out policy; refs validation matrix; per-command timeouts; tier rationale (advanced-only delta 20 > 12).",
+        "JSON validates (builder script assertions) and both clones remain unmodified."
+      ],
+      "notes": "Contracts frozen BEFORE backend/frontend builders start so both sides can build in parallel."
+    },
+    {
+      "id": "MS-003",
+      "title": "Register the built-in mapsynth adapter (binary resolution, health, roots, env)",
+      "status": "Done",
+      "assignee": "backend-builder",
+      "depends_on": [
+        "MS-002"
+      ],
+      "artifacts": [
+        "server/src/adapters/builtin.ts",
+        "server/src/config/env.ts",
+        ".env.example",
+        "config/.env.example"
+      ],
+      "acceptance_criteria": [
+        "Built-in adapter id \"mapsynth\" appears in GET /api/tools with state \"unavailable\" + setup state mapsynth-binary until a binary resolves (MAPSYNTH_BIN > settings > PATH > <MAPSYNTH_REPO_PATH>/target/{release,debug}).",
+        "Health probe argv is exactly [\"list\"] with exit-0 + list-format regex; no probe ever sends --version or --help.",
+        "MAPSYNTH_BIN, MAPSYNTH_REPO_PATH, MAPSYNTH_OUT_DIR, MAPSYNTH_ALLOW_CRATE_WRITES documented in both .env.example files; child env passthrough per specs/mapsynth-adapter.md section 2 (no MAPSYNTH_* in child env).",
+        "Subcommand allowlist {gen,ab,preset,cards,oracle,relief3d,fit,marks,list}; unknown first argument -> 400 unknown_command, never spawned.",
+        "MapSynth clone registered as protected read-only root when MAPSYNTH_REPO_PATH is set; write verbs against it -> 403 protected_path."
+      ]
+    },
+    {
+      "id": "MS-004",
+      "title": "Serve mapsynth capabilities (11 sections, counts, ETag)",
+      "status": "Done",
+      "assignee": "backend-builder",
+      "depends_on": [
+        "MS-002",
+        "MS-003"
+      ],
+      "artifacts": [
+        "server/src/capabilities/loader.ts",
+        "server/src/http/app.ts"
+      ],
+      "acceptance_criteria": [
+        "GET /api/tools/mapsynth/capabilities serves docs/mapsynth-capabilities.json read-only with ETag/sha256, no-cache, gzip-when-accepted and mtime-checked in-memory cache.",
+        "Accepted sections are exactly the 11 top-level keys; a test asserts every served top-level key is accepted; ?command= filters commands.",
+        "Startup asserts: 9 commands, 43 parameters (7/16/20), 120 presets with engine counts {bark:22,ground:35,rock:35,masonry:28}, 10 library entries, 20 glossary terms, tiers.advanced.parameter_count === 43.",
+        "A tampered capabilities document puts the adapter in \"unavailable\" with a setup state instead of crashing."
+      ]
+    },
+    {
+      "id": "MS-005",
+      "title": "MapSynth tab + schema-driven GUI (tiers, pickers, argv preview, locks)",
+      "status": "Done",
+      "assignee": "frontend-builder",
+      "depends_on": [
+        "MS-004"
+      ],
+      "artifacts": [
+        "web/src/App.tsx",
+        "web/src/ui/Commands.tsx"
+      ],
+      "acceptance_criteria": [
+        "MapSynth tab renders via the existing tool-tab mechanism; Commands workspace shows 9 command selectors; Fast shows 4 commands/7 params, Balanced 7/23, Advanced 9/43 (counts derived from the served document).",
+        "Preset combobox over the 120-entry inventory (engine filter); .preset file branch for preset/oracle/relief3d; cards positional rejects .preset values client-side.",
+        "fit form: --template options switch on --engine; --from disables --template; crate-write banner + disabled run when MAPSYNTH_ALLOW_CRATE_WRITES gate is closed; --engine segmented enum without masonry.",
+        "Live argv preview on every change with warning chips (crate_write, missing refs files, clamps); per-field System 1 lock chips; reset-to-default; boundary note (core_accepts_image_input false + MatSynth disclaimer) rendered in full.",
+        "Refs matrix widget shows per-material expected scan files with present/missing status (warn-only)."
+      ]
+    },
+    {
+      "id": "MS-006",
+      "title": "MapSynth output previewers (png maps, ab sheets, text reports, stdout)",
+      "status": "Done",
+      "assignee": "frontend-builder",
+      "depends_on": [
+        "MS-004"
+      ],
+      "artifacts": [
+        "web/src/ui/Files.tsx",
+        "web/src/ui/Jobs.tsx"
+      ],
+      "acceptance_criteria": [
+        "All gen/preset/cards/oracle/relief3d/ab PNG artifacts resolve to preview_kind \"png\" descriptors; ab.md/<name>.md/.preset/.calib open via the text endpoint.",
+        "Baseline-vs-candidate pairing by scan stem (refs scan left, grown maps right) when the refs root contains the scan; graceful degradation when not.",
+        "16-bit --stack outputs carry the 8-bit-display warning descriptor.",
+        "Job drawer renders list/oracle/marks/relief3d stdout per specs/mapsynth-preview.md section 4 (oracle markdown table rendered, sanitised).",
+        "No MapSynth route serves HTML as renderable content; clone root exposes no write verbs."
+      ]
+    },
+    {
+      "id": "MS-007",
+      "title": "MapSynth tooltip coverage test (100%, five fields) + glossary resolution",
+      "status": "Done",
+      "assignee": "qa-tester",
+      "depends_on": [
+        "MS-002"
+      ],
+      "artifacts": [
+        "tests/unit/mapsynth-tooltips.test.ts",
+        "tests/ui/smoke.spec.ts"
+      ],
+      "acceptance_criteria": [
+        "Unit test asserts all 43 parameters + 10 library entries have tooltip_quality \"curated\" and five non-empty tooltip fields; short_definition <= 300 chars; no TODO/TBD/placeholder text.",
+        "Parameter count 43, library 10, glossary >= 20 unique ids; tiers parameter lists match per-parameter mode_tier (7/16/20).",
+        "Test runs against the SERVED document (GET /api/tools/mapsynth/capabilities), not only the file; a corrupted copy (one empty field) fails.",
+        "UI test: fit form at Advanced tier exposes short_definition via accessible tooltips; MapSynth glossary terms resolve in the overlay."
+      ]
+    },
+    {
+      "id": "MS-008",
+      "title": "Harness + System 1 for mapsynth (crate-write gate, timeouts, exit mapping, diagnose)",
+      "status": "Done",
+      "assignee": "backend-builder",
+      "depends_on": [
+        "MS-003"
+      ],
+      "artifacts": [
+        "server/src/jobs/runner.ts",
+        "server/src/jobs/plan.ts",
+        "server/src/features/llm.ts",
+        "server/src/features/system1.ts"
+      ],
+      "acceptance_criteria": [
+        "fit and ab --fit rejected with 409 protected_path (details.reason \"crate_write\") unless MAPSYNTH_ALLOW_CRATE_WRITES=1; allowed previews carry the crate_write warning.",
+        "Exit mapping: 0 -> succeeded; 101 + /panicked at/ -> failed/model_error with details.error_line; other non-zero -> failed/unknown; no check_failed branch for mapsynth.",
+        "Per-command timeouts per specs/mapsynth-adapter.md section 8 (list 30s ... fit 3600s/cap 7200s); user timeout_ms may only lower.",
+        "llm/draft for mapsynth -> 422 no_script_language; llm/diagnose supports mapsynth jobs (panic-line diagnosis + inventory suggestions); llm/sessions hidden for mapsynth.",
+        "system1 suggest-params scope per specs/mapsynth-harness-system1.md section 4: locked fields rejected with reason \"locked\"; fit.engine never auto-suggested; heuristic deterministic (golden test)."
+      ]
+    },
+    {
+      "id": "MS-009",
+      "title": "MapSynth test suite (unit, integration, security boundaries, stub-binary flows)",
+      "status": "Ready",
+      "assignee": "qa-tester",
+      "depends_on": [
+        "MS-003",
+        "MS-004",
+        "MS-005",
+        "MS-006",
+        "MS-007",
+        "MS-008"
+      ],
+      "artifacts": [
+        "tests/unit/mapsynth-adapter.test.ts",
+        "tests/integration/mapsynth.test.ts",
+        "tests/security/mapsynth-boundaries.test.ts"
+      ],
+      "acceptance_criteria": [
+        "Stub-binary integration: health via list passes; unknown subcommand -> 400 and never spawned; --help anywhere -> 422; argv preview === spawned argv for one request per command.",
+        "Security: --out/refs path traversal and symlink escape -> 403; refs into either clone -> 403 protected_path; no MAPSYNTH_* in child env; crate-write gate tests (closed -> 409, open -> warning).",
+        "Refs pre-check warnings fire per the adapter matrix (missing files) and not for present files.",
+        "Capabilities count assertions run in the suite; cancel on a running stub reaches terminal cancelled.",
+        "Full suite leaves both clones with unchanged git status."
+      ]
+    },
+    {
+      "id": "EA-001",
+      "title": "External Assets placeholder page (#assets)",
+      "status": "Done",
+      "assignee": "frontend-builder",
+      "depends_on": [],
+      "artifacts": [
+        "web/src/App.tsx",
+        "specs/external-assets-placeholder.md"
+      ],
+      "acceptance_criteria": [
+        "New workspace nav entry \"External assets\" at #assets, tool-independent, static content (no new API endpoint).",
+        "Five frozen entries with exact links: https://polyhaven.com (CC0 scans, user-downloaded), https://huggingface.co/datasets/gvecchio/MatSynth (visible \"unrelated / nothing to do with each other\" disclaimer), https://github.com/xirtus/mapsynth, https://github.com/xirtus/Foreplay, local docs/reports/matsynth/index.html (browse via Files; HTML safety rules apply).",
+        "Anchors target=\"_blank\" rel=\"noopener noreferrer\"; zero outbound network requests on page load (UI test); no download automation in v1."
+      ]
     }
   ]
 }

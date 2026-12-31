@@ -563,6 +563,12 @@ export interface SecretView {
   present: boolean;
   source: 'env' | 'file' | 'none';
   updated_at?: string | null;
+  masked?: string | null;
+  label?: string;
+  unlocks?: string | null;
+  fallback?: string | null;
+  test?: 'live' | 'presence';
+  test_note?: string | null;
 }
 
 // --- Â§8.10 MCP bridge -----------------------------------------------------------------

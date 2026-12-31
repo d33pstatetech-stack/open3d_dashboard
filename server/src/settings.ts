@@ -10,6 +10,7 @@ import { ApiError } from "./http/errors.js";
 export interface PersistedSettings {
   log_level?: LogLevel;
   geomeshy?: { binary?: string; browser_env?: string };
+  mapsynth?: { binary?: string };
   features?: {
     image_fetch?: boolean;
     llm?: boolean;
@@ -54,6 +55,11 @@ export class SettingsStore {
     return typeof value === "string" && value.trim() !== "" ? value.trim() : null;
   }
 
+  get mapsynthBinary(): string | null {
+    const value = this.settings.mapsynth?.binary;
+    return typeof value === "string" && value.trim() !== "" ? value.trim() : null;
+  }
+
   feature(name: keyof NonNullable<PersistedSettings["features"]>): boolean {
     const stored = this.settings.features?.[name];
     if (typeof stored === "boolean") return stored;
@@ -66,7 +72,7 @@ export class SettingsStore {
       throw new ApiError("bad_request", "settings patch must be an object");
     }
     const input = patch as Record<string, unknown>;
-    const allowedKeys = ["log_level", "geomeshy", "features"];
+    const allowedKeys = ["log_level", "geomeshy", "mapsynth", "features"];
     const unknown = Object.keys(input).filter((key) => !allowedKeys.includes(key));
     if (unknown.length > 0) {
       throw new ApiError("bad_request", "unknown settings field", { unknown, allowed: allowedKeys });
@@ -109,6 +115,27 @@ export class SettingsStore {
         if (current.browser_env === "") current.browser_env = undefined;
       }
       next.geomeshy = current;
+    }
+
+    if ("mapsynth" in input) {
+      const mapsynth = input.mapsynth;
+      if (typeof mapsynth !== "object" || mapsynth === null || Array.isArray(mapsynth)) {
+        throw new ApiError("bad_request", "mapsynth must be an object");
+      }
+      const record = mapsynth as Record<string, unknown>;
+      const unknownMapsynth = Object.keys(record).filter((key) => !["binary"].includes(key));
+      if (unknownMapsynth.length > 0) {
+        throw new ApiError("bad_request", "unknown mapsynth settings field", { unknown: unknownMapsynth });
+      }
+      const current = { ...(next.mapsynth ?? {}) };
+      if ("binary" in record) {
+        if (record.binary !== null && typeof record.binary !== "string") {
+          throw new ApiError("validation_failed", "mapsynth.binary must be a string or null");
+        }
+        current.binary = record.binary === null ? undefined : (record.binary as string).trim();
+        if (current.binary === "") current.binary = undefined;
+      }
+      next.mapsynth = current;
     }
 
     if ("features" in input) {

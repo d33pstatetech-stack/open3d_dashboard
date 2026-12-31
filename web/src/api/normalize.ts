@@ -472,6 +472,12 @@ export function normalizeSecret(raw: unknown): SecretView {
     present: bool(bag, 'present', 'configured') ?? false,
     source: (source === 'env' || source === 'file' ? source : bool(bag, 'configured') ? 'file' : 'none') as SecretView['source'],
     updated_at: text(bag, 'updated_at', 'updatedAt') ?? null,
+    masked: text(bag, 'masked') ?? null,
+    label: text(bag, 'label') ?? undefined,
+    unlocks: text(bag, 'unlocks') ?? null,
+    fallback: text(bag, 'fallback') ?? null,
+    test: text(bag, 'test') === 'live' ? 'live' : 'presence',
+    test_note: text(bag, 'test_note') ?? null,
   };
 }
 

@@ -463,4 +463,10 @@ export const putSecret = async (name: string, value: string): Promise<SecretView
 export const deleteSecret = (name: string): Promise<unknown> =>
   apiJson(`/secrets/${encodeURIComponent(name)}`, { method: 'DELETE' });
 
+export interface SecretTestResult { name: string; ok: boolean; configured: boolean; detail: string }
+export const testSecret = async (name: string): Promise<SecretTestResult> => {
+  const raw = asRecord(await apiJson(`/secrets/${encodeURIComponent(name)}/test`, { method: 'POST' })) ?? {};
+  return { name: asText(raw.name) ?? name, ok: raw.ok === true, configured: raw.configured === true, detail: asText(raw.detail) ?? '' };
+};
+
 export type { PathRef };
