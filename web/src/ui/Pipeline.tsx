@@ -17,6 +17,11 @@ export default function Pipeline() {
   const [route, setRoute] = useState<any>(null);
   const [decisions, setDecisions] = useState<any>(null);
   const [assetType, setAssetType] = useState('character');
+  const [world, setWorld] = useState<any>(null);
+  const [worldError, setWorldError] = useState('');
+  useEffect(() => { void apiRequest('/pipeline/world/workflow')
+    .then(r => setWorld(r.data))
+    .catch(e => setWorldError(message(e))); }, []);
   useEffect(() => { void apiRequest('/pipeline/decisions/status').then(r => setDecisions(r.data)).catch(() => {}); }, []);
   const runRoute = async () => {
     try {
@@ -96,17 +101,37 @@ export default function Pipeline() {
     <Panel title="Tool router + decision layer">
       <div className="toolbar">
         <select aria-label="Asset type" value={assetType} onChange={e => setAssetType(e.target.value)}>
-          {['character','creature','prop','weapon','vehicle','building','environment','mechanical'].map(t =>
+          {['character','creature','prop','weapon','vehicle','building','environment','mechanical','world'].map(t =>
             <option key={t} value={t}>{t}</option>)}
         </select>
         <button className="btn" onClick={() => void runRoute()}>Route phases (auto)</button>
         {decisions && <span className="muted">providers: {Object.entries(decisions.configured)
           .map(([k, v]) => `${k}=${v ? 'key' : 'fallback'}`).join(' · ')}</span>}
       </div>
-      {route?.picks?.map((pick: any) => <p key={pick.phase} className="muted">
-        <strong>{pick.phase}</strong>: {pick.tool_id ?? 'none'} — {pick.why}
-        {pick.runner_up ? ` (fallback ${pick.runner_up})` : ''}</p>)}
+      {route?.picks?.map((pick: any) => <div key={pick.phase}>
+        <p className="muted">
+          <strong>{pick.phase}</strong>: {pick.tool_id ?? 'none'}{' '}
+          {pick.status && <span className="chip">{pick.status}</span>}{' '}
+          {pick.conflict && <span className="chip">{pick.conflict}</span>} — {pick.why}
+          {pick.runner_up ? ` (fallback ${pick.runner_up}${pick.runner_up_status ? `, ${pick.runner_up_status}` : ''})` : ''}</p>
+        {pick.warnings?.map((w: string) => <Notice key={w}>{w}</Notice>)}
+      </div>)}
       {route?.decision && <p className="muted">decision: {route.decision.decider} / {route.decision.outcome}</p>}
+    </Panel>
+    <Panel title="World workflow (SDF scene graph)">
+      {worldError
+        ? <Notice>World workflow failed to load: {worldError}</Notice>
+        : <p className="muted">{world?.principle ?? 'Loading world workflow…'}</p>}
+      <ol className="grid gap-2">{world?.stages?.map((stage: any) =>
+        <li key={stage.id} className="rounded-lg border border-ink-700 p-3">
+          <strong>{stage.label}</strong>{' '}
+          <span className="chip">{stage.status}</span>{' '}
+          <span className="chip">{stage.tool_id}</span>
+          {stage.conflict && <> <span className="chip">{stage.conflict}</span></>}
+          <p className="muted" style={{ marginTop: 6 }}>{stage.notes}</p>
+          <p className="muted" style={{ marginTop: 6 }}>
+            in: {stage.inputs.join(', ')} · out: {stage.outputs.join(', ')}</p>
+        </li>)}</ol>
     </Panel>
     {selected && <Panel title={selected.name}>
       <p className="muted">{selected.brief} · reference: {selected.reference ?? 'none'}</p>

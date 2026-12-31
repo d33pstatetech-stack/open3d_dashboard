@@ -36,10 +36,11 @@ import { isSecretName, llmStore, type LlmSettings } from "../features/llm.js";
 import { asRecord, asBoolean, asNumber, asString } from "../util/objects.js";
 import { PipelineService, STAGE_DEFS, type StageId } from "../pipeline/service.js";
 import { TOOL_REGISTRY, bm25Shortlist, routeJob, type JobConstraints, type Phase } from "../pipeline/registry.js";
-import { DecisionLayer, PROVIDERS, type ProviderId } from "../pipeline/decision.js";
+import { DecisionLayer, PROVIDERS, type DecisionRecord, type ProviderId } from "../pipeline/decision.js";
 import { SECRET_CATALOG, SECRET_CATALOG_NAMES, catalogEntry, maskSecret } from "../secrets-catalog.js";
 import { resolveBundle, scanSkills } from "../pipeline/skills.js";
 import { QA_QUESTIONS, opencodeAdapter, planBatch, validateManifest } from "../pipeline/manifest.js";
+import { MAX_ABS, evalSdf, generateWgsl, groundHeight, validateSdfGraph, worldWorkflowPlan, type Vec3 } from "../pipeline/world.js";
 import { AI_MODELS, AiWorkers, BLENDER_PRESETS, PolyhavenClient, REGISTRY_ENTRIES,
   actionsStatus, downloadResult, duplicateSkills, mapsynthScanName, registryExportPreview,
   runFileAction } from "../ecosystem.js";
@@ -102,7 +103,11 @@ export function createApp(deps: AppDeps): Hono<{ Variables: { requestId: string 
       throw new ApiError("bad_request", "foreign Host header", { reason: "host" });
     }
     const clen = Number(c.req.header("content-length") ?? 0);
-    const isUploadPath = c.req.path === "/api/files/upload" || c.req.path === "/api/images/upload" || c.req.path.startsWith("/api/pipeline/");
+    // world/plan is pure JSON computation, not an upload: it stays on
+    // the small json body cap even though other /api/pipeline/ paths
+    // (reference uploads) get the upload cap.
+    const isUploadPath = c.req.path === "/api/files/upload" || c.req.path === "/api/images/upload"
+      || (c.req.path.startsWith("/api/pipeline/") && c.req.path !== "/api/pipeline/world/plan");
     if (Number.isFinite(clen) && clen > (isUploadPath ? deps.env.uploadMaxBytes : deps.env.jsonMaxBytes)) {
       throw new ApiError("payload_too_large", "request body too large");
     }
@@ -1177,9 +1182,12 @@ export function createApp(deps: AppDeps): Hono<{ Variables: { requestId: string 
     // Decision layer reranks mesh_gen pick when a provider is configured;
     // otherwise BM25/rules pick stands (logged bm25-fallback).
     const mesh = picks.find((x) => x.phase === "mesh_gen");
-    let decision = null;
+    let decision: DecisionRecord | null = null;
     if (mesh?.tool_id) {
-      const options = mesh.candidates.filter((x) => x.eligible).map((x) => {
+      // Decision layer only ever sees ready tools: slot/watchlist/
+      // bypassed candidates are excluded from its options, so it can
+      // never rerank onto a tool that is not wired/runnable here.
+      const options = mesh.candidates.filter((x) => x.eligible && x.status === "ready").map((x) => {
         const tool = TOOL_REGISTRY.find((t) => t.id === x.tool_id)!;
         return { id: x.tool_id, criteria: `${tool.when_to_use}. Boundaries: ${tool.boundary_cases}` };
       });
@@ -1187,8 +1195,15 @@ export function createApp(deps: AppDeps): Hono<{ Variables: { requestId: string 
         { brief: body.brief ?? "", constraints, phase: "mesh_gen" }, options, mesh.tool_id,
         { pin: pins.mesh_gen ?? null });
       if (decision.outcome === "accept" && decision.pick && decision.pick !== mesh.tool_id) {
+        const decisionPick = decision.pick;
+        const picked = mesh.candidates.find((x) => x.tool_id === decisionPick);
         mesh.why = `decision layer (${decision.decider}) over router pick ${mesh.tool_id}`;
-        mesh.runner_up = mesh.tool_id; mesh.tool_id = decision.pick;
+        mesh.runner_up = mesh.tool_id;
+        mesh.runner_up_status = mesh.status; mesh.runner_up_conflict = mesh.conflict;
+        mesh.tool_id = decisionPick;
+        mesh.status = picked?.status ?? null; mesh.conflict = picked?.conflict ?? null;
+        if (mesh.status !== "slot")
+          mesh.warnings = mesh.warnings.filter((w) => !w.includes("is slot (cataloged, not wired"));
       }
     }
     const slug = asString(body.asset_slug);
@@ -1224,7 +1239,51 @@ export function createApp(deps: AppDeps): Hono<{ Variables: { requestId: string 
     return c.json(result.ok ? { ...result, plan: planBatch(result.manifest!) } : result,
       result.ok ? 200 : 400);
   });
-
+  // ------------------------------------------- SDF world-building
+  // Pure computation only: no outbound network, no file writes. The
+  // WGSL snippet is a generated artifact, never executed server-side.
+  app.get("/api/pipeline/world/workflow", (c) => c.json(worldWorkflowPlan()));
+  app.post("/api/pipeline/world/plan", async (c) => {
+    const body = asRecord(await c.req.json().catch(() => ({}))) ?? {};
+    const result = validateSdfGraph(body.graph);
+    if (!result.ok || !result.graph)
+      return c.json({ ok: false, errors: result.errors, errors_truncated: result.errors_truncated }, 400);
+    const graph = result.graph;
+    // Probe budget: each probe costs ~460 evaluator passes (distance +
+    // groundHeight scan/bisect) over node_count nodes, so cap both the
+    // probe count (32) and probes x node_count; truncation is flagged,
+    // never silent.
+    const MAX_PROBES = 32;
+    const MAX_PROBE_NODE_BUDGET = 8192;
+    const probesRequested = Array.isArray(body.probes) ? body.probes.length : 0;
+    const probeBudget = Math.max(1, Math.min(MAX_PROBES,
+      Math.floor(MAX_PROBE_NODE_BUDGET / Math.max(1, result.node_count))));
+    const probesRaw = Array.isArray(body.probes) ? body.probes.slice(0, probeBudget) : [];
+    const probesTruncated = probesRequested > probesRaw.length;
+    const probeResults = probesRaw.map((probe) => {
+      const valid = Array.isArray(probe) && probe.length === 3
+        && probe.every((n) => typeof n === "number" && Number.isFinite(n) && Math.abs(n) <= MAX_ABS);
+      if (!valid) return { probe, error: `probe must be [x,y,z] finite numbers with |coord| <= ${MAX_ABS}` };
+      const point = probe as Vec3;
+      const distance = evalSdf(graph, point);
+      const ground = groundHeight(graph, point[0], point[2]);
+      // Consistent shape: distance/ground_height are number|null; a
+      // non-finite evaluator result becomes null + explicit flag
+      // instead of leaking Infinity/NaN into JSON.
+      const nonFinite = !Number.isFinite(distance) || (ground !== null && !Number.isFinite(ground));
+      return { probe: point,
+        distance: Number.isFinite(distance) ? distance : null,
+        ground_height: ground !== null && Number.isFinite(ground) ? ground : null,
+        ...(nonFinite ? { distance_non_finite: true } : {}) };
+    });
+    const wgsl = generateWgsl(graph);
+    return c.json({ ok: true, node_count: result.node_count, plan: worldWorkflowPlan(),
+      probe_results: probeResults,
+      probes_requested: probesRequested, probes_evaluated: probesRaw.length,
+      probes_truncated: probesTruncated,
+      wgsl_bytes: Buffer.byteLength(wgsl, "utf8"),
+      wgsl_preview: wgsl.slice(0, 4000) });
+  });
   // ------------------------------------------------- ecosystem integrations
   const polyhaven = new PolyhavenClient();
   const aiWorkers = new AiWorkers((name) => readSecret(deps.paths.secrets, name) ?? (process.env[name]?.trim() || null));

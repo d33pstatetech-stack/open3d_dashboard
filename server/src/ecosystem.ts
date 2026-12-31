@@ -59,6 +59,46 @@ export const REGISTRY_ENTRIES = [
   { id: "rust-blender-mcp", kind: "mcp", name: "rust-blender-mcp", repo: "EL4CTEO/rust-blender-mcp",
     scope: "project-local", disabled: true, protocol: "auto", permission: "ask",
     notes: "Apache-2.0. Blender >=4.2. Typed tools, transaction rollback, --exec off safe mode, doctor check. Pick ONE Blender MCP." },
+  // ---- SDF / world-building (docs/WORLD-WORKFLOW.md, CNF-014..023) ----
+  { id: "symplect3d", kind: "skill", name: "symplect3d", repo: "tuzuminami/symplect3d",
+    scope: "project-local", disabled: true, protocol: "auto", permission: "ask",
+    notes: "MIT v0.4.0. Installed locally (~/workspace/custom-skills/symplect3d); upstream skill at skills/symplect3d (npx skills add tuzuminami/symplect3d). CPU SDF renderer+physics, Beauty/Clay QA pairs; minutes/frame, no glTF/OBJ loading (CNF-014)." },
+  { id: "shader-skills", kind: "skill", name: "shader-skills", repo: "gokayfem/shader-skills",
+    scope: "project-local", disabled: true, protocol: "auto", permission: "ask",
+    notes: "MIT. 275 GLSL functions for SDF/shader authoring. Install: npx skills add gokayfem/shader-skills." },
+  { id: "glsl-studies", kind: "skill", name: "glsl-studies", repo: "gokayfem/glsl-studies",
+    scope: "project-local", disabled: true, protocol: "auto", permission: "ask",
+    notes: "MIT corpus of ~1000 shader studies; reference material for SDF world graphs, check per-study provenance before reuse." },
+  { id: "threejs-skills", kind: "skill", name: "threejs-skills", repo: "cesartevisual/threejs-skills",
+    scope: "project-local", disabled: true, protocol: "auto", permission: "ask",
+    notes: "MIT. three.js agent skills; candidate bundle for the WGSL/TSL preview stage (CNF-020)." },
+  { id: "three-js-skills-webgpu", kind: "skill", name: "three.js-skills (WebGPU/TSL)", repo: "wolffe/three.js-skills",
+    scope: "project-local", disabled: true, protocol: "auto", permission: "ask",
+    notes: "MIT, watchlist. WebGPU/TSL only — relevant to raymarch preview, useless for WebGL2 fallback paths." },
+  { id: "webgpu-skill", kind: "skill", name: "webgpu-skill", repo: "cazala/webgpu-skill",
+    scope: "project-local", disabled: true, protocol: "auto", permission: "ask",
+    notes: "License unverified, watchlist. Do not install until license is confirmed." },
+  { id: "threejs-devtools-mcp", kind: "mcp", name: "threejs-devtools-mcp", repo: "DmitriyGolub/threejs-devtools-mcp",
+    scope: "project-local", disabled: true, protocol: "auto", permission: "ask",
+    notes: "MIT. npx threejs-devtools-mcp. Needs a live browser tab running the three.js scene." },
+  { id: "cesium-mcp", kind: "mcp", name: "cesium-mcp", repo: "gaopengbin/cesium-mcp",
+    scope: "project-local", disabled: true, protocol: "auto", permission: "ask",
+    notes: "MIT. npx -y cesium-mcp-runtime. Telemetry ON by default — set CESIUM_TELEMETRY_DISABLED=1. Cesium ion assets need an ion token (CNF-019)." },
+  { id: "shadertoy-mcp", kind: "mcp", name: "ShaderToy-MCP", repo: "wilsonchenghy/ShaderToy-MCP",
+    scope: "project-local", disabled: true, protocol: "auto", permission: "ask",
+    notes: "License unverified; needs SHADERTOY_APP_KEY; possibly stale. Watchlist until license/activity confirmed." },
+  { id: "mcp-sdf", kind: "mcp", name: "mcp-sdf", repo: "vidimus/mcp-sdf",
+    scope: "project-local", disabled: true, protocol: "auto", permission: "ask",
+    notes: "MIT. Fidget-based SDF + TPMS over MCP; deno/Docker runtime. New — candidate mesh-bake driver for world graphs." },
+  { id: "barro", kind: "mcp", name: "barro", repo: "Hekxagonal/barro",
+    scope: "project-local", disabled: true, protocol: "auto", permission: "ask",
+    notes: "License unverified. Rust SDF MCP v0.1.0, very early. Watchlist." },
+  { id: "isoform", kind: "mcp", name: "isoform", repo: "varnholt/isoform",
+    scope: "project-local", disabled: true, protocol: "auto", permission: "ask",
+    notes: "MIT per listing; verify on install. SDF modeler with MCP + CLI, glTF/STL/Shadertoy export. Also a tool-registry editor entry." },
+  { id: "openscad-mcp", kind: "mcp", name: "openscad-mcp", repo: "RobertCoop/openscad-mcp",
+    scope: "project-local", disabled: true, protocol: "auto", permission: "ask",
+    notes: "MIT. uvx openscad-mcp; needs a local OpenSCAD install. CSG cousin of the SDF workflow, exact-dimension parts." },
 ] as const;
 
 export const BLENDER_PRESETS = [
@@ -68,6 +108,9 @@ export const BLENDER_PRESETS = [
   { id: "infinigen", name: "Infinigen 2.0 (indoor/material preview)", repo: "princeton-vl/infinigen", disabled: true,
     notes: "uv-based indoor/material preview. CPU/RAM warning: 10-30GB RAM typical, long-tail compute. BSD-3-Clause.",
     conflict: "CNF-005" },
+  { id: "chisel", name: "Chisel (SDF modelling + dual-contouring bake)", repo: "chisel.ezelar.com", disabled: true,
+    notes: "Paid GPL add-on ($35/$60/$160 tiers, v6.0 Nov 2026): exact SDF shapes, mesh->SDF, GPU ray-marched viewport, dual-contouring meshing. Blender 4.5-5.2. Dec 2026 GPL source-availability dispute unresolved — resolve before buying (CNF-018).",
+    conflict: "CNF-018" },
 ] as const;
 
 export const SPLAT_EXTS = [".ply", ".spz", ".splat", ".ksplat", ".sog", ".rad"] as const;
@@ -122,6 +165,8 @@ export async function actionsStatus(projectRoot: string): Promise<ActionStatus[]
   const pyOk = py ? await executable(py) : false;
   const filDir = process.env.FILAMENT_BIN_DIR?.trim() || null;
   const cmgen = filDir ? (await executable(path.join(filDir, "cmgen")) ? path.join(filDir, "cmgen") : null) : await onPath("cmgen");
+  const sympBin = process.env.SYMPLECT3D_BIN?.trim() || null;
+  const symp = sympBin ? (await executable(sympBin) ? sympBin : null) : await onPath("symplect3d");
   const m2mRaw = process.env.MESH2MOTION_URL?.trim() || null;
   let m2m: string | null = null;
   if (m2mRaw) { try { const u = new URL(m2mRaw); if (u.protocol === "http:" || u.protocol === "https:") m2m = u.toString(); } catch { m2m = null; } }
@@ -137,6 +182,15 @@ export async function actionsStatus(projectRoot: string): Promise<ActionStatus[]
     { id: "mesh2motion", configured: Boolean(m2m), conflict: m2m ? null : "CNF-008",
       detail: m2m ? "Mesh2Motion URL configured" : "Not configured / Bypassed (see CONFLICTS.md#CNF-008)",
       setup: "Run Mesh2Motion sidecar (docker compose up -d -> :3000, or npm run dev on a free port) and set MESH2MOTION_URL. GLB/GLTF only." },
+    // symplect3d is status-only: scenes are authored as Rust examples, so
+    // there is no generic file-in/file-out contract to execute yet
+    // (CNF-014). Like Filament above, configured stays false even when
+    // the binary is detected — detection is reported in detail only,
+    // and runFileAction refuses it explicitly.
+    { id: "symplect3d", configured: false, conflict: "CNF-014",
+      detail: symp ? "symplect3d binary detected but Bypassed (see CONFLICTS.md#CNF-014): status-only, scene authoring is Rust examples, no file action wired"
+        : "Not configured / Bypassed (see CONFLICTS.md#CNF-014)",
+      setup: "cargo build --release from github.com/tuzuminami/symplect3d v0.4.0, then set SYMPLECT3D_BIN to the binary (or put symplect3d on PATH). CPU render: minutes/frame." },
   ];
 }
 
@@ -164,6 +218,10 @@ export async function runFileAction(deps: { roots: RootsStore; protectedSet: Pro
   const rel = body.rel ?? "";
   const status = (await actionsStatus(deps.projectRoot)).find((s) => s.id === action);
   if (!status) throw new ApiError("validation_failed", `unknown action ${action}`);
+  if (action === "symplect3d")
+    throw new ApiError("tool_unavailable",
+      "symplect3d is status-only (see CONFLICTS.md#CNF-014): scenes are Rust examples, no generic file-in/file-out contract yet",
+      { conflict: "CNF-014", setup: status.setup });
   if (action === "mesh2motion") {
     if (!mesh2motionSupported(rel))
       throw new ApiError("validation_failed", "Mesh2Motion supports GLB/GLTF only (CNF-008)", { rel });

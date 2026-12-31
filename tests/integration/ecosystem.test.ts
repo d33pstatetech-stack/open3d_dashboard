@@ -9,11 +9,13 @@ describe("ecosystem routes", () => {
     fx = await appFixture();
     const reg = await (await fx.app.request("/api/ecosystem/registry")).json() as { items: Array<{ id: string; disabled: boolean }> };
     expect(reg.items.map(i => i.id)).toContain("rust-blender-mcp");
+    expect(reg.items.map(i => i.id)).toContain("symplect3d");
     expect(reg.items.every(i => i.disabled)).toBe(true);
     const presets = await (await fx.app.request("/api/ecosystem/blender/presets")).json() as { items: Array<{ id: string }> };
-    expect(presets.items.map(i => i.id)).toEqual(["blosm", "infinigen"]);
+    expect(presets.items.map(i => i.id)).toEqual(["blosm", "infinigen", "chisel"]);
     const actions = await (await fx.app.request("/api/ecosystem/actions/status")).json() as { items: Array<{ id: string; detail: string }> };
-    expect(actions.items).toHaveLength(3);
+    expect(actions.items).toHaveLength(4);
+    expect(actions.items.map(i => i.id)).toContain("symplect3d");
     const models = await (await fx.app.request("/api/ecosystem/ai-workers/models")).json() as { items: Array<{ license_warning: string }> };
     expect(models.items).toHaveLength(6);
     expect(models.items[0]?.license_warning).toContain("CC BY-NC");

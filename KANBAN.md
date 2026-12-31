@@ -1344,3 +1344,22 @@ FIX-012 Mesh2Motion validation; FIX-013 Blender detection; FIX-014 subprocess
 hygiene; FIX-015 restore External Assets links; FIX-016 drawer gating;
 FIX-017 worker API label; FIX-018 license badges. Status: implemented,
 awaiting re-review (reviews/ecosystem-review-02.md).
+
+## SDF / world-building (feat/ecosystem-integrations, 2026-12-31)
+
+WORLD-001 router/catalog: `world` phase + asset type, tool status
+(ready/slot/watchlist/bypassed) with hard-filter, sdf-world/symplect3d/
+mote/pocket-factory/magicacsg/chisel/libfive-fidget/three-blocks-sdf/
+cesium-3dtiles/shadertoy-iq/isoform/womp/unbound-loop/substance-modeler
+entries (Done; Deferred / Needs Review: CNF-014..023).
+WORLD-002 core: server/src/pipeline/world.ts — SDF scene-graph
+validator, TS evaluator + groundHeight, WGSL codegen, workflow plan;
+GET /api/pipeline/world/workflow + POST /api/pipeline/world/plan;
+Pipeline page world panel (Done; preview browser verification
+Deferred / Needs Review, CNF-020).
+WORLD-003 registry: symplect3d/shader/three.js skills + three.js/Cesium/
+ShaderToy/SDF/Isoform/OpenSCAD MCP entries (all disabled), Chisel
+Blender preset, symplect3d Actions detection status-only (Done;
+installs/enablement Deferred / Needs Review, CNF-014/018/019).
+Docs: docs/WORLD-WORKFLOW.md. Excluded forever list unchanged
+(OpenMoonRay, Babylon.js, dream-textures, paywalled Poly Haven ZIP).

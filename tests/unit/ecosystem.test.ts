@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  AI_MODELS, AiWorkers, assertSecretHostBinding, resultUrls, PolyhavenClient, assertPolyhavenUrl, driverPayload,
+  AI_MODELS, AiWorkers, BLENDER_PRESETS, REGISTRY_ENTRIES, actionsStatus, assertSecretHostBinding, resultUrls,
+  PolyhavenClient, assertPolyhavenUrl, driverPayload,
   filamentArgv, mapsynthScanName, mesh2motionSupported, pymeshlab2Argv,
-  registryExportPreview, siblingOutput, validateEndpointUrl, validateRepairParams,
+  registryExportPreview, runFileAction, siblingOutput, validateEndpointUrl, validateRepairParams,
 } from "../../server/src/ecosystem.js";
 import { kindOf } from "../../server/src/features/files.js";
 
@@ -102,5 +103,72 @@ describe("ai workers", () => {
     expect(Object.keys(doc.mcp.servers)).toHaveLength(1); // pick-one Blender MCP
     expect(Array.isArray(doc.permissions)).toBe(true);
     expect(() => registryExportPreview({ protocol: "bogus" })).toThrow();
+  });
+});
+
+describe("SDF/world ecosystem entries", () => {
+  it("registry has symplect3d skill + shader/cesium/sdf MCPs, all disabled", () => {
+    const ids = REGISTRY_ENTRIES.map(e => e.id);
+    for (const id of ["symplect3d", "shader-skills", "glsl-studies", "threejs-skills",
+      "threejs-devtools-mcp", "cesium-mcp", "shadertoy-mcp", "mcp-sdf", "barro", "isoform", "openscad-mcp"])
+      expect(ids).toContain(id);
+    for (const e of REGISTRY_ENTRIES) {
+      expect(e.disabled).toBe(true);
+      expect(["skill", "mcp"]).toContain(e.kind);
+    }
+    expect(REGISTRY_ENTRIES.find(e => e.id === "symplect3d")?.notes).toContain("tuzuminami/symplect3d");
+    expect(REGISTRY_ENTRIES.find(e => e.id === "cesium-mcp")?.notes).toContain("CESIUM_TELEMETRY_DISABLED=1");
+    // Deprecated CesiumGS/cesium-ai-integrations deliberately omitted (CNF-019).
+    expect(ids).not.toContain("cesium-ai-integrations");
+  });
+  it("chisel blender preset disabled with conflict ref", () => {
+    const chisel = BLENDER_PRESETS.find(p => p.id === "chisel");
+    expect(chisel?.disabled).toBe(true);
+    expect(chisel?.conflict).toBe("CNF-018");
+    expect(chisel?.notes).toContain("GPL");
+  });
+  it("symplect3d action status bypassed without env/PATH binary", async () => {
+    const savedBin = process.env.SYMPLECT3D_BIN;
+    const savedPath = process.env.PATH;
+    delete process.env.SYMPLECT3D_BIN;
+    process.env.PATH = "/nonexistent";
+    try {
+      const statuses = await actionsStatus(process.cwd());
+      const symp = statuses.find(s => s.id === "symplect3d");
+      expect(symp?.configured).toBe(false);
+      expect(symp?.conflict).toBe("CNF-014");
+      expect(symp?.setup).toContain("SYMPLECT3D_BIN");
+      // Existing actions intact.
+      expect(statuses.map(s => s.id)).toEqual(["repair", "filament", "mesh2motion", "symplect3d"]);
+    } finally {
+      if (savedBin !== undefined) process.env.SYMPLECT3D_BIN = savedBin;
+      process.env.PATH = savedPath;
+    }
+  });
+});
+
+describe("symplect3d detected-but-refused (review fix)", () => {
+  it("configured stays false with binary detected; runFileAction refuses", async () => {
+    const savedBin = process.env.SYMPLECT3D_BIN;
+    process.env.SYMPLECT3D_BIN = process.execPath; // a real executable
+    try {
+      const symp = (await actionsStatus(process.cwd())).find(s => s.id === "symplect3d");
+      expect(symp?.configured).toBe(false);
+      expect(symp?.conflict).toBe("CNF-014");
+      expect(symp?.detail).toContain("binary detected");
+      await expect(runFileAction(
+        { roots: { require: () => ({}) } as any, protectedSet: { canonical: [] }, projectRoot: process.cwd() },
+        { action: "symplect3d", root_id: "x", rel: "scene.glb" },
+      )).rejects.toThrow(/status-only/);
+    } finally {
+      if (savedBin !== undefined) process.env.SYMPLECT3D_BIN = savedBin;
+      else delete process.env.SYMPLECT3D_BIN;
+    }
+  });
+  it("registry entry ids are unique", () => {
+    const ids = REGISTRY_ENTRIES.map(e => e.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    const presetIds = BLENDER_PRESETS.map(p => p.id);
+    expect(new Set(presetIds).size).toBe(presetIds.length);
   });
 });

@@ -37,6 +37,14 @@ Also kept: MatSynth dataset (HuggingFace) reference link with the
 "unrelated to MapSynth" disclaimer — never fetched, never presented as a
 MapSynth feature.
 
+## SDF / world-building additions
+
+symplect3d, mote, Pocket Factory (watchlist), MagicaCSG, Chisel,
+libfive/Fidget, three-blocks SDF, Cesium 3D Tiles, Shadertoy/Inigo
+Quilez, Isoform, Womp, Unbound Loop, Substance 3D Modeler, plus
+shader/three.js/Cesium/SDF skills & MCP entries: see
+[WORLD-WORKFLOW.md](WORLD-WORKFLOW.md) and CONFLICTS.md CNF-014..023.
+
 ## Intentionally Excluded
 
 Do not install or re-add without Jerry's explicit word:

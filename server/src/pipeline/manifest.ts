@@ -20,7 +20,7 @@ export interface Manifest {
   game: string; engine_target: EngineTarget; style?: string;
   quality_target?: QualityTarget; spend_cap_usd: number; assets: ManifestAsset[];
 }
-const ASSET_TYPES = ["character","creature","prop","weapon","vehicle","building","environment","mechanical"];
+const ASSET_TYPES = ["character","creature","prop","weapon","vehicle","building","environment","mechanical","world"];
 
 export function validateManifest(m: unknown): { ok: boolean; errors: string[]; manifest?: Manifest } {
   const errors: string[] = [];
@@ -64,6 +64,8 @@ export interface BatchPlan {
   failure_policy: string;
 }
 export function phasesFor(a: ManifestAsset): Phase[] {
+  // World assets are SDF scene graphs: author -> dress -> QA pair -> bake/export.
+  if (a.asset_type === "world") return ["world", "texture", "qa", "export"];
   const phases: Phase[] = ["mesh_gen", "cleanup"];
   if (a.needs?.materials || a.asset_type === "environment" || a.asset_type === "building") phases.push("texture");
   if (a.needs?.rig) phases.push("rig");

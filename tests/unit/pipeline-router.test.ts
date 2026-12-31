@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { bm25Shortlist, routeJob, routePhase } from "../../server/src/pipeline/registry.js";
+import { TOOL_REGISTRY, bm25Shortlist, routeJob, routePhase } from "../../server/src/pipeline/registry.js";
 import { DecisionLayer } from "../../server/src/pipeline/decision.js";
-import { planBatch, validateManifest } from "../../server/src/pipeline/manifest.js";
+import { phasesFor, planBatch, validateManifest } from "../../server/src/pipeline/manifest.js";
 import { parseFrontmatter, resolveBundle } from "../../server/src/pipeline/skills.js";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -83,5 +83,83 @@ describe("skill bundles", () => {
     expect(bundle.skills.map(s => s.id)).toContain("phase-uv-material");
     expect(bundle.skills.map(s => s.id)).toContain("domain-environment");
     expect(bundle.skills[0].hash).toHaveLength(12);
+  });
+});
+
+describe("world routing (SDF)", () => {
+  it("world asset routes world->sdf-world, texture->mapsynth, qa->symplect3d", () => {
+    const picks = routeJob({ asset_type: "world", interaction: "gates" });
+    expect(picks.map(p => p.phase)).toEqual(["world", "texture", "qa", "export"]);
+    expect(picks.find(p => p.phase === "world")?.tool_id).toBe("sdf-world");
+    expect(picks.find(p => p.phase === "texture")?.tool_id).toBe("mapsynth");
+    expect(picks.find(p => p.phase === "qa")?.tool_id).toBe("symplect3d");
+    expect(routePhase("mesh_gen", { asset_type: "world", interaction: "gates" }).tool_id).toBe("sdf-world");
+    expect(routePhase("cleanup", { asset_type: "world", interaction: "gates" }).tool_id).toBe("libfive-fidget");
+    // Environment QA returns to a ready tool (symplect3d boost is world-only).
+    const envQa = routePhase("qa", { asset_type: "environment", interaction: "gates" });
+    expect(["threejs", "gltf-transform"]).toContain(envQa.tool_id);
+    expect(envQa.status).toBe("ready");
+  });
+  it("watchlist/bypassed never eligible; pin honored with warning", () => {
+    const world = routePhase("world", { asset_type: "world", interaction: "hands_on" });
+    const pocket = world.candidates.find(c => c.tool_id === "pocket-factory");
+    expect(pocket?.eligible).toBe(false);
+    expect(pocket?.reason).toContain("watchlist");
+    expect(world.tool_id).not.toBe("pocket-factory");
+    const mesh = routePhase("mesh_gen", { asset_type: "world", interaction: "hands_on" });
+    expect(mesh.candidates.find(c => c.tool_id === "magicacsg")?.eligible).toBe(false);
+    expect(mesh.candidates.find(c => c.tool_id === "substance-modeler")?.eligible).toBe(false);
+    const pinned = routePhase("world", { asset_type: "world", interaction: "gates" }, "pocket-factory");
+    expect(pinned.tool_id).toBe("pocket-factory");
+    expect(pinned.warnings.join(" ")).toContain("watchlist");
+  });
+  it("manifest world asset phases + validation", () => {
+    const v = validateManifest({ game: "trench", engine_target: "threejs", spend_cap_usd: 5,
+      assets: [{ slug: "battlefield", asset_type: "world", brief: { subject: "endless trench" } }] });
+    expect(v.ok).toBe(true);
+    expect(phasesFor(v.manifest!.assets[0])).toEqual(["world", "texture", "qa", "export"]);
+  });
+});
+
+describe("slot honesty + paid filter (review fixes)", () => {
+  it("world qa picks symplect3d as slot with warning + runner-up status", () => {
+    const pick = routePhase("qa", { asset_type: "world", interaction: "gates" });
+    expect(pick.tool_id).toBe("symplect3d");
+    expect(pick.status).toBe("slot");
+    expect(pick.conflict).toBe("CNF-014");
+    expect(pick.warnings.join(" ")).toContain("is slot");
+    expect(pick.runner_up).not.toBeNull();
+    expect(pick.runner_up_status).toBe("ready");
+    const cand = pick.candidates.find(c => c.tool_id === "symplect3d");
+    expect(cand?.status).toBe("slot"); expect(cand?.conflict).toBe("CNF-014");
+  });
+  it("hero concept building/environment returns to GeoMeshy (sdf-world has no concept phase)", () => {
+    for (const asset_type of ["building", "environment"] as const) {
+      const pick = routePhase("concept", { asset_type, quality_target: "hero", interaction: "gates" });
+      expect(pick.tool_id).toBe("geomeshy");
+      expect(pick.status).toBe("ready");
+      expect(pick.candidates.map(c => c.tool_id)).not.toContain("sdf-world");
+    }
+  });
+  it("paid tools hard-filtered under spend_cap_usd 0", () => {
+    const free = routePhase("mesh_gen", { asset_type: "world", interaction: "hands_on", spend_cap_usd: 0 });
+    for (const id of ["chisel", "womp", "unbound-loop", "magicacsg", "substance-modeler"]) {
+      const cand = free.candidates.find(c => c.tool_id === id);
+      expect(cand?.paid, id).toBe(true);
+      expect(cand?.eligible, id).toBe(false);
+      expect(cand?.reason, id).toContain("paid");
+    }
+    expect(free.tool_id).toBe("sdf-world");
+    const uncapped = routePhase("mesh_gen", { asset_type: "world", interaction: "hands_on" });
+    expect(uncapped.candidates.find(c => c.tool_id === "chisel")?.eligible).toBe(true);
+  });
+  it("slot tools carry conflict refs; registry ids unique; bm25 carries status", () => {
+    for (const id of ["libfive-fidget", "isoform", "womp", "unbound-loop", "shadertoy-iq"])
+      expect(TOOL_REGISTRY.find(t => t.id === id)?.conflict, id).toMatch(/^CNF-\d+$/);
+    const ids = TOOL_REGISTRY.map(t => t.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    const short = bm25Shortlist("sdf world raymarch");
+    for (const entry of short) expect(entry.status).toBeDefined();
+    expect(short.find(e => e.tool_id === "sdf-world")?.status).toBe("ready");
   });
 });

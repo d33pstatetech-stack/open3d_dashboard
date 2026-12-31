@@ -12,6 +12,10 @@ import { numericImpact } from './ecosystem-glossary';
 
 const ext = (rel: string) => rel.split('.').at(-1)?.toLowerCase() ?? '';
 
+/** Actual Blender MCPs only — every other MCP registry entry renders
+ * under its own heading, never as a Blender option. */
+const BLENDER_MCP_IDS = ['mcp-for-blender', 'rust-blender-mcp'];
+
 // ------------------------------------------------------------ Actions drawer
 export function ActionsDrawer({ selected }: { selected: PathRef }) {
   const load = useCallback(() => ecoActionsStatus(), []);
@@ -190,11 +194,17 @@ export function Blender() {
       {presets?.map(p => <article key={p.id} className="rounded-md border border-ink-700 p-3">
         <h3 className="font-semibold">{p.name} <span className="chip">disabled</span> <span className="chip">{p.conflict}</span></h3>
         <p>{p.notes}</p>
-        <a className="underline" href={`https://github.com/${p.repo}`} target="_blank" rel="noopener noreferrer">{p.repo}</a>
+        <a className="underline" href={p.repo.includes('/') ? `https://github.com/${p.repo}` : `https://${p.repo}`}
+          target="_blank" rel="noopener noreferrer">{p.repo}</a>
       </article>)}
     </Panel>
     <Panel title="Blender MCP options (pick one)">
-      {registry?.items.filter(i => i.kind === 'mcp').map(i => <article key={i.id} className="rounded-md border border-ink-700 p-3">
+      {registry?.items.filter(i => i.kind === 'mcp' && BLENDER_MCP_IDS.includes(i.id)).map(i => <article key={i.id} className="rounded-md border border-ink-700 p-3">
+        <h3 className="font-semibold">{i.name} <span className="chip">disabled by default</span></h3>
+        <p>{i.notes}</p></article>)}
+    </Panel>
+    <Panel title="Other MCP options (SDF/world & tools, not Blender)">
+      {registry?.items.filter(i => i.kind === 'mcp' && !BLENDER_MCP_IDS.includes(i.id)).map(i => <article key={i.id} className="rounded-md border border-ink-700 p-3">
         <h3 className="font-semibold">{i.name} <span className="chip">disabled by default</span></h3>
         <p>{i.notes}</p></article>)}
     </Panel>

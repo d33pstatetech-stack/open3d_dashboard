@@ -47,7 +47,7 @@ export function scanSkills(projectRoot: string): SkillEntry[] {
 }
 
 const PHASE_SKILL: Partial<Record<Phase, string>> = {
-  concept: "phase-reference-image", mesh_gen: "phase-mesh-gen", cleanup: "phase-cleanup",
+  concept: "phase-reference-image", world: "phase-world-sdf", mesh_gen: "phase-mesh-gen", cleanup: "phase-cleanup",
   texture: "phase-uv-material", rig: "phase-rig-unirig", animate: "phase-animate-retarget",
   props: "phase-props-sockets", qa: "phase-qa-contact-sheet", export: "phase-engine-export",
 };

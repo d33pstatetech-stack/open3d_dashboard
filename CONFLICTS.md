@@ -198,6 +198,171 @@ force-upgraded or silently hacked. Dates: 2026-12-31. Branch:
   (3) accept.
 - Re-enable checklist: [ ] desktop suite 100%.
 
+## CNF-014 — symplect3d: binary not built on desktop; CPU minutes/frame; no file contract
+- Wave/ticket: SDF/world (WORLD-001). Component: QA/export tool + Actions status.
+- Requested vs actual: symplect3d v0.4.0 (MIT, Rust) proven on the VM
+  (rock_pool 84-169s/frame @960x540; deterministic Beauty/Clay QA pairs,
+  layered cloth, shore whitewater, impact bake/replay; agent skill
+  installed locally). Not built on Jerry's desktop; scenes are authored
+  as Rust examples — no glTF/OBJ/texture loading, no generic
+  file-in/file-out contract. wgpu accelerates particles/noise only;
+  pictures are CPU-drawn, so it is not a realtime world renderer.
+- Risk if forced: wiring a fake file action around a scene format that
+  does not exist; QA stage silently taking minutes/frame unbudgeted.
+- Bypass: router slot (qa/export), registry skill entry disabled,
+  Actions detection only (SYMPLECT3D_BIN or PATH) with explicit
+  status-only refusal in runFileAction. `configured` stays false even
+  when the binary is detected (Filament pattern; detection is reported
+  in detail only). Nothing executed.
+- Reconciliation: (1) cargo build v0.4.0 on desktop, set SYMPLECT3D_BIN,
+  time one QA pair (recommended); (2) define a graph->Rust-scene
+  codegen contract, then wire execution; (3) keep status-only.
+- Re-enable checklist: [ ] binary built + version recorded
+  [ ] SYMPLECT3D_BIN set [ ] one Beauty/Clay pair timed.
+
+## CNF-015 — Pocket Factory closed/unreleased
+- Wave/ticket: SDF/world (WORLD-001). Component: world tool catalog.
+- Requested vs actual: Pocket Factory (@ty_kra_lab) SDF modeller/engine
+  with single-HTML demos; closed/unreleased as far as public sources
+  show. Claims (415KB procedural Miami, parametric human, GI
+  re-converging in 2-3s) unverified.
+- Risk if forced: depending on a product that cannot be installed.
+- Bypass: watchlist tool entry; router hard-filters watchlist with an
+  explicit reason (pin honored with warning). Build on the technique.
+- Reconciliation: (1) revisit if it ships with a license (recommended);
+  (2) drop the entry.
+- Re-enable checklist: [ ] public release [ ] license recorded.
+
+## CNF-016 — mote: browser/GPU/VRAM floor, feature-incomplete
+- Wave/ticket: SDF/world (WORLD-002). Component: splat-bake stage.
+- Requested vs actual: mote (3merillon/mote, MIT) density-field ->
+  Gaussian splat planet needs desktop Chrome/Edge 157+, ~4.18GB VRAM
+  (median 6.79ms GPU frame @1080p on RTX 3080 upstream). Houses, trees,
+  water, digging, characters explicitly not built. VM has no GPU/browser
+  verification path.
+- Risk if forced: claiming planet-scale splat bake works on the A770
+  from upstream numbers on different hardware.
+- Bypass: slot tool + slot workflow stage. No heightfield bake or
+  endpoint exists; groundHeight per-point probes are the honest subset.
+- Reconciliation: (1) Jerry opens mote on desktop Chrome/Edge, records
+  VRAM/fps on A770 (recommended); (2) skip mote, bake splats via Spark
+  formats only.
+- Re-enable checklist: [ ] mote runs on A770 [ ] brick export path checked.
+
+## CNF-017 — Windows-only / paid-export SDF editors (MagicaCSG, Substance)
+- Wave/ticket: SDF/world (WORLD-001). Component: mesh_gen editor catalog.
+- Requested vs actual: MagicaCSG is Win64-only (OpenGL 4.6, Beta 0.7.6);
+  the free Demo is noncommercial-personal with NO mesh export — export
+  is Patreon Beta (old 0.0.1 PLY export is gone). Substance 3D Modeler
+  is proprietary Adobe, Windows-only. Dashboard/VM is Linux; desktop OS
+  for these editors is not the pipeline host.
+- Risk if forced: router picks an editor that cannot export or cannot run.
+- Bypass: both cataloged as bypassed; router hard-filters them with the
+  reason. Womp/Unbound Loop cover browser-editor slots instead.
+- Reconciliation: (1) buy MagicaCSG Beta only if hands-on Windows
+  sculpting is wanted (recommended: skip); (2) drop entries.
+- Re-enable checklist: [ ] export license/terms recorded [ ] GLB/PLY
+  round-trip checked.
+
+## CNF-018 — Chisel paid + GPL dispute; Blender absent
+- Wave/ticket: SDF/world (WORLD-002). Component: mesh bake / Blender preset.
+- Requested vs actual: Chisel (Blender SDF add-on) is GPL but paid
+  ($35/$60/$160 tiers, v6.0 Nov 2026, Blender 4.5-5.2, dual-contouring
+  meshing, mesh->SDF); a Dec 2026 GPL source-availability dispute is
+  unresolved. Blender is absent on the VM (CNF-005) and the desktop
+  version is unrecorded.
+- Risk if forced: paying into a license dispute; presets failing on the
+  actual Blender version.
+- Bypass: slot tool + disabled Blender preset with this reference;
+  libfive/Fidget (MPL) is the free bake path in the router.
+- Reconciliation: (1) record desktop Blender version, wait for dispute
+  resolution, then decide purchase (recommended); (2) libfive-only bake.
+- Re-enable checklist: [ ] Blender version recorded [ ] dispute resolved
+  [ ] dual-contouring bake smoke to glTF.
+
+## CNF-019 — Cesium 3D Tiles: ion keys, unratified 2.0, dead MCP omitted
+- Wave/ticket: SDF/world (WORLD-003). Component: export stage.
+- Requested vs actual: Cesium 3D Tiles Gaussian splat LOD shipped
+  2026-04-27 (glTF KHR_gaussian_splatting/SPZ); 3D Tiles 2.0 is not yet
+  OGC-ratified. Cesium ion assets need an account/token (none
+  configured, no sign-ups in this work). CesiumGS/cesium-ai-integrations
+  is deprecated upstream — deliberately omitted from the registry;
+  gaopengbin/cesium-mcp is cataloged instead (telemetry ON by default,
+  CESIUM_TELEMETRY_DISABLED=1 required).
+- Risk if forced: export stage depending on an unratified spec + a
+  token nobody approved; telemetry phoning home by default.
+- Bypass: slot tool + slot export stage; no ion calls, no keys.
+- Reconciliation: (1) Jerry decides on ion account (recommended only if
+  geospatial streaming is a real target); (2) three.js/OpenGame export
+  only.
+- Re-enable checklist: [ ] ion decision recorded [ ] telemetry disabled
+  [ ] tileset round-trip checked.
+
+## CNF-020 — WGSL preview generated, not browser-verified on VM
+- Wave/ticket: SDF/world (WORLD-002). Component: preview stage.
+- Requested vs actual: generateWgsl() emits a raymarch snippet from the
+  validated graph and is unit-tested as a string (primitives/ops
+  inlined, no injection surface). The VM cannot compile/run it in a
+  browser; three.js TSL wiring (WGSL on WebGPU, GLSL fallback) is not
+  done. UI panel is likewise not visually verified here.
+- Risk if forced: claiming a working realtime preview from string tests.
+- Bypass: preview stage is a slot with this reference; evaluator +
+  codegen are the ready, tested subset.
+- Reconciliation: (1) desktop checklist in docs/WORLD-WORKFLOW.md —
+  compile in Chrome/Edge WebGPU + TSL fallback, screenshot, fps
+  (recommended); (2) accept string-only evidence.
+- Re-enable checklist: [ ] WGSL compiles in browser [ ] colonnade
+  screenshot matches evaluator probes [ ] fps recorded on A770.
+
+## CNF-021 — three-blocks license: PolyForm Noncommercial, core unverified
+- Wave/ticket: SDF/world (WORLD-002). Component: runtime SDF preview.
+- Requested vs actual: three-blocks SDF raymarching (mesh->sampled SDF,
+  splat->solid, TSL WGSL/GLSL) npm packages found are PolyForm
+  Noncommercial 1.0.0; core license unverified. It is NOT MIT and must
+  not be presented as such. WebGPU/TSL-first; static SDF generation
+  needs three-mesh-bvh.
+- Risk if forced: noncommercial code landing in a commercial-bound
+  pipeline under a wrong license assumption.
+- Bypass: slot tool with license warning in the declaration; workflow
+  prefers the dashboard's own generated WGSL/TSL snippet.
+- Reconciliation: (1) verify core license upstream before any install
+  (recommended); (2) own-snippet preview only.
+- Re-enable checklist: [ ] license text recorded [ ] commercial-use
+  decision made.
+
+## CNF-022 — Brief skill bundle not installed in .agents/skills
+- Wave/ticket: SDF/world (WORLD-002, review fix). Component: brief stage.
+- Requested vs actual: brief stage claimed ready with skill bundle
+  phase-world-sdf / domain-world / symplect3d / shader-skills, but none
+  of the four is installed in .agents/skills (symplect3d exists only as
+  a local custom skill; shader-skills is a disabled registry entry).
+- Risk if forced: agent authoring presented as wired when the bundle
+  resolve would report every skill missing.
+- Bypass: brief stage is a slot with this reference. Separately ready:
+  graph validator + evaluator + WGSL codegen (collision stage,
+  POST /api/pipeline/world/plan).
+- Reconciliation: (1) author/install the four skills project-local
+  (recommended); (2) drop the bundle claim, hand-author graphs.
+- Re-enable checklist: [ ] four skills present in .agents/skills
+  [ ] bundle resolve reports no missing [ ] one brief -> graph run.
+
+## CNF-023 — Cataloged SDF editors/kernels not installed or wired
+- Wave/ticket: SDF/world (WORLD-001/002, review fix). Component:
+  libfive-fidget, isoform, womp, unbound-loop, shadertoy-iq.
+- Requested vs actual: all five are catalog entries only — libfive/
+  Fidget (MPL) and Isoform (MIT per listing) not installed; Womp and
+  Unbound Loop are paid SaaS (paid: true, hard-filtered at
+  spend_cap_usd 0); Shadertoy/IQ is reference material, not a tool.
+  Bake-mesh stage tool is libfive-fidget, so its conflict is this one
+  (Chisel, the paid alternative, keeps CNF-018).
+- Risk if forced: router/UI implying a mesh bake or editor is runnable.
+- Bypass: slot status + slot-pick warning everywhere; nothing executed,
+  no accounts, no installs in this work.
+- Reconciliation: (1) install libfive/Fidget or Isoform and smoke a
+  dual-contouring bake (recommended); (2) keep catalog-only.
+- Re-enable checklist: [ ] tool installed + license recorded
+  [ ] bake smoke to glTF [ ] status flipped to ready.
+
 ## Intentionally Excluded (never install)
 OpenMoonRay/openmoonray, BabylonJS/Babylon.js, carson-katri/dream-textures,
 paywalled Poly-Haven/polyhavenassets Blender ZIP. See
