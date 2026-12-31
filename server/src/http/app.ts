@@ -35,6 +35,10 @@ import { DEFAULT_SYSTEM1_CONFIG, heuristicDecision, providerFor, suggestParams, 
 import { isSecretName, llmStore, type LlmSettings } from "../features/llm.js";
 import { asRecord, asBoolean, asNumber, asString } from "../util/objects.js";
 import { PipelineService, STAGE_DEFS, type StageId } from "../pipeline/service.js";
+import { TOOL_REGISTRY, bm25Shortlist, routeJob, type JobConstraints, type Phase } from "../pipeline/registry.js";
+import { DecisionLayer } from "../pipeline/decision.js";
+import { resolveBundle, scanSkills } from "../pipeline/skills.js";
+import { QA_QUESTIONS, opencodeAdapter, planBatch, validateManifest } from "../pipeline/manifest.js";
 
 export interface AppDeps {
   env: ServerEnv;
@@ -1098,6 +1102,8 @@ export function createApp(deps: AppDeps): Hono<{ Variables: { requestId: string 
     const result = await pipeline.runStage(c.req.param("slug"), c.req.param("stageId") as StageId, {
       confirmSpend: asBoolean(body?.confirm_spend) ?? false,
       seed: asNumber(body?.seed) ?? undefined,
+      preset: asString(body?.preset) ?? undefined,
+      engineTarget: asString(body?.engine_target) ?? undefined,
     });
     return c.json(result, 201);
   });
@@ -1110,6 +1116,67 @@ export function createApp(deps: AppDeps): Hono<{ Variables: { requestId: string 
     const type = full.endsWith(".glb") ? "model/gltf-binary" : full.endsWith(".png") ? "image/png"
       : full.endsWith(".jpg") || full.endsWith(".jpeg") ? "image/jpeg" : "application/octet-stream";
     return c.body(await readFile(full) as unknown as ArrayBuffer, 200, { "content-type": type });
+  });
+
+  // ------------------------------------------- router / decisions / skills
+  const decisions = new DecisionLayer({ secretsDir: deps.paths.secrets, dataRoot: deps.paths.root });
+  app.get("/api/pipeline/tools", (c) => c.json({ items: TOOL_REGISTRY }));
+  app.post("/api/pipeline/route", async (c) => {
+    const body = asRecord(await c.req.json().catch(() => ({}))) ?? {};
+    const constraints = (body.constraints ?? {}) as JobConstraints;
+    if (!constraints.asset_type) throw new ApiError("bad_request", "constraints.asset_type required");
+    const pins = (body.pins ?? {}) as Partial<Record<Phase, string>>;
+    const picks = routeJob(constraints, pins);
+    const shortlist = bm25Shortlist(`${constraints.asset_type} ${body.brief ?? ""}`);
+    // Decision layer reranks mesh_gen pick when a provider is configured;
+    // otherwise BM25/rules pick stands (logged bm25-fallback).
+    const mesh = picks.find((x) => x.phase === "mesh_gen");
+    let decision = null;
+    if (mesh?.tool_id) {
+      const options = mesh.candidates.filter((x) => x.eligible).map((x) => {
+        const tool = TOOL_REGISTRY.find((t) => t.id === x.tool_id)!;
+        return { id: x.tool_id, criteria: `${tool.when_to_use}. Boundaries: ${tool.boundary_cases}` };
+      });
+      decision = await decisions.choose("tool_selection",
+        { brief: body.brief ?? "", constraints, phase: "mesh_gen" }, options, mesh.tool_id,
+        { pin: pins.mesh_gen ?? null });
+      if (decision.outcome === "accept" && decision.pick && decision.pick !== mesh.tool_id) {
+        mesh.why = `decision layer (${decision.decider}) over router pick ${mesh.tool_id}`;
+        mesh.runner_up = mesh.tool_id; mesh.tool_id = decision.pick;
+      }
+    }
+    const slug = asString(body.asset_slug);
+    if (slug) await pipeline.appendLineage(slug, { type: "route", constraints, picks, decision }).catch(() => null);
+    return c.json({ picks, shortlist, decision });
+  });
+  app.get("/api/pipeline/decisions/status", async (c) => c.json({
+    configured: decisions.configured(), ledger: await decisions.ledger(),
+    note: "no keys configured = BM25/rules fallback; keys via secrets dir or env (JEV_API_KEY/BIVIA_API_KEY/SCALEDOWN_API_KEY)" }));
+  app.get("/api/pipeline/skills", (c) => c.json({ items: scanSkills(deps.env.projectRoot) }));
+  app.post("/api/pipeline/skills/bundle", async (c) => {
+    const body = asRecord(await c.req.json().catch(() => ({}))) ?? {};
+    const phase = (asString(body.phase) ?? "mesh_gen") as Phase;
+    const bundle = resolveBundle(deps.env.projectRoot, phase, {
+      asset_type: (asString(body.asset_type) ?? "prop") as JobConstraints["asset_type"],
+      style: asString(body.style) ?? undefined, project: asString(body.project) ?? undefined,
+      tool_id: asString(body.tool_id) ?? undefined });
+    const slug = asString(body.asset_slug);
+    if (slug) await pipeline.appendLineage(slug, { type: "skill_bundle", bundle }).catch(() => null);
+    return c.json(bundle);
+  });
+  // ------------------------------------------------- game-idea front end
+  app.get("/api/pipeline/idea/questions", (c) => c.json({ items: QA_QUESTIONS, adapter: "opencode (stub transport, slice 4)" }));
+  app.post("/api/pipeline/idea/session", async (c) => {
+    const body = asRecord(await c.req.json().catch(() => ({}))) ?? {};
+    const events = [];
+    for await (const e of opencodeAdapter().startSession(asString(body.idea) ?? "", [])) events.push(e);
+    return c.json({ adapter: "opencode", stub: true, events });
+  });
+  app.post("/api/pipeline/manifest/validate", async (c) => {
+    const body = await c.req.json().catch(() => null);
+    const result = validateManifest(body);
+    return c.json(result.ok ? { ...result, plan: planBatch(result.manifest!) } : result,
+      result.ok ? 200 : 400);
   });
 
   // ------------------------------------------------------- static SPA (prod)

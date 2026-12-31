@@ -14,6 +14,18 @@ export default function Pipeline() {
   const [brief, setBrief] = useState('');
   const [error, setError] = useState('');
   const [glb, setGlb] = useState<ArrayBuffer | null>(null);
+  const [route, setRoute] = useState<any>(null);
+  const [decisions, setDecisions] = useState<any>(null);
+  const [assetType, setAssetType] = useState('character');
+  useEffect(() => { void apiRequest('/pipeline/decisions/status').then(r => setDecisions(r.data)).catch(() => {}); }, []);
+  const runRoute = async () => {
+    try {
+      const { data } = await apiRequest('/pipeline/route', { method: 'POST', body: {
+        brief: selected?.brief ?? brief, asset_slug: selected?.slug,
+        constraints: { asset_type: assetType, quality_target: 'standard', interaction: 'gates' } } });
+      setRoute(data);
+    } catch (e) { setError(message(e)); }
+  };
   const timer = useRef<number>();
 
   const refresh = useCallback(async (slug?: string) => {
@@ -80,6 +92,21 @@ export default function Pipeline() {
         <button key={a.slug} className={`btn ${selected?.slug === a.slug ? 'btn-primary' : ''}`}
           onClick={() => void refresh(a.slug)}>{a.name}</button>)}
         {!assets.length && <span className="muted">No assets yet.</span>}</div>
+    </Panel>
+    <Panel title="Tool router + decision layer">
+      <div className="toolbar">
+        <select aria-label="Asset type" value={assetType} onChange={e => setAssetType(e.target.value)}>
+          {['character','creature','prop','weapon','vehicle','building','environment','mechanical'].map(t =>
+            <option key={t} value={t}>{t}</option>)}
+        </select>
+        <button className="btn" onClick={() => void runRoute()}>Route phases (auto)</button>
+        {decisions && <span className="muted">providers: {Object.entries(decisions.configured)
+          .map(([k, v]) => `${k}=${v ? 'key' : 'fallback'}`).join(' · ')}</span>}
+      </div>
+      {route?.picks?.map((pick: any) => <p key={pick.phase} className="muted">
+        <strong>{pick.phase}</strong>: {pick.tool_id ?? 'none'} — {pick.why}
+        {pick.runner_up ? ` (fallback ${pick.runner_up})` : ''}</p>)}
+      {route?.decision && <p className="muted">decision: {route.decision.decider} / {route.decision.outcome}</p>}
     </Panel>
     {selected && <Panel title={selected.name}>
       <p className="muted">{selected.brief} · reference: {selected.reference ?? 'none'}</p>

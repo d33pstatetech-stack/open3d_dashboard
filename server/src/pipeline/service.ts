@@ -14,7 +14,7 @@ import type { JobPlan } from "../jobs/plan.js";
 import type { ServerEnv } from "../config/env.js";
 import type { DataPaths } from "../config/data.js";
 
-export type StageId = "trellis2" | "cleanup" | "unirig" | "rename" | "clips";
+export type StageId = "trellis2" | "cleanup" | "texture" | "unirig" | "rename" | "clips" | "export";
 export interface StageRecord {
   stage_id: StageId; job_id: string | null; status: string;
   started_at: string | null; finished_at: string | null;
@@ -23,6 +23,8 @@ export interface StageRecord {
 export interface Asset {
   slug: string; name: string; brief: string; created_at: string;
   reference: string | null; stages: StageRecord[];
+  /** Lineage (§2.6/§3.3): router picks, decision records, skill bundles. */
+  lineage?: Array<Record<string, unknown>>;
 }
 export const STAGE_DEFS: Record<StageId, { label: string; kind: "modal" | "local"; cost: number; needs: StageId | "reference" }> = {
   trellis2: { label: "TRELLIS.2 image→3D (Modal)", kind: "modal", cost: 0.05, needs: "reference" },
@@ -30,6 +32,8 @@ export const STAGE_DEFS: Record<StageId, { label: string; kind: "modal" | "local
   unirig: { label: "UniRig rigging (Modal)", kind: "modal", cost: 0.08, needs: "cleanup" },
   rename: { label: "Joint rename (local)", kind: "local", cost: 0, needs: "unirig" },
   clips: { label: "Animation clips retarget (local)", kind: "local", cost: 0, needs: "rename" },
+  texture: { label: "MapSynth PBR texture (local)", kind: "local", cost: 0, needs: "cleanup" },
+  export: { label: "Engine export (stub: writes assets.json contract)", kind: "local", cost: 0, needs: "cleanup" },
 };
 
 export class PipelineService {
@@ -105,7 +109,7 @@ export class PipelineService {
     }
     return env;
   }
-  async runStage(slug: string, stageId: StageId, opts: { confirmSpend?: boolean; seed?: number } = {}) {
+  async runStage(slug: string, stageId: StageId, opts: { confirmSpend?: boolean; seed?: number; preset?: string; engineTarget?: string } = {}) {
     const def = STAGE_DEFS[stageId];
     if (!def) throw new ApiError("bad_request", `unknown stage ${stageId}`);
     if (def.cost > 0 && opts.confirmSpend !== true) {
@@ -160,6 +164,35 @@ export class PipelineService {
           path.join(clipDir, bvh[0]), path.join(dir, output), "--name", path.basename(bvh[0], ".bvh"), "--in-place"];
         timeoutMs = 10 * 60_000; break;
       }
+      case "texture": {
+        // MapSynth stage (slice 9b): local binary, preset+seed -> tileable
+        // PBR set as typed artifacts. UV contract: GeoMeshy auto-UV ok;
+        // Sculta needs triplanar/Blender unwrap; never over TRELLIS baked.
+        input = prevOut("cleanup") ?? prevOut("trellis2");
+        output = "texture/material.json";
+        const bin = process.env.MAPSYNTH_BIN || "mapsynth";
+        argv = [bin, "generate", "--preset", opts.preset ?? "rock-face",
+          "--seed", String(opts.seed ?? 42), "--size", "1024",
+          "--out", path.join(dir, "texture")];
+        timeoutMs = 5 * 60_000; break;
+      }
+      case "export": {
+        // Export stub (§5): writes the common assets.json contract; engine
+        // wiring (threejs/OpenGame, Godot, Unity, Foreplay-spike) is the
+        // agent-task slice. Foreplay stays experimental until slice 8b.
+        input = prevOut("clips") ?? prevOut("cleanup") ?? prevOut("trellis2");
+        if (!input) throw new ApiError("bad_request", "no model output to export yet");
+        output = "export/assets.json";
+        await mkdir(path.join(dir, "export"), { recursive: true });
+        await writeFile(path.join(dir, output), JSON.stringify({
+          slug, engine_target: opts.engineTarget ?? "threejs", model: input,
+          texture: prevOut("texture"), clips: [], sockets: ["hand_r", "hand_l", "back"],
+          collider: "capsule", scale_m: null,
+          note: "contract only; engine wiring not implemented (Foreplay: slice 8b spike first)",
+        }, null, 2));
+        argv = [process.execPath, "-e", "console.log('export contract written')"];
+        timeoutMs = 60_000; break;
+      }
     }
     await mkdir(path.dirname(path.join(dir, output)), { recursive: true });
     const plan: JobPlan = {
@@ -174,6 +207,12 @@ export class PipelineService {
       finished_at: null, input, output, error: null });
     await this.save(asset);
     return { asset, job };
+  }
+  async appendLineage(slug: string, entry: Record<string, unknown>): Promise<Asset> {
+    const asset = await this.get(slug);
+    asset.lineage = [...(asset.lineage ?? []), { at: new Date().toISOString(), ...entry }];
+    await this.save(asset);
+    return asset;
   }
   assetFile(slug: string, rel: string): string {
     const full = path.resolve(this.dir(slug), rel);

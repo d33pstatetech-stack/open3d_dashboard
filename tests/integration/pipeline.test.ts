@@ -9,7 +9,7 @@ describe("pipeline service", () => {
       expect(created.status).toBe(201);
       const asset = await created.json() as any;
       expect(asset.slug).toBe("test-mouse");
-      expect(asset.stages.map((s: any) => s.stage_id)).toEqual(["trellis2", "cleanup", "unirig", "rename", "clips"]);
+      expect(asset.stages.map((s: any) => s.stage_id)).toEqual(["trellis2", "cleanup", "unirig", "rename", "clips", "texture", "export"]);
       const noConfirm = await f.json(`/api/pipeline/assets/${asset.slug}/stages/trellis2/run`, {});
       expect(noConfirm.status).toBe(400);
       const noRef = await f.json(`/api/pipeline/assets/${asset.slug}/stages/trellis2/run`, { confirm_spend: true });
