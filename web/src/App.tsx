@@ -15,8 +15,10 @@ import { Registry } from '@/ui/Registry';
 import { Settings } from '@/ui/Settings';
 import { Harness, Images } from '@/ui/Harness';
 import Pipeline from '@/ui/Pipeline';
+import { AiWorkers, Blender, ExternalAssets } from '@/ui/Ecosystem';
+import { ecosystemGlossary } from '@/ui/ecosystem-glossary';
 
-const pages = { commands: 'Commands', files: 'Files', registry: 'MCP / Skills', harness: 'LLM harness', images: 'Image routes', pipeline: 'Asset pipeline', settings: 'Settings', assets: 'External assets', foreplay: 'Foreplay' } as const;
+const pages = { commands: 'Commands', files: 'Files', registry: 'MCP / Skills', harness: 'LLM harness', images: 'Image routes', pipeline: 'Asset pipeline', settings: 'Settings', assets: 'External Assets', blender: 'Blender', aiworkers: 'AI Workers', foreplay: 'Foreplay' } as const;
 type Page = keyof typeof pages | 'docs' | 'kanban';
 const labels = { ...pages, docs: 'Documentation', kanban: 'Kanban' };
 const currentPage = (): Page => Object.keys(labels).includes(location.hash.slice(1)) ? location.hash.slice(1) as Page : 'commands';
@@ -43,7 +45,7 @@ export function App() {
   const showJob = (job: Job) => { setJob(job); showJobs(true); };
   const preview = (selected: PathRef) => { setFile(selected); location.hash = '#files'; };
   const overlay = glossaryOverlay as GlossaryEntry[];
-  const glossary = [...(cap?.glossary ?? []), ...overlay];
+  const glossary = [...(cap?.glossary ?? []), ...overlay, ...ecosystemGlossary];
   return <Glossary.Provider value={glossary}><a href="#main-content" className="sr-only focus:not-sr-only">Skip to content</a><div className="mx-auto max-w-[100rem] space-y-5 px-4 pb-12 pt-5 sm:px-7">
     <header className="space-y-4 border-b border-ink-700 pb-4"><div className="toolbar justify-between"><div className="toolbar gap-3"><span className="grid h-10 w-10 place-items-center rounded-lg border border-cyan-800 bg-cyan-950 font-mono text-xl text-cyan-200" aria-hidden="true">◇</span><div><p className="eyebrow">Local developer workspace</p><p className="text-xl font-semibold tracking-tight">3D Control Plane</p></div></div><button className="btn" aria-expanded={jobsOpen} onClick={() => showJobs(open => !open)}>Jobs & activity {selectedJob ? '•' : ''}</button></div>
     <nav aria-label="Tool tabs" className="toolbar"><button aria-pressed={tool === GEO} className={`btn ${tool === GEO ? 'btn-primary' : ''}`} onClick={() => selectTool(GEO)}>GeoMeshy</button><button disabled className="btn" title="See the Blender setup contract below">Blender / blender-mcp</button>{tools?.filter(row => row.id !== GEO && row.id !== 'blender-mcp').map(row => <button key={row.id} className={`btn ${tool === row.id ? 'btn-primary' : ''}`} aria-pressed={tool === row.id} onClick={() => selectTool(row.id)}>{row.displayName}</button>)}<button className="btn" onClick={() => addModal.current?.showModal()}>+ Add Tool</button></nav>
@@ -60,6 +62,8 @@ export function App() {
         {page === 'harness' && <Harness tool={tool} images={images} preview={preview} />}
         {page === 'images' && <Images tool={tool} adapter={adapter} images={images} onImage={image => setImages(previous => [...previous.filter(row => row.id !== image.id), image])} remove={id => setImages(previous => previous.filter(row => row.id !== id))} onJob={showJob} />}
         {page === 'assets' && <ExternalAssets />}
+        {page === 'blender' && <Blender />}
+        {page === 'aiworkers' && <AiWorkers />}
         {page === 'foreplay' && <Foreplay />}
       </Boundary></main>
       {jobsOpen && <Boundary><Jobs selected={selectedJob} decision={decision} onSelect={setJob} onClose={() => showJobs(false)} onFile={preview} /></Boundary>}
@@ -84,16 +88,6 @@ function AddTool({ modal, refresh }: { modal: React.RefObject<HTMLDialogElement>
   return <dialog ref={modal} aria-labelledby="add-tool-title" className="panel w-[min(90vw,40rem)] p-5 text-ink-100 backdrop:bg-ink-950/75"><form className="space-y-4" onSubmit={submit}><h2 id="add-tool-title" className="text-xl">Add Tool</h2><p className="muted">Paste an adapter manifest for the local server to validate. Do not include secrets; use Settings to store them.</p><label className="field">Tool manifest JSON<textarea className="input min-h-48 font-mono" name="manifest" required /></label>{error && <Notice>{error}</Notice>}<div className="toolbar"><button className="btn btn-primary" disabled={busy}>Register adapter</button><button className="btn" type="button" onClick={() => modal.current?.close()}>Close add tool</button></div></form></dialog>;
 }
 
-function ExternalAssets() {
-  const links = [
-    { label: 'Poly Haven', href: 'https://polyhaven.com', note: 'CC0 (public domain) photo PBR scans. MapSynth ab/fit/marks/oracle --refs compare against these; the repository stores no scan files - download the scans yourself and add the folder as a read-only root. Scans used by the README: bark_willow, forrest_ground_01, rock_face_04, brown_mud_leaves_01.' },
-    { label: 'MatSynth dataset (HuggingFace)', href: 'https://huggingface.co/datasets/gvecchio/MatSynth', note: 'Unrelated to MapSynth. A well-known dataset of PBR materials that shares the project former name ("Matsynth"). The MapSynth README states the two "have nothing to do with each other" (README.md:5-6). This dashboard never presents MatSynth as a MapSynth feature or data source, and never fetches it.' },
-    { label: 'MapSynth upstream', href: 'https://github.com/xirtus/mapsynth', note: 'Source of the read-only clone at C:\\Users\\noobdenial\\Documents\\AI_Tools\\OpenCode\\GeoMeshy\\Mapsynth (commit f214b8b). MPL-2.0.' },
-    { label: 'Foreplay engine', href: 'https://github.com/xirtus/Foreplay', note: 'The game engine where MapSynth materials are used (Flora forests); FLORA_MATERIALS=mapsynth is a Foreplay-side variable, not read by the mapsynth CLI.' },
-    { label: 'MapSynth illustrated report', href: '', note: 'Browse it through the Files page (the clone is a read-only root); it is HTML - served per the global HTML safety rules. Local path: docs/reports/matsynth/index.html' },
-  ];
-  return <Panel title="External assets"><p className="muted">Static references only. The control plane never fetches these URLs server-side and never downloads content from them.</p><div className="grid gap-3">{links.map(link => <article key={link.href} className="rounded-md border border-ink-700 bg-ink-850 p-3"><h2 className="text-lg font-semibold">{link.label}</h2>{link.href ? <a className="underline" href={link.href} target="_blank" rel="noopener noreferrer">{link.href}</a> : <code>docs/reports/matsynth/index.html</code>}<p className="mt-2">{link.note}</p></article>)}</div><p className="muted">Links open in a new tab. GeoMeshy and MapSynth clones are read-only; nothing on this page writes to them.</p></Panel>;
-}
 function Foreplay() {
   return <Panel title="Foreplay game engine"><p className="muted">Source: <a className="underline" href="https://github.com/xirtus/Foreplay" target="_blank" rel="noopener noreferrer">https://github.com/xirtus/Foreplay</a> (default branch <code>master</code>, Rust, MPL-2.0 runtime / GPL-3.0 studio).</p>
     <h2 className="text-lg font-semibold">What it is</h2>

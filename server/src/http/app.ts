@@ -21,7 +21,7 @@ import type { CapabilitiesStore } from "../capabilities/loader.js";
 import type { RootsStore, StoredRoot } from "../files/roots.js";
 import type { SettingsStore } from "../settings.js";
 import { isProtectedPath, type ProtectedSet } from "../security/protected.js";
-import { canonicalizePath, containsPath, validateEntryName, validateRelEntryNames } from "../security/paths.js";
+import { canonicalizePath, containsPath, resolveInRoot, validateEntryName, validateRelEntryNames } from "../security/paths.js";
 import type { SessionTrust } from "../security/trust.js";
 import type { JobRunner } from "../jobs/runner.js";
 import { planJob } from "../jobs/plan.js";
@@ -40,6 +40,9 @@ import { DecisionLayer, PROVIDERS, type ProviderId } from "../pipeline/decision.
 import { SECRET_CATALOG, SECRET_CATALOG_NAMES, catalogEntry, maskSecret } from "../secrets-catalog.js";
 import { resolveBundle, scanSkills } from "../pipeline/skills.js";
 import { QA_QUESTIONS, opencodeAdapter, planBatch, validateManifest } from "../pipeline/manifest.js";
+import { AI_MODELS, AiWorkers, BLENDER_PRESETS, PolyhavenClient, REGISTRY_ENTRIES,
+  actionsStatus, downloadResult, duplicateSkills, mapsynthScanName, registryExportPreview,
+  runFileAction } from "../ecosystem.js";
 
 export interface AppDeps {
   env: ServerEnv;
@@ -1220,6 +1223,83 @@ export function createApp(deps: AppDeps): Hono<{ Variables: { requestId: string 
     const result = validateManifest(body);
     return c.json(result.ok ? { ...result, plan: planBatch(result.manifest!) } : result,
       result.ok ? 200 : 400);
+  });
+
+  // ------------------------------------------------- ecosystem integrations
+  const polyhaven = new PolyhavenClient();
+  const aiWorkers = new AiWorkers((name) => readSecret(deps.paths.secrets, name) ?? (process.env[name]?.trim() || null));
+  app.get("/api/ecosystem/registry", async (c) => c.json({
+    items: REGISTRY_ENTRIES, duplicates: await duplicateSkills(deps.env.projectRoot) }));
+  app.post("/api/ecosystem/registry/export-preview", async (c) =>
+    c.json(registryExportPreview(asRecord(await c.req.json().catch(() => ({}))) ?? {})));
+  app.get("/api/ecosystem/blender/presets", async (c) => {
+    const { access } = await import("node:fs/promises");
+    const candidates = [process.env.BLENDER_BIN, ...(process.env.PATH ?? "").split(path.delimiter).map((d) => path.join(d, "blender"))].filter(Boolean) as string[];
+    let detected = false;
+    for (const cand of candidates) { try { await access(cand); detected = true; break; } catch { /* keep looking */ } }
+    return c.json({ items: BLENDER_PRESETS, blender_detected: detected });
+  });
+  app.get("/api/ecosystem/actions/status", async (c) => c.json({ items: await actionsStatus(deps.env.projectRoot) }));
+  app.post("/api/ecosystem/actions/run", async (c) => c.json(await runFileAction(
+    { roots: deps.roots, protectedSet: deps.protectedSet, projectRoot: deps.env.projectRoot },
+    asRecord(await c.req.json().catch(() => ({}))) ?? {})));
+  app.get("/api/ecosystem/polyhaven/search", async (c) => c.json({
+    credit: "Powered by Poly Haven",
+    items: await polyhaven.search(c.req.query("q") ?? "", c.req.query("type") ?? "all") }));
+  app.get("/api/ecosystem/polyhaven/files/:id", async (c) => c.json({
+    credit: "Powered by Poly Haven", files: await polyhaven.files(c.req.param("id")) }));
+  app.post("/api/ecosystem/polyhaven/download", async (c) => {
+    const body = asRecord(await c.req.json().catch(() => ({}))) ?? {};
+    const root = deps.roots.require(asString(body.root_id) ?? "");
+    const url = asString(body.url) ?? "";
+    const assetId = asString(body.asset_id) ?? "asset";
+    const mapKey = asString(body.map_key) ?? "";
+    let parsedUrl: URL;
+    try { parsedUrl = new URL(url); } catch { throw new ApiError("validation_failed", "url is not parsable"); }
+    const ext = path.extname(parsedUrl.pathname).toLowerCase();
+    if (![".jpg", ".jpeg", ".png", ".exr", ".hdr", ".gltf", ".glb", ".zip"].includes(ext))
+      throw new ApiError("validation_failed", `download extension not allowed: ${ext || "(none)"}`);
+    let rel = asString(body.rel) ?? "";
+    if (body.mapsynth_scan === true) {
+      const name = mapsynthScanName(assetId, mapKey, ext);
+      if (!name) throw new ApiError("validation_failed", `map_key ${mapKey} has no MapSynth scan suffix (_diff/_nor_gl/_rough/_disp)`);
+      rel = path.posix.join(asString(body.rel_dir) ?? "", name);
+    }
+    if (!rel) throw new ApiError("validation_failed", "rel is required (or mapsynth_scan with rel_dir)");
+    if (path.extname(rel).toLowerCase() !== ext)
+      throw new ApiError("validation_failed", "rel extension must match download extension");
+    const target = await resolveInRoot(deps.roots.toRef(root), rel, { mode: "write", protectedSet: deps.protectedSet });
+    if (target.exists) throw new ApiError("conflict", `output already exists: ${rel}`);
+    const bytes = await polyhaven.download(url);
+    await mkdir(path.dirname(target.path), { recursive: true });
+    await writeFile(target.path, bytes, { flag: "wx" });
+    return c.json({ root_id: root.id, rel, bytes: bytes.byteLength, credit: "Powered by Poly Haven" });
+  });
+  app.get("/api/ecosystem/ai-workers/models", (c) => c.json({ items: AI_MODELS }));
+  app.post("/api/ecosystem/ai-workers/jobs", async (c) =>
+    c.json(await aiWorkers.create(asRecord(await c.req.json().catch(() => ({}))) ?? {})));
+  app.get("/api/ecosystem/ai-workers/jobs/:id", (c) => c.json(aiWorkers.get(c.req.param("id"))));
+  app.get("/api/ecosystem/ai-workers/jobs/:id/events", (c) => {
+    const job = aiWorkers.get(c.req.param("id"));
+    return streamSSE(c, async (stream) => {
+      let sent = 0;
+      while (true) {
+        const current = aiWorkers.get(job.id);
+        await stream.writeSSE({ event: sent === 0 ? "snapshot" : "update", data: JSON.stringify(current) });
+        sent++;
+        if (["done", "failed", "cancelled"].includes(current.state)) {
+          await stream.writeSSE({ event: "done", data: JSON.stringify({ state: current.state }) });
+          break;
+        }
+        await new Promise((r) => setTimeout(r, 1000));
+      }
+    });
+  });
+  app.post("/api/ecosystem/ai-workers/jobs/:id/cancel", (c) => c.json(aiWorkers.cancel(c.req.param("id"))));
+  app.post("/api/ecosystem/ai-workers/jobs/:id/download", async (c) => {
+    const job = aiWorkers.get(c.req.param("id"));
+    return c.json(await downloadResult({ roots: deps.roots, protectedSet: deps.protectedSet },
+      asRecord(await c.req.json().catch(() => ({}))) ?? {}, job));
   });
 
   // ------------------------------------------------------- static SPA (prod)

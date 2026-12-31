@@ -198,6 +198,8 @@ export interface GuardedFetchOptions {
   maxRedirects?: number;
   allowedContentTypes?: readonly string[] | null;
   resolveHost?: HostResolver;
+  userAgent?: string;
+  validateHop?: (url: URL) => void;
   /** test seam: perform a single request to an already validated url + pinned ip */
   requestOnce?: (url: URL, pinnedIp: string, timeoutMs: number, maxBytes: number) => Promise<SingleResponse>;
 }
@@ -214,7 +216,7 @@ function headerString(headers: Record<string, string | string[] | undefined>, na
   return typeof value === "string" ? value : null;
 }
 
-function defaultRequestOnce(url: URL, pinnedIp: string, timeoutMs: number, maxBytes: number): Promise<SingleResponse> {
+function defaultRequestOnce(url: URL, pinnedIp: string, timeoutMs: number, maxBytes: number, userAgent = "3d-control-plane"): Promise<SingleResponse> {
   const isHttps = url.protocol === "https:";
   const mod = isHttps ? https : http;
   const hostname = url.hostname.replace(/^\[|\]$/g, "");
@@ -229,7 +231,7 @@ function defaultRequestOnce(url: URL, pinnedIp: string, timeoutMs: number, maxBy
         headers: {
           Host: url.host,
           Accept: "*/*",
-          "User-Agent": "3d-control-plane",
+          "User-Agent": userAgent,
           Connection: "close",
         },
         servername: net.isIP(hostname) === 0 ? hostname : undefined,
@@ -276,8 +278,9 @@ export interface GuardedFetchResult {
 export async function fetchGuarded(rawUrl: string, options: GuardedFetchOptions): Promise<GuardedFetchResult> {
   const maxRedirects = options.maxRedirects ?? 3;
   const resolver = options.resolveHost ?? defaultResolver;
-  const requestOnce = options.requestOnce ?? defaultRequestOnce;
+  const requestOnce = options.requestOnce ?? ((u: URL, ip: string, t: number, m: number) => defaultRequestOnce(u, ip, t, m, options.userAgent));
   let current = parseGuardedUrl(rawUrl);
+  options.validateHop?.(current);
 
   for (let hop = 0; hop <= maxRedirects; hop += 1) {
     const hostname = current.hostname.replace(/^\[|\]$/g, "");
@@ -301,6 +304,7 @@ export async function fetchGuarded(rawUrl: string, options: GuardedFetchOptions)
       }
       try {
         current = parseGuardedUrl(next.toString());
+      options.validateHop?.(current);
       } catch (err) {
         if (err instanceof ApiError) {
           throw new ApiError("ssrf_blocked", "redirect target is blocked", { reason: "redirect" });

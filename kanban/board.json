@@ -1339,7 +1339,7 @@
     },
     {
       "id": "FIX-001",
-      "title": "High SP-01 — XSS / HTML preview",
+      "title": "High SP-01 \u2014 XSS / HTML preview",
       "status": "In Progress",
       "assignee": "spec-architect",
       "depends_on": [],
@@ -1358,7 +1358,7 @@
     },
     {
       "id": "FIX-002",
-      "title": "High SP-02 — Untrusted-script matrix",
+      "title": "High SP-02 \u2014 Untrusted-script matrix",
       "status": "In Progress",
       "assignee": "spec-architect",
       "depends_on": [],
@@ -1370,13 +1370,13 @@
       "source_review": "SP-02",
       "source_location": "specs/01-architecture.md:354-357 vs specs/07-security-and-testing.md:58-65; specs/02-geomeshy-gui.md:155-158; specs/04-harness-and-system1.md:196-201,233-235",
       "acceptance_criteria": [
-        "Make 07 §4 the only normative matrix and delete the 01 restatement. Track file origin server-side (root, rel, sha256 → `app-written` / `uploaded` / `llm-drafted` / `pre-existing`). State that untrusted wins on conflict. Decide LLM drafts are untrusted, with one confirmation covering an iterate session. Use one term for app-owned roots.",
+        "Make 07 \u00a74 the only normative matrix and delete the 01 restatement. Track file origin server-side (root, rel, sha256 \u2192 `app-written` / `uploaded` / `llm-drafted` / `pre-existing`). State that untrusted wins on conflict. Decide LLM drafts are untrusted, with one confirmation covering an iterate session. Use one term for app-owned roots.",
         "Evidence recorded in reviews/ and the ticket moved out of Ready."
       ]
     },
     {
       "id": "FIX-003",
-      "title": "High SP-03 — Sandbox claim / imports",
+      "title": "High SP-03 \u2014 Sandbox claim / imports",
       "status": "In Progress",
       "notes": "Corrected the sandbox claim and stopped auto-trusting app-owned model inputs. The static scan still is not a containment boundary.",
       "assignee": "spec-architect",
@@ -1395,7 +1395,7 @@
     },
     {
       "id": "FIX-004",
-      "title": "High SP-04 — JobRequest contract",
+      "title": "High SP-04 \u2014 JobRequest contract",
       "status": "In Progress",
       "assignee": "spec-architect",
       "depends_on": [],
@@ -1407,13 +1407,13 @@
       "source_review": "SP-04",
       "source_location": "specs/01-architecture.md:343-349; specs/02-geomeshy-gui.md:204,208,210; specs/07-security-and-testing.md:58-65",
       "acceptance_criteria": [
-        "Define a positional union with `kind` = `file` / `dir` / `text` / `choice`, with per-command rules from `commands[].positionals.kind`. Add `eval` expressions to the matrix as always requiring `confirm_untrusted`, and `run … accept\\",
+        "Define a positional union with `kind` = `file` / `dir` / `text` / `choice`, with per-command rules from `commands[].positionals.kind`. Add `eval` expressions to the matrix as always requiring `confirm_untrusted`, and `run \u2026 accept\\",
         "Evidence recorded in reviews/ and the ticket moved out of Ready."
       ]
     },
     {
       "id": "FIX-005",
-      "title": "High SP-05 — Shared types vs spec shapes",
+      "title": "High SP-05 \u2014 Shared types vs spec shapes",
       "status": "In Progress",
       "assignee": "spec-architect",
       "depends_on": [],
@@ -1424,13 +1424,13 @@
       "source_review": "SP-05",
       "source_location": "shared/contract.ts:368-387,441-464,466-480,495-504 vs specs/01-architecture.md:359-379,388,403-420,447",
       "acceptance_criteria": [
-        "Regenerate `shared/contract.ts` from the spec 01 tables, or amend the spec through a §16 addendum, so each shape has one definition. Add a contract test that diffs the TS types against the JSON examples in specs/01 §8.",
+        "Regenerate `shared/contract.ts` from the spec 01 tables, or amend the spec through a \u00a716 addendum, so each shape has one definition. Add a contract test that diffs the TS types against the JSON examples in specs/01 \u00a78.",
         "Evidence recorded in reviews/ and the ticket moved out of Ready."
       ]
     },
     {
       "id": "FIX-006",
-      "title": "High SP-06 — Capabilities sections",
+      "title": "High SP-06 \u2014 Capabilities sections",
       "status": "In Progress",
       "assignee": "spec-architect",
       "depends_on": [],
@@ -1441,13 +1441,13 @@
       "source_review": "SP-06",
       "source_location": "specs/01-architecture.md:236-242; shared/contract.ts:226-243 vs specs/01-architecture.md:243-245; specs/02-geomeshy-gui.md:13",
       "acceptance_criteria": [
-        "Add `commands` to both lists and to the §7.2 key table. Add a test that every top-level key of the served document is an accepted section.",
+        "Add `commands` to both lists and to the \u00a77.2 key table. Add a test that every top-level key of the served document is an accepted section.",
         "Evidence recorded in reviews/ and the ticket moved out of Ready."
       ]
     },
     {
       "id": "FIX-007",
-      "title": "Medium SP-07 — Secrets / repo hygiene",
+      "title": "Medium SP-07 \u2014 Secrets / repo hygiene",
       "status": "Done",
       "assignee": "orchestrator",
       "depends_on": [],
@@ -1455,7 +1455,7 @@
         ".gitignore"
       ],
       "source_review": "SP-07",
-      "source_location": ".gitignore:1-28 vs specs/01-architecture.md:86,897-899; specs/07-security-and-testing.md §6",
+      "source_location": ".gitignore:1-28 vs specs/01-architecture.md:86,897-899; specs/07-security-and-testing.md \u00a76",
       "acceptance_criteria": [
         "Add `.3dcp/` to `.gitignore` and drop the undefined entries. Add a QA check with `git check-ignore`.",
         "Evidence recorded in reviews/ and the ticket moved out of Ready."
@@ -1463,7 +1463,7 @@
     },
     {
       "id": "FIX-008",
-      "title": "Medium SP-08 — Tooltip gate vs frozen input",
+      "title": "Medium SP-08 \u2014 Tooltip gate vs frozen input",
       "status": "In Progress",
       "assignee": "spec-architect",
       "depends_on": [],
@@ -1474,13 +1474,13 @@
       "source_review": "SP-08",
       "source_location": "specs/06-tooltip-glossary.md:55,105-108 vs tools/build-capabilities.mjs:629; tools/data/cli-spec.mjs:1175",
       "acceptance_criteria": [
-        "Restate the rule exactly as implemented (trimmed length ≥ 15) for tooltips and glossary fields, and fix the field-count wording.",
+        "Restate the rule exactly as implemented (trimmed length \u2265 15) for tooltips and glossary fields, and fix the field-count wording.",
         "Evidence recorded in reviews/ and the ticket moved out of Ready."
       ]
     },
     {
       "id": "FIX-009",
-      "title": "Medium SP-09 — Tooltip gate vs frozen input",
+      "title": "Medium SP-09 \u2014 Tooltip gate vs frozen input",
       "status": "In Progress",
       "assignee": "spec-architect",
       "depends_on": [],
@@ -1490,13 +1490,13 @@
       "source_review": "SP-09",
       "source_location": "specs/06-tooltip-glossary.md:62,114-115 vs tools/build-capabilities.mjs:341-372",
       "acceptance_criteria": [
-        "Scope the marker test to script options, or accept \"not printed\" for functions. Describe functions and options separately in §2.2.",
+        "Scope the marker test to script options, or accept \"not printed\" for functions. Describe functions and options separately in \u00a72.2.",
         "Evidence recorded in reviews/ and the ticket moved out of Ready."
       ]
     },
     {
       "id": "FIX-010",
-      "title": "Medium SP-10 — Origin / CSRF",
+      "title": "Medium SP-10 \u2014 Origin / CSRF",
       "status": "Done",
       "assignee": "spec-architect",
       "depends_on": [],
@@ -1514,7 +1514,7 @@
     },
     {
       "id": "FIX-011",
-      "title": "Medium SP-11 — Argv provenance / manifest validation",
+      "title": "Medium SP-11 \u2014 Argv provenance / manifest validation",
       "status": "In Progress",
       "assignee": "spec-architect",
       "depends_on": [],
@@ -1525,13 +1525,13 @@
       "source_review": "SP-11",
       "source_location": "specs/07-security-and-testing.md:42 vs specs/01-architecture.md:136,174,178,187-199",
       "acceptance_criteria": [
-        "Add §6.5 rules: `argvTemplate` and probe argv must start with the adapter's resolved binary or the configured `NEURAL_LAB_PYTHON`/`SF3D_PYTHON`, with placeholders from a closed set. Reject interpreter basenames (`sh`, `bash`, `cmd`, `powershell`, `pwsh`). Validate `command`, `flag_or_var`, `type` and `min ≤ max`. Reword the `health.argv` rule and state when probe argv runs.",
+        "Add \u00a76.5 rules: `argvTemplate` and probe argv must start with the adapter's resolved binary or the configured `NEURAL_LAB_PYTHON`/`SF3D_PYTHON`, with placeholders from a closed set. Reject interpreter basenames (`sh`, `bash`, `cmd`, `powershell`, `pwsh`). Validate `command`, `flag_or_var`, `type` and `min \u2264 max`. Reword the `health.argv` rule and state when probe argv runs.",
         "Evidence recorded in reviews/ and the ticket moved out of Ready."
       ]
     },
     {
       "id": "FIX-012",
-      "title": "Medium SP-12 — argv injection / false success",
+      "title": "Medium SP-12 \u2014 argv injection / false success",
       "status": "In Progress",
       "assignee": "spec-architect",
       "depends_on": [],
@@ -1548,7 +1548,7 @@
     },
     {
       "id": "FIX-013",
-      "title": "Medium SP-13 — Exit-code mapping",
+      "title": "Medium SP-13 \u2014 Exit-code mapping",
       "status": "In Progress",
       "assignee": "spec-architect",
       "depends_on": [],
@@ -1565,7 +1565,7 @@
     },
     {
       "id": "FIX-014",
-      "title": "Medium SP-14 — SSRF scope",
+      "title": "Medium SP-14 \u2014 SSRF scope",
       "status": "In Progress",
       "assignee": "spec-architect",
       "depends_on": [],
@@ -1582,7 +1582,7 @@
     },
     {
       "id": "FIX-015",
-      "title": "Medium SP-15 — MCP remote credentials",
+      "title": "Medium SP-15 \u2014 MCP remote credentials",
       "status": "In Progress",
       "assignee": "spec-architect",
       "depends_on": [],
@@ -1599,7 +1599,7 @@
     },
     {
       "id": "FIX-016",
-      "title": "Medium SP-16 — OpenCode export field allowlist",
+      "title": "Medium SP-16 \u2014 OpenCode export field allowlist",
       "status": "In Progress",
       "assignee": "spec-architect",
       "depends_on": [],
@@ -1616,7 +1616,7 @@
     },
     {
       "id": "FIX-017",
-      "title": "Medium SP-17 — Export data-loss semantics",
+      "title": "Medium SP-17 \u2014 Export data-loss semantics",
       "status": "Done",
       "assignee": "spec-architect",
       "depends_on": [],
@@ -1633,7 +1633,7 @@
     },
     {
       "id": "FIX-018",
-      "title": "Medium SP-18 — Export blocked reasons / status codes",
+      "title": "Medium SP-18 \u2014 Export blocked reasons / status codes",
       "status": "Done",
       "assignee": "spec-architect",
       "depends_on": [],
@@ -1650,7 +1650,7 @@
     },
     {
       "id": "FIX-019",
-      "title": "Medium SP-19 — Request timeouts",
+      "title": "Medium SP-19 \u2014 Request timeouts",
       "status": "In Progress",
       "assignee": "spec-architect",
       "depends_on": [],
@@ -1666,7 +1666,7 @@
     },
     {
       "id": "FIX-020",
-      "title": "Medium SP-20 — Debug logging of prompts",
+      "title": "Medium SP-20 \u2014 Debug logging of prompts",
       "status": "In Progress",
       "assignee": "spec-architect",
       "depends_on": [],
@@ -1683,7 +1683,7 @@
     },
     {
       "id": "FIX-021",
-      "title": "Medium SP-21 — Bearer token in URLs and logs",
+      "title": "Medium SP-21 \u2014 Bearer token in URLs and logs",
       "status": "In Progress",
       "assignee": "spec-architect",
       "depends_on": [],
@@ -1700,7 +1700,7 @@
     },
     {
       "id": "FIX-022",
-      "title": "Medium SP-22 — Tier model",
+      "title": "Medium SP-22 \u2014 Tier model",
       "status": "In Progress",
       "assignee": "spec-architect",
       "depends_on": [],
@@ -1710,13 +1710,13 @@
       "source_review": "SP-22",
       "source_location": "specs/02-geomeshy-gui.md:57-60",
       "acceptance_criteria": [
-        "Name one initial tier — Balanced is recommended, since Fast offers only `build`, `look`, `tools`, `api`. Reword the justification to what the data supports: view, size, style, samples and comparison gates.",
+        "Name one initial tier \u2014 Balanced is recommended, since Fast offers only `build`, `look`, `tools`, `api`. Reword the justification to what the data supports: view, size, style, samples and comparison gates.",
         "Evidence recorded in reviews/ and the ticket moved out of Ready."
       ]
     },
     {
       "id": "FIX-023",
-      "title": "Medium SP-23 — File API contract",
+      "title": "Medium SP-23 \u2014 File API contract",
       "status": "In Progress",
       "assignee": "spec-architect",
       "depends_on": [],
@@ -1728,13 +1728,13 @@
       "source_review": "SP-23",
       "source_location": "specs/03-file-browser-and-preview.md:22-25,45-65,69-81 vs specs/01-architecture.md:381-382,392,403-420; shared/contract.ts:268",
       "acceptance_criteria": [
-        "Add the parameters and fields to specs/01 §8.4. Define one `FileKind` enum including `txt` and `log`, plus an explicit mapping for `.jpg`/`.webp`, and use it for entries, artifacts and descriptors in the spec and in contract.ts.",
+        "Add the parameters and fields to specs/01 \u00a78.4. Define one `FileKind` enum including `txt` and `log`, plus an explicit mapping for `.jpg`/`.webp`, and use it for entries, artifacts and descriptors in the spec and in contract.ts.",
         "Evidence recorded in reviews/ and the ticket moved out of Ready."
       ]
     },
     {
       "id": "FIX-024",
-      "title": "Medium SP-24 — Shared enums and MCP/LLM shapes",
+      "title": "Medium SP-24 \u2014 Shared enums and MCP/LLM shapes",
       "status": "In Progress",
       "assignee": "spec-architect",
       "depends_on": [],
@@ -1753,7 +1753,7 @@
     },
     {
       "id": "FIX-025",
-      "title": "Medium SP-25 — Validators stricter than source",
+      "title": "Medium SP-25 \u2014 Validators stricter than source",
       "status": "In Progress",
       "assignee": "spec-architect",
       "depends_on": [],
@@ -1764,13 +1764,13 @@
       "source_review": "SP-25",
       "source_location": "specs/01-architecture.md:704,690; specs/02-geomeshy-gui.md:83,340-342; docs/geomeshy-capabilities.json:3008-3015 (main.rs:240-250,726,572)",
       "acceptance_criteria": [
-        "Present (a)–(c) as control-plane restrictions, not GeoMeshy rules. For (a), treat a readable `const STYLE = \"toon-advanced\"` as satisfying the precondition or downgrade it to a warning. Fix the `api` row to 0..n.",
+        "Present (a)\u2013(c) as control-plane restrictions, not GeoMeshy rules. For (a), treat a readable `const STYLE = \"toon-advanced\"` as satisfying the precondition or downgrade it to a warning. Fix the `api` row to 0..n.",
         "Evidence recorded in reviews/ and the ticket moved out of Ready."
       ]
     },
     {
       "id": "FIX-026",
-      "title": "Medium SP-26 — Landmark JSON shape",
+      "title": "Medium SP-26 \u2014 Landmark JSON shape",
       "status": "In Progress",
       "assignee": "spec-architect",
       "depends_on": [],
@@ -1789,7 +1789,7 @@
     },
     {
       "id": "FIX-027",
-      "title": "Medium SP-27 — Path containment / error codes",
+      "title": "Medium SP-27 \u2014 Path containment / error codes",
       "status": "In Progress",
       "assignee": "spec-architect",
       "depends_on": [],
@@ -1806,7 +1806,7 @@
     },
     {
       "id": "FIX-028",
-      "title": "Medium SP-28 — Kanban integrity",
+      "title": "Medium SP-28 \u2014 Kanban integrity",
       "status": "Ready",
       "assignee": "orchestrator",
       "depends_on": [],
@@ -1823,7 +1823,7 @@
     },
     {
       "id": "FIX-029",
-      "title": "Medium SP-29 — Ownership vs ticket artifacts",
+      "title": "Medium SP-29 \u2014 Ownership vs ticket artifacts",
       "status": "In Progress",
       "assignee": "spec-architect",
       "depends_on": [],
@@ -1840,7 +1840,7 @@
     },
     {
       "id": "FIX-030",
-      "title": "Medium SP-30 — Static UI term coverage",
+      "title": "Medium SP-30 \u2014 Static UI term coverage",
       "status": "In Progress",
       "assignee": "frontend-builder",
       "depends_on": [],
@@ -1857,7 +1857,7 @@
     },
     {
       "id": "FIX-031",
-      "title": "Low SP-31 — Frozen capture",
+      "title": "Low SP-31 \u2014 Frozen capture",
       "status": "In Progress",
       "assignee": "spec-architect",
       "depends_on": [],
@@ -1874,7 +1874,7 @@
     },
     {
       "id": "FIX-032",
-      "title": "Low SP-32 — `[CAP]` counts in prose",
+      "title": "Low SP-32 \u2014 `[CAP]` counts in prose",
       "status": "In Progress",
       "assignee": "spec-architect",
       "depends_on": [],
@@ -1891,7 +1891,7 @@
     },
     {
       "id": "FIX-033",
-      "title": "Low SP-33 — Source and citation slips",
+      "title": "Low SP-33 \u2014 Source and citation slips",
       "status": "In Progress",
       "assignee": "spec-architect",
       "depends_on": [],
@@ -1910,7 +1910,7 @@
     },
     {
       "id": "FIX-034",
-      "title": "Low SP-34 — UNVERIFIED items",
+      "title": "Low SP-34 \u2014 UNVERIFIED items",
       "status": "In Progress",
       "assignee": "spec-architect",
       "depends_on": [],
@@ -1928,7 +1928,7 @@
     },
     {
       "id": "FIX-035",
-      "title": "Low SP-35 — Artifact scan",
+      "title": "Low SP-35 \u2014 Artifact scan",
       "status": "In Progress",
       "assignee": "spec-architect",
       "depends_on": [],
@@ -1944,7 +1944,7 @@
     },
     {
       "id": "FIX-036",
-      "title": "Low SP-36 — Child temp writes",
+      "title": "Low SP-36 \u2014 Child temp writes",
       "status": "Done",
       "assignee": "spec-architect",
       "depends_on": [],
@@ -1961,7 +1961,7 @@
     },
     {
       "id": "FIX-037",
-      "title": "Low SP-37 — `confirm_untrusted` on write",
+      "title": "Low SP-37 \u2014 `confirm_untrusted` on write",
       "status": "In Progress",
       "assignee": "spec-architect",
       "depends_on": [],
@@ -1978,7 +1978,7 @@
     },
     {
       "id": "FIX-038",
-      "title": "Low SP-38 — System 1 lock semantics",
+      "title": "Low SP-38 \u2014 System 1 lock semantics",
       "status": "In Progress",
       "assignee": "frontend-builder",
       "depends_on": [],
@@ -1995,7 +1995,7 @@
     },
     {
       "id": "FIX-039",
-      "title": "Low SP-39 — Global OpenCode config path",
+      "title": "Low SP-39 \u2014 Global OpenCode config path",
       "status": "Done",
       "assignee": "spec-architect",
       "depends_on": [],
@@ -2013,7 +2013,7 @@
     },
     {
       "id": "FIX-040",
-      "title": "Low SP-40 — MCP image storage",
+      "title": "Low SP-40 \u2014 MCP image storage",
       "status": "In Progress",
       "assignee": "spec-architect",
       "depends_on": [],
@@ -2316,6 +2316,188 @@
         "New workspace nav entry \"External assets\" at #assets, tool-independent, static content (no new API endpoint).",
         "Five frozen entries with exact links: https://polyhaven.com (CC0 scans, user-downloaded), https://huggingface.co/datasets/gvecchio/MatSynth (visible \"unrelated / nothing to do with each other\" disclaimer), https://github.com/xirtus/mapsynth, https://github.com/xirtus/Foreplay, local docs/reports/matsynth/index.html (browse via Files; HTML safety rules apply).",
         "Anchors target=\"_blank\" rel=\"noopener noreferrer\"; zero outbound network requests on page load (UI test); no download automation in v1."
+      ]
+    },
+    {
+      "id": "ECO-001",
+      "title": "Pre-flight audit + CONFLICTS.md",
+      "status": "Done",
+      "assignee": "orchestrator",
+      "depends_on": [],
+      "artifacts": [
+        "CONFLICTS.md"
+      ],
+      "acceptance_criteria": [
+        "Wave 1",
+        "Deferred / Needs Review items mirrored from CONFLICTS.md where bypassed"
+      ]
+    },
+    {
+      "id": "ECO-002",
+      "title": "Specs eco-01..06 + docs/ecosystem-integrations.md",
+      "status": "Done",
+      "assignee": "orchestrator",
+      "depends_on": [],
+      "artifacts": [
+        "CONFLICTS.md"
+      ],
+      "acceptance_criteria": [
+        "Wave 1",
+        "Deferred / Needs Review items mirrored from CONFLICTS.md where bypassed"
+      ]
+    },
+    {
+      "id": "ECO-009",
+      "title": "Viewer Spark splats",
+      "status": "In Progress",
+      "assignee": "orchestrator",
+      "depends_on": [],
+      "artifacts": [
+        "CONFLICTS.md"
+      ],
+      "acceptance_criteria": [
+        "Wave 1",
+        "Deferred / Needs Review items mirrored from CONFLICTS.md where bypassed"
+      ]
+    },
+    {
+      "id": "ECO-010",
+      "title": "Sky/lighting selector (takram bypass CNF-003)",
+      "status": "In Progress",
+      "assignee": "orchestrator",
+      "depends_on": [],
+      "artifacts": [
+        "CONFLICTS.md"
+      ],
+      "acceptance_criteria": [
+        "Wave 1",
+        "Deferred / Needs Review items mirrored from CONFLICTS.md where bypassed"
+      ]
+    },
+    {
+      "id": "ECO-011",
+      "title": "MCP & Skills registry entries + duplicate guard",
+      "status": "In Progress",
+      "assignee": "orchestrator",
+      "depends_on": [],
+      "artifacts": [
+        "CONFLICTS.md"
+      ],
+      "acceptance_criteria": [
+        "Wave 1",
+        "Deferred / Needs Review items mirrored from CONFLICTS.md where bypassed"
+      ]
+    },
+    {
+      "id": "ECO-012",
+      "title": "Poly Haven proxy in External Assets + MapSynth scan export",
+      "status": "In Progress",
+      "assignee": "orchestrator",
+      "depends_on": [],
+      "artifacts": [
+        "CONFLICTS.md"
+      ],
+      "acceptance_criteria": [
+        "Wave 1",
+        "Deferred / Needs Review items mirrored from CONFLICTS.md where bypassed"
+      ]
+    },
+    {
+      "id": "ECO-013",
+      "title": "Nav: Blender + AI Workers pages only (CNF-012)",
+      "status": "In Progress",
+      "assignee": "orchestrator",
+      "depends_on": [],
+      "artifacts": [
+        "CONFLICTS.md"
+      ],
+      "acceptance_criteria": [
+        "Wave 1",
+        "Deferred / Needs Review items mirrored from CONFLICTS.md where bypassed"
+      ]
+    },
+    {
+      "id": "ECO-020",
+      "title": "Actions drawer + pymeshlab2 adapter (bypass CNF-006)",
+      "status": "In Progress",
+      "assignee": "orchestrator",
+      "depends_on": [],
+      "artifacts": [
+        "CONFLICTS.md"
+      ],
+      "acceptance_criteria": [
+        "Wave 2",
+        "Deferred / Needs Review items mirrored from CONFLICTS.md where bypassed"
+      ]
+    },
+    {
+      "id": "ECO-021",
+      "title": "Filament CLI adapter (bypass CNF-007)",
+      "status": "In Progress",
+      "assignee": "orchestrator",
+      "depends_on": [],
+      "artifacts": [
+        "CONFLICTS.md"
+      ],
+      "acceptance_criteria": [
+        "Wave 2",
+        "Deferred / Needs Review items mirrored from CONFLICTS.md where bypassed"
+      ]
+    },
+    {
+      "id": "ECO-022",
+      "title": "Mesh2Motion sidecar gating (CNF-008)",
+      "status": "In Progress",
+      "assignee": "orchestrator",
+      "depends_on": [],
+      "artifacts": [
+        "CONFLICTS.md"
+      ],
+      "acceptance_criteria": [
+        "Wave 2",
+        "Deferred / Needs Review items mirrored from CONFLICTS.md where bypassed"
+      ]
+    },
+    {
+      "id": "ECO-030",
+      "title": "Blender presets blosm/infinigen (CNF-005)",
+      "status": "In Progress",
+      "assignee": "orchestrator",
+      "depends_on": [],
+      "artifacts": [
+        "CONFLICTS.md"
+      ],
+      "acceptance_criteria": [
+        "Wave 3",
+        "Deferred / Needs Review items mirrored from CONFLICTS.md where bypassed"
+      ]
+    },
+    {
+      "id": "ECO-040",
+      "title": "AI Workers tab + drivers + license badges (CNF-009)",
+      "status": "In Progress",
+      "assignee": "orchestrator",
+      "depends_on": [],
+      "artifacts": [
+        "CONFLICTS.md"
+      ],
+      "acceptance_criteria": [
+        "Wave 4",
+        "Deferred / Needs Review items mirrored from CONFLICTS.md where bypassed"
+      ]
+    },
+    {
+      "id": "ECO-050",
+      "title": "Tests + review + VERIFICATION-ECOSYSTEM.md",
+      "status": "Backlog",
+      "assignee": "orchestrator",
+      "depends_on": [],
+      "artifacts": [
+        "CONFLICTS.md"
+      ],
+      "acceptance_criteria": [
+        "Wave 4",
+        "Deferred / Needs Review items mirrored from CONFLICTS.md where bypassed"
       ]
     }
   ]

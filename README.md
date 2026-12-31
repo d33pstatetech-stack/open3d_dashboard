@@ -50,3 +50,17 @@ Cleanup optimization needs root devDeps (`npm i` installs @gltf-transform/*).
 Clips stage needs Mesh2Motion CC0 `.bvh` files in `tools/pipeline/clips/`.
 Viewer: meshopt GLBs, env lighting, animation clip state machine, skeleton,
 prop GLB attach to RightHand socket.
+
+## Ecosystem integrations (branch: feat/ecosystem-integrations)
+
+Viewer Gaussian splats (Spark, .ply/.spz/.splat/.ksplat/.sog/.rad) + sky/lighting
+presets; MCP & Skills registry additions (open-3d-skills, blender-skills,
+mcp-for-blender vs rust-blender-mcp, disabled by default); File Browser Actions
+drawer (pymeshlab2 repair/decimate, Filament IBL, Mesh2Motion GLB/GLTF sidecar);
+External Assets with live Poly Haven CC0 search/download ("Powered by Poly
+Haven") incl. MapSynth reference-scan export; Blender presets (blosm, Infinigen);
+one remote-only AI Workers tab (TRELLIS.2, TripoSG, VGGT, Depth Anything 3,
+HunyuanWorld, Kimodo) with license/gating badges. Optional env:
+`FILAMENT_BIN_DIR`, `PYMESHLAB2_PYTHON`, `MESH2MOTION_URL`, `POLYHAVEN_USER_AGENT`.
+Unconfigured tools show "Not configured / Bypassed (see CONFLICTS.md#CNF-XXX)".
+See docs/ecosystem-integrations.md, specs/eco-01..06, VERIFICATION-ECOSYSTEM.md.

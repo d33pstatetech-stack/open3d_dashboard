@@ -286,6 +286,7 @@ export type AdapterState = "ready" | "degraded" | "unavailable" | "disabled";
  */
 export type FileKind =
   | "mesh"
+  | "splat"
   | "image"
   | "gif"
   | "html"
@@ -298,7 +299,7 @@ export type FileKind =
   | "unsupported";
 
 /** Previewer families the UI can actually render. */
-export type PreviewKind = "glb" | "obj" | "stl" | "png" | "gif" | "html" | "json" | "geo" | "rhai";
+export type PreviewKind = "glb" | "obj" | "stl" | "ply" | "spz" | "splat" | "ksplat" | "sog" | "rad" | "png" | "gif" | "html" | "json" | "geo" | "rhai";
 
 export interface OutputRoot {
   path: string;

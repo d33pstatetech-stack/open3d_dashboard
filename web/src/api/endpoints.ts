@@ -470,3 +470,37 @@ export const testSecret = async (name: string): Promise<SecretTestResult> => {
 };
 
 export type { PathRef };
+
+// --- ecosystem integrations (specs/eco-01..06) --------------------------------
+export interface EcoRegistryEntry { id: string; kind: string; name: string; repo: string; scope: string; disabled: boolean; protocol: string; permission: string; notes: string }
+export const ecoRegistry = (): Promise<{ items: EcoRegistryEntry[]; duplicates: Array<{ name: string; dirs: string[] }> }> =>
+  apiJson('/ecosystem/registry');
+export const ecoRegistryExportPreview = (body: Record<string, unknown>): Promise<{ diff: string; note: string }> =>
+  apiJson('/ecosystem/registry/export-preview', { method: 'POST', body });
+export interface EcoPreset { id: string; name: string; repo: string; disabled: boolean; notes: string; conflict: string }
+export const ecoBlenderPresets = async (): Promise<EcoPreset[]> =>
+  (await apiJson<{ items: EcoPreset[] }>('/ecosystem/blender/presets')).items;
+export interface EcoActionStatus { id: string; configured: boolean; conflict: string | null; detail: string; setup: string }
+export const ecoActionsStatus = async (): Promise<EcoActionStatus[]> =>
+  (await apiJson<{ items: EcoActionStatus[] }>('/ecosystem/actions/status')).items;
+export const ecoRunAction = (body: Record<string, unknown>): Promise<Record<string, unknown>> =>
+  apiJson('/ecosystem/actions/run', { method: 'POST', body });
+export const ecoPolyhavenSearch = (q: string, type: string): Promise<{ credit: string; items: unknown }> =>
+  apiJson('/ecosystem/polyhaven/search', { query: { q, type } });
+export const ecoPolyhavenFiles = (id: string): Promise<{ credit: string; files: unknown }> =>
+  apiJson(`/ecosystem/polyhaven/files/${encodeURIComponent(id)}`);
+export const ecoPolyhavenDownload = (body: Record<string, unknown>): Promise<Record<string, unknown>> =>
+  apiJson('/ecosystem/polyhaven/download', { method: 'POST', body });
+export interface EcoAiModel { id: string; name: string; task: string; repo: string; hardware: string; license_warning: string; remote_gpu_required: boolean }
+export const ecoAiModels = async (): Promise<EcoAiModel[]> =>
+  (await apiJson<{ items: EcoAiModel[] }>('/ecosystem/ai-workers/models')).items;
+export interface EcoAiJob { id: string; model_id: string; driver: string; state: string; log: string[]; result: unknown; mock: boolean }
+export const ecoAiCreateJob = (body: Record<string, unknown>): Promise<EcoAiJob> =>
+  apiJson('/ecosystem/ai-workers/jobs', { method: 'POST', body });
+export const ecoAiCancelJob = (id: string): Promise<EcoAiJob> =>
+  apiJson(`/ecosystem/ai-workers/jobs/${encodeURIComponent(id)}/cancel`, { method: 'POST', body: {} });
+export const ecoAiDownload = (id: string, body: Record<string, unknown>): Promise<Record<string, unknown>> =>
+  apiJson(`/ecosystem/ai-workers/jobs/${encodeURIComponent(id)}/download`, { method: 'POST', body });
+
+export const ecoAiGetJob = (id: string): Promise<EcoAiJob> =>
+  apiJson(`/ecosystem/ai-workers/jobs/${encodeURIComponent(id)}`);

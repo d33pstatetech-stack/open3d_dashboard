@@ -1318,3 +1318,29 @@ Artifacts: `web/src/App.tsx`, `specs/external-assets-placeholder.md`.
 - New workspace nav entry "External assets" at #assets, tool-independent, static content (no new API endpoint).
 - Five frozen entries with exact links: https://polyhaven.com (CC0 scans, user-downloaded), https://huggingface.co/datasets/gvecchio/MatSynth (visible "unrelated / nothing to do with each other" disclaimer), https://github.com/xirtus/mapsynth, https://github.com/xirtus/Foreplay, local docs/reports/matsynth/index.html (browse via Files; HTML safety rules apply).
 - Anchors target="_blank" rel="noopener noreferrer"; zero outbound network requests on page load (UI test); no download automation in v1.
+
+## Ecosystem integrations (feat/ecosystem-integrations, 2026-12-31)
+
+Wave 1: ECO-001 audit/CONFLICTS (Done), ECO-002 specs/docs (Done),
+ECO-009 Spark viewer, ECO-010 lighting selector (Deferred / Needs Review:
+takram, CNF-003), ECO-011 MCP/skills registry, ECO-012 Poly Haven proxy,
+ECO-013 nav (CNF-012).
+Wave 2: ECO-020 pymeshlab2 (Deferred / Needs Review, CNF-006), ECO-021
+Filament (Deferred / Needs Review, CNF-007), ECO-022 Mesh2Motion
+(Deferred / Needs Review, CNF-008).
+Wave 3: ECO-030 Blender presets (Deferred / Needs Review, CNF-005).
+Wave 4: ECO-040 AI Workers (Deferred / Needs Review: live endpoints, CNF-009),
+ECO-050 tests/review/verification.
+Process deviations: CNF-001 (VM not A770), CNF-002 (same-family reviewer),
+CNF-013 (capabilities JSON absent locally) — all Deferred / Needs Review.
+
+### FIX tickets (ecosystem-review-01)
+FIX-001 secret-host binding; FIX-002 per-hop SSRF; FIX-003 bind result download
+to job result; FIX-004 Filament re-bypass (no fabricated flags); FIX-005 RunPod
+polling + Gradio bypass label; FIX-006 async jobs/cancel/SSE; FIX-007 registry
+export schema; FIX-008 VERIFICATION-ECOSYSTEM.md; FIX-009 CNF/env corrections;
+FIX-010 Poly Haven HDRI/model + variant + nor_dx; FIX-011 throttle/cache;
+FIX-012 Mesh2Motion validation; FIX-013 Blender detection; FIX-014 subprocess
+hygiene; FIX-015 restore External Assets links; FIX-016 drawer gating;
+FIX-017 worker API label; FIX-018 license badges. Status: implemented,
+awaiting re-review (reviews/ecosystem-review-02.md).

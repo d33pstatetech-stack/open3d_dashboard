@@ -32,6 +32,7 @@ export function kindOf(file: string): FileKind {
   if (ext === ".glb" || ext === ".gltf") return "mesh";
   if (ext === ".obj") return "mesh";
   if (ext === ".stl") return "mesh";
+  if ([".ply", ".spz", ".splat", ".ksplat", ".sog", ".rad"].includes(ext)) return "splat";
   if (ext === ".png" || ext === ".jpg" || ext === ".jpeg" || ext === ".webp") return "image";
   if (ext === ".gif") return "gif";
   if (ext === ".html" || ext === ".htm") return "html";
@@ -66,7 +67,7 @@ export function mimeOf(file: string): string {
 }
 
 export function isPreviewable(kind: FileKind): boolean {
-  return ["mesh", "image", "gif", "html", "json", "script"].includes(kind);
+  return ["mesh", "splat", "image", "gif", "html", "json", "script"].includes(kind);
 }
 
 export interface ListingDeps {
@@ -280,6 +281,8 @@ function previewKindOf(kind: FileKind, name: string): PreviewDescriptor["preview
       if (ext === ".stl") return "stl";
       return "glb";
     }
+    case "splat":
+      return ext.slice(1) as PreviewDescriptor["preview_kind"];
     case "image":
       return "png";
     case "gif":

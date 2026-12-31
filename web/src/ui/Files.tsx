@@ -6,11 +6,12 @@ import type { PathRef, PreviewView } from '@/api/wire';
 import { Json, Notice, Panel, message, useRemote } from './common';
 import { type BootCapabilities, PathPicker, scriptWarning } from './Commands';
 import { Glossed, Term } from './Term';
+import { ActionsDrawer } from './Ecosystem';
 
 const Mesh = lazy(() => import('./Mesh'));
 const PbrPreview = lazy(() => import('./PbrPreview'));
 const size = (count: number) => count < 1024 ? `${count} B` : `${(count / 1024).toFixed(1)} KiB`;
-const kinds: FileKind[] = ['mesh', 'image', 'gif', 'html', 'json', 'script', 'text', 'log', 'other'];
+const kinds: FileKind[] = ['mesh', 'splat', 'image', 'gif', 'html', 'json', 'script', 'text', 'log', 'other'];
 const initialQuery: FileQuery = { sort: 'mtime', order: 'desc' };
 export function Files({ tool, selected, onFile, cap, onJob, onJobId }: { tool: string; selected: PathRef | null; onFile: (ref: PathRef | null) => void; cap?: BootCapabilities; onJob: (job: Job) => void; onJobId: (id: string) => void }) {
   const { data: roots = [], error: rootError } = useRemote(listRoots);
@@ -66,7 +67,7 @@ function FilePreview({ selected, clear, cap, onJob }: { selected: PathRef; clear
     try { const result = await fetchRawResponse({ ...selected, disposition: 'attachment' }); const url = URL.createObjectURL(new Blob([await result.arrayBuffer()], { type: 'application/octet-stream' })); const link = document.createElement('a'); link.href = url; link.download = selected.rel.split(/[\\/]/).at(-1) ?? 'artifact'; link.click(); window.setTimeout(() => URL.revokeObjectURL(url), 1500); }
     catch (e) { setDownloadError(message(e)); }
   }
-  const capByMode = { html: 8, mesh: 64, image: 32, json: 8, script: 1, text: 1, unsupported: 0 };
+  const capByMode = { html: 8, mesh: 64, splat: 64, image: 32, json: 8, script: 1, text: 1, unsupported: 0 };
   const exceeds = data?.bytes != null && data.mode !== 'unsupported' && data.bytes > capByMode[data.mode] * 1024 * 1024;
   return <Panel title="Artifact preview"><div className="toolbar"><strong className="break-all">{selected.rel}</strong><button className="btn" onClick={() => void download()}>Download artifact</button><button className="btn" onClick={clear}>Close preview</button></div>
     {(error || downloadError) && <Notice>{error || downloadError}</Notice>}{!data && !error && <p>Loading preview…</p>}
@@ -74,6 +75,8 @@ function FilePreview({ selected, clear, cap, onJob }: { selected: PathRef; clear
     {exceeds && <Notice>File exceeds the inline preview limit. Download it to view locally.</Notice>}
     {!exceeds && data?.mode === 'html' && <HtmlPreview selected={selected} />}
     {!exceeds && data?.mode === 'mesh' && (data.kind === 'glb' || data.kind === 'obj' || data.kind === 'stl') && <MeshBytes file={selected} kind={data.kind} />}
+    {!exceeds && data?.mode === 'splat' && data.kind && ['ply','spz','splat','ksplat','sog','rad'].includes(data.kind) && <MeshBytes file={selected} kind={data.kind as 'ply'} />}
+    {(data?.mode === 'mesh' || data?.mode === 'splat' || data?.mode === 'image') && <ActionsDrawer selected={selected} />}
     {!exceeds && data?.mode === 'image' && /_(diff|nor_gl|rough|disp)\./i.test(selected.rel) && <Suspense fallback={<p>Loading PBR preview.</p>}><PbrPreview file={selected} /></Suspense>}
     {!exceeds && data?.mode === 'image' && <ImageCompare info={data} file={selected} cap={cap} onJob={onJob} />}
     {!exceeds && data?.mode === 'json' && <Report file={selected} parsed={data.report} />}
@@ -82,7 +85,7 @@ function FilePreview({ selected, clear, cap, onJob }: { selected: PathRef; clear
   </Panel>;
 }
 
-function MeshBytes({ file, kind }: { file: PathRef; kind: 'glb' | 'obj' | 'stl' }) {
+function MeshBytes({ file, kind }: { file: PathRef; kind: 'glb' | 'obj' | 'stl' | 'ply' | 'spz' | 'splat' | 'ksplat' | 'sog' | 'rad' }) {
   const load = useCallback(async () => (await fetchRawResponse(file)).arrayBuffer(), [file]);
   const { data, error } = useRemote(load);
   if (error) return <Notice>{error}</Notice>;

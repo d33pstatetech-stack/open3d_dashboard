@@ -209,7 +209,7 @@ export interface PreviewWarning {
  * those fields; when `url` is absent the client builds the documented raw endpoint URL.
  */
 export interface PreviewView {
-  mode: 'mesh' | 'image' | 'html' | 'json' | 'script' | 'text' | 'unsupported';
+  mode: 'mesh' | 'splat' | 'image' | 'html' | 'json' | 'script' | 'text' | 'unsupported';
   kind: PreviewKind | null;
   url: string | null;
   downloadUrl: string | null;

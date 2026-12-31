@@ -46,7 +46,7 @@ const num = (bag: Bag, ...keys: string[]): number | undefined => asNumber(pick(b
 const bool = (bag: Bag, ...keys: string[]): boolean | undefined => asBoolean(pick(bag, ...keys));
 const rec = (bag: Bag, ...keys: string[]): Bag | undefined => asRecord(pick(bag, ...keys));
 
-const PREVIEW_KINDS = new Set<string>(['glb', 'obj', 'stl', 'png', 'gif', 'html', 'json', 'geo', 'rhai']);
+const PREVIEW_KINDS = new Set<string>(['glb', 'obj', 'stl', 'ply', 'spz', 'splat', 'ksplat', 'sog', 'rad', 'png', 'gif', 'html', 'json', 'geo', 'rhai']);
 
 function asPreviewKind(value: unknown): PreviewKind | null {
   const raw = asText(value);
@@ -58,6 +58,7 @@ const MODE_BY_KIND: Record<string, PreviewView['mode']> = {
   obj: 'mesh',
   stl: 'mesh',
   mesh: 'mesh',
+  ply: 'splat', spz: 'splat', splat: 'splat', ksplat: 'splat', sog: 'splat', rad: 'splat',
   png: 'image',
   jpg: 'image',
   jpeg: 'image',
