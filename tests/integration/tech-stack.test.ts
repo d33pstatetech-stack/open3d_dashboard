@@ -5,7 +5,7 @@ let fx: Awaited<ReturnType<typeof appFixture>> | undefined;
 afterEach(async () => { await fx?.dispose(); fx = undefined; });
 
 describe("GET /api/ecosystem/tech-stack", () => {
-  it("200 shape: 6 categories, 66 deduped items, relations resolve", async () => {
+  it("200 shape: 6 categories, 67 deduped items, relations resolve", async () => {
     fx = await appFixture();
     const res = await fx.app.request("/api/ecosystem/tech-stack?refresh=1");
     expect(res.status).toBe(200);
@@ -18,9 +18,10 @@ describe("GET /api/ecosystem/tech-stack", () => {
         integrates_with: string[]; similar: string[]; sources: string[] }>;
     };
     expect(payload.categories).toHaveLength(6);
-    expect(payload.items).toHaveLength(66);
+    expect(payload.items).toHaveLength(67);
+    expect(payload.items.filter((i) => i.category === "view-render")).toHaveLength(9);
     const ids = new Set(payload.items.map((i) => i.id));
-    expect(ids.size).toBe(66);
+    expect(ids.size).toBe(67);
     for (const item of payload.items) {
       for (const ref of [...item.integrates_with, ...item.similar])
         expect(ids.has(ref), `${item.id} -> ${ref}`).toBe(true);
@@ -48,6 +49,8 @@ describe("GET /api/ecosystem/tech-stack", () => {
       expect(byId.get("symplect3d")?.status.conflict).toBe("CNF-014");
       expect(byId.get("filament")?.status.conflict).toBe("CNF-007");
       expect(byId.get("filament")?.installed.verified).toBe(false);
+      expect(byId.get("tambora")?.installed.verified).toBe(false);
+      expect(byId.get("tambora")?.status.conflict).toBe("CNF-026");
     } finally {
       delete process.env.JEV_API_KEY;
       delete process.env.SYMPLECT3D_BIN;

@@ -130,6 +130,14 @@ describe("SDF/world ecosystem entries", () => {
     expect(chisel?.conflict).toBe("CNF-018");
     expect(chisel?.notes).toContain("GPL");
   });
+  it("tambora blender preset disabled with Blender 5.3 / Arc-untested caveat", () => {
+    const tambora = BLENDER_PRESETS.find(p => p.id === "tambora");
+    expect(tambora?.disabled).toBe(true);
+    expect(tambora?.repo).toBe("ZDisket/Tambora");
+    expect(tambora?.conflict).toBe("CNF-026");
+    expect(tambora?.notes).toContain("Blender 5.3");
+    expect(tambora?.notes).toContain("Intel Arc (A770) claimed but untested");
+  });
   it("symplect3d action status bypassed without env/PATH binary", async () => {
     const savedBin = process.env.SYMPLECT3D_BIN;
     const savedPath = process.env.PATH;

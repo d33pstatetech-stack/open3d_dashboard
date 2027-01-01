@@ -214,6 +214,15 @@ export const TOOL_REGISTRY: ToolDecl[] = [
     when_to_use: "Polished hands-on SDF/clay sculpting if an Adobe plan already exists",
     boundary_cases: "Windows-only; subscription; not agent-drivable",
     status: "bypassed", paid: true, conflict: "CNF-017" }),
+  // ---- Render (Tambora, CNF-026) ----
+  T({ id: "tambora", label: "Tambora (Blender Vulkan RT render engine)", phases: ["qa","export"],
+    asset_types: "*", styles: ["realistic","stylized"], host: "desktop",
+    profile: { speed: "fast", quality_ceiling: "standard", interaction: "L1", editability: "params", deterministic: false, cost_usd: 0, gpu: true },
+    contracts: { in: [".blend scene (Blender 5.3; Cycles materials/lights)"], out: ["rendered still", "preview/fast animation video"] },
+    license: "GPL-3.0-or-later (ZDisket/Tambora v0.1; bundled NVIDIA NRD under its own license)",
+    when_to_use: "Fast ray-traced Blender viewport preview, stills (<=32spp) and preview/fast animation via neighbor light-sharing (ReSTIR-style), bounce cache, temporal reuse and AI denoising (Vulkan OIDN3 port); pure Vulkan RT, no CUDA/OptiX",
+    boundary_cases: "v0.1 (repo Dec 28, 2026), tested ONLY on NVIDIA (RTX 5090 Linux; Windows less tested) — Intel Arc/AMD claimed, unproven, so Jerry's A770 is unverified; needs Blender 5.3 + RT GPU (absent on VM); dev RTX 5090 Barbershop stills 1.2-5.6x Cycles, Persistent Data caps at 3.5x with Cycles winning 2/7, Fast Animation 8spp is NOT equal quality; simplified glass, brightness drift, no OSL/stereo/rolling shutter; NOT physically exact (Cycles for that)",
+    status: "slot", paid: false, url: "https://github.com/ZDisket/Tambora", conflict: "CNF-026" }),
 ];
 
 export interface JobConstraints {

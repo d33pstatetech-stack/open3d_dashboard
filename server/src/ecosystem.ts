@@ -112,6 +112,9 @@ export const BLENDER_PRESETS = [
   { id: "chisel", name: "Chisel (SDF modelling + dual-contouring bake)", repo: "chisel.ezelar.com", disabled: true,
     notes: "Paid GPL add-on ($35/$60/$160 tiers, v6.0 Nov 2026): exact SDF shapes, mesh->SDF, GPU ray-marched viewport, dual-contouring meshing. Blender 4.5-5.2. Dec 2026 GPL source-availability dispute unresolved — resolve before buying (CNF-018).",
     conflict: "CNF-018" },
+  { id: "tambora", name: "Tambora (Vulkan RT render engine)", repo: "ZDisket/Tambora", disabled: true,
+    notes: "Free GPL-3.0-or-later Blender render engine v0.1 (bundled NVIDIA NRD own license): pure Vulkan RT + AI denoising, reads Cycles materials/lights. Requires Blender 5.3, Win10/11 or Ubuntu 24.04+, RT GPU. Tested only on NVIDIA (RTX 5090 Linux) — Intel Arc (A770) claimed but untested (CNF-026).",
+    conflict: "CNF-026" },
 ] as const;
 
 export const SPLAT_EXTS = [".ply", ".spz", ".splat", ".ksplat", ".sog", ".rad"] as const;

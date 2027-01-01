@@ -153,6 +153,29 @@ describe("slot honesty + paid filter (review fixes)", () => {
     const uncapped = routePhase("mesh_gen", { asset_type: "world", interaction: "hands_on" });
     expect(uncapped.candidates.find(c => c.tool_id === "chisel")?.eligible).toBe(true);
   });
+  it("tambora is a free slot: never the ready pick, pin honored with slot warning (CNF-026)", () => {
+    const decl = TOOL_REGISTRY.find(t => t.id === "tambora");
+    expect(decl?.status).toBe("slot");
+    expect(decl?.paid).toBe(false);
+    expect(decl?.conflict).toBe("CNF-026");
+    expect(decl?.url).toBe("https://github.com/ZDisket/Tambora");
+    for (const phase of ["qa", "export"] as const) {
+      const pick = routePhase(phase, { asset_type: "environment", interaction: "gates", spend_cap_usd: 0 });
+      expect(pick.tool_id, phase).not.toBe("tambora");
+      expect(pick.status, phase).toBe("ready");
+      const cand = pick.candidates.find(c => c.tool_id === "tambora");
+      expect(cand?.status, phase).toBe("slot");
+      expect(cand?.paid, phase).toBe(false);
+      expect(cand?.conflict, phase).toBe("CNF-026");
+    }
+    const pinned = routePhase("qa", { asset_type: "environment", interaction: "gates" }, "tambora");
+    expect(pinned.tool_id).toBe("tambora");
+    expect(pinned.pinned).toBe(true);
+    expect(pinned.status).toBe("slot");
+    expect(pinned.conflict).toBe("CNF-026");
+    expect(pinned.warnings.join(" ")).toContain("is slot");
+    expect(pinned.warnings.join(" ")).toContain("CNF-026");
+  });
   it("slot tools carry conflict refs; registry ids unique; bm25 carries status", () => {
     for (const id of ["libfive-fidget", "isoform", "womp", "unbound-loop", "shadertoy-iq"])
       expect(TOOL_REGISTRY.find(t => t.id === id)?.conflict, id).toMatch(/^CNF-\d+$/);

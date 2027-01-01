@@ -1384,3 +1384,15 @@ presence (CNF-006), H2 directory-probe rejection, M1 structural
 detectedOnly, M6 verbatim license tests (Done). M4 conflict-chip-on-
 verify left (chips are not installation-absence; see CNF-025); M2/M3/M5
 redesign items Deferred / Needs Review under CNF-025.
+
+## Tambora (feat/ecosystem-integrations, 2027-01-01)
+
+TAMBORA-001 catalog/router/preset: Tambora (ZDisket/Tambora v0.1,
+GPL-3.0-or-later) added as pipeline registry slot (qa/export,
+paid=false), Tech Stack View & Render card (catalog 66 -> 67 tools,
+View & Render 8 -> 9; probe none + depends_on blender, never
+verifies on the VM), and disabled Blender preset (Done; Blender 5.3
+requirement + Intel Arc/A770 untested upstream Deferred / Needs
+Review, CNF-026; desktop Blender version still unrecorded, CNF-005).
+Excluded forever list unchanged (OpenMoonRay, Babylon.js,
+dream-textures, paywalled Poly Haven ZIP).

@@ -10,10 +10,11 @@ import { buildTechStack, type TechStackDeps } from "../../server/src/features/te
 const EXCLUDED = /openmoonray|babylon|dream-textures|polyhavenassets/i;
 
 describe("tech-stack catalog integrity", () => {
-  it("66 tools, 6 categories, unique ids, keyword/bullet bounds, https urls", () => {
-    expect(TECH_STACK_CATALOG).toHaveLength(66);
+  it("67 tools, 6 categories, unique ids, keyword/bullet bounds, https urls", () => {
+    expect(TECH_STACK_CATALOG).toHaveLength(67);
     expect(TECH_STACK_CATEGORIES.length).toBeLessThanOrEqual(6);
-    expect(new Set(TECH_STACK_CATALOG.map((e) => e.id)).size).toBe(66);
+    expect(new Set(TECH_STACK_CATALOG.map((e) => e.id)).size).toBe(67);
+    expect(TECH_STACK_CATALOG.filter((e) => e.category === "view-render")).toHaveLength(9);
     const categories = new Set(TECH_STACK_CATEGORIES.map((c) => c.id));
     for (const entry of TECH_STACK_CATALOG) {
       expect(categories.has(entry.category), entry.id).toBe(true);
@@ -67,8 +68,8 @@ const item = async (deps: TechStackDeps, id: string) =>
 describe("tech-stack green-check honesty (injected probes)", () => {
   it("dedups: one item per tool, sources merged", async () => {
     const payload = await buildTechStack(baseDeps());
-    expect(payload.items).toHaveLength(66);
-    expect(new Set(payload.items.map((i) => i.id)).size).toBe(66);
+    expect(payload.items).toHaveLength(67);
+    expect(new Set(payload.items.map((i) => i.id)).size).toBe(67);
     const symplect = payload.items.find((i) => i.id === "symplect3d");
     expect(symplect?.sources).toEqual(expect.arrayContaining(
       ["catalog", "pipeline-registry", "ecosystem-registry", "actions"]));
@@ -260,5 +261,19 @@ describe("tech-stack green-check honesty (injected probes)", () => {
     } finally {
       await rm(root, { recursive: true, force: true });
     }
+  });
+  it("Tambora never verifies on this host, even with Blender detected (CNF-026)", async () => {
+    const tambora = await item(baseDeps({
+      env: { PATH: "", BLENDER_BIN: process.execPath },
+    }), "tambora");
+    expect(tambora?.installed.verified).toBe(false);
+    expect(tambora?.status.conflict).toBe("CNF-026");
+    expect(tambora?.status.paid).toBe(false);
+    expect(tambora?.status.pill).toBe("disabled"); // disabled preset wins over slot, as with Chisel
+    expect(tambora?.status.detail).toContain("Arc untested");
+    expect(tambora?.similar).toEqual(["symplect3d"]); // no Cycles/Eevee cards exist to reference
+    expect(tambora?.sources).toEqual(expect.arrayContaining(
+      ["catalog", "pipeline-registry", "blender-presets"]));
+    expect(tambora?.installed.missing.join(" ")).toContain("Blender");
   });
 });

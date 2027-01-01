@@ -1,5 +1,5 @@
 /**
- * Curated Tech Stack catalog (66 tools, 6 categories).
+ * Curated Tech Stack catalog (67 tools, 6 categories).
  *
  * Curated metadata only: category, keywords, bullets, relations,
  * depends_on and probe specs. Live fields (license warnings, status,
@@ -1987,6 +1987,65 @@ export const TECH_STACK_CATALOG: TechStackCatalogEntry[] = [
       "detectedOnly": true
     },
     "installedEvidence": "Actions detection: SYMPLECT3D_BIN or symplect3d on PATH (reported in detail; configured stays false); skill installed in custom-skills"
+  },
+  {
+    "id": "tambora",
+    "name": "Tambora",
+    "category": "view-render",
+    "keywords": [
+      "Vulkan ray tracing",
+      "Blender render engine",
+      "AI denoising"
+    ],
+    "bullets": [
+      "Free Blender render engine (ZDisket, v0.1, repo created Dec 28, 2026): pure Vulkan ray tracing, no CUDA/OptiX; reads Cycles materials/lights, so most scenes open and render.",
+      "Few rays, shared light: <=32spp stills, neighbor light-sharing (ReSTIR-style), bounce cache and temporal reuse, finished by AI denoising (author's Vulkan port of Intel OIDN3; NVIDIA NRD fallback).",
+      "Dev benchmarks (RTX 5090, Barbershop): stills 1.2-5.6x Cycles; with Persistent Data max 3.5x and Cycles wins 2/7 scenes; Preview Animation 624 frames/33s; Fast Animation 8spp ~13min vs 12.4h Cycles at NOT equal quality.",
+      "Requires Blender 5.3, Windows 10/11 or Ubuntu 24.04+, and an RT GPU. Targets RTX, AMD RX 6000-9000 and Intel Arc, but tested ONLY on NVIDIA (RTX 5090 Linux; Windows less tested) — Arc/A770 support is claimed, unproven.",
+      "Aims to look right, not match Cycles: simplified glass, brightness drift, residual grain; no OSL, stereo or rolling shutter. Claude Code-written; upstream accepts frontier-LLM PRs only.",
+      "Slot only here: disabled Blender preset, no Blender/GPU on the VM, desktop Blender version unrecorded (CNF-005/CNF-026) — never green-checks from this tab."
+    ],
+    "license": "GPL-3.0-or-later (bundled NVIDIA NRD own license)",
+    "url": "https://github.com/ZDisket/Tambora",
+    "paid": false,
+    "conflict": "CNF-026",
+    "statusKind": "slot",
+    "statusLabel": "slot (disabled Blender preset; Blender 5.3 + RT GPU required, Arc untested)",
+    "surfaces": [
+      "Pipeline registry/router",
+      "Blender presets"
+    ],
+    "skills": [
+      {
+        "id": "blender-skills",
+        "label": "blender-skills"
+      }
+    ],
+    "integratesWith": [
+      "blender",
+      "blender-mcp"
+    ],
+    "mcpServers": [
+      {
+        "id": "mcp-for-blender",
+        "label": "mcp-for-blender"
+      },
+      {
+        "id": "rust-blender-mcp",
+        "label": "rust-blender-mcp"
+      }
+    ],
+    "similar": [
+      "symplect3d"
+    ],
+    "dependsOn": [
+      "blender"
+    ],
+    "probe": {
+      "kind": "none",
+      "label": "Blender 5.3 extension not installed or probed; no Blender/GPU on VM, Arc untested (CNF-026)"
+    },
+    "installedEvidence": "none — cataloged slot + disabled preset only; no probe can verify it on this host"
   },
   {
     "id": "foreplay",

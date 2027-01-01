@@ -420,6 +420,37 @@ force-upgraded or silently hacked. Dates: 2026-12-31. Branch:
   from the same review are redesign-class and were NOT attempted;
   they remain open follow-ups under this entry for a later pass.
 
+
+## CNF-026 — Tambora: Blender 5.3 required, Intel Arc untested upstream
+- Wave/ticket: Tambora addition (2027-01-01). Component: pipeline
+  registry/router (qa/export), Tech Stack View & Render card (catalog
+  now 67 tools), Blender preset.
+- Requested vs actual: Tambora (ZDisket/Tambora, v0.1, repo created
+  2026-12-28, GPL-3.0-or-later, bundled NVIDIA NRD own license) is a
+  pure-Vulkan RT Blender render engine (no CUDA/OptiX) targeting RTX,
+  AMD RX 6000-9000 and Intel Arc — but upstream states it has been
+  tested ONLY on NVIDIA (RTX 5090 Linux; Windows less tested), so
+  Jerry's Arc A770 is claimed, not proven. It requires Blender 5.3
+  (Win10/11 or Ubuntu 24.04+, RT GPU); the VM has no Blender/GPU and
+  Jerry's desktop Blender version is still unrecorded (CNF-005), so
+  even the 5.3 precondition cannot be checked from here.
+- Risk if forced: presenting an untested-on-Arc v0.1 engine as a ready
+  render path; dev RTX 5090 benchmarks (stills 1.2-5.6x Cycles,
+  Persistent Data max 3.5x with Cycles winning 2/7, Fast Animation
+  8spp not equal quality) say nothing about A770 performance/quality.
+  Simplified glass, brightness drift, no OSL/stereo/rolling shutter.
+- Bypass: slot status in the router (never a ready pick; pin honored
+  with the slot warning, same as other slot tools), disabled Blender
+  preset, Tech Stack probe `none` + depends_on blender so it can never
+  green-check on this VM. Nothing installed or executed.
+- Reconciliation: (1) record desktop Blender version (CNF-005); if 5.3,
+  install the Tambora extension zip on the A770 box and smoke a still +
+  Preview Animation, reporting Arc results upstream (recommended);
+  (2) keep catalog-only until upstream tests Arc/AMD; (3) drop it.
+- Re-enable checklist: [ ] Blender 5.3 recorded on desktop
+  [ ] Tambora extension installed there [ ] A770 still render smoke
+  [ ] status flipped from slot only after that evidence.
+
 ## Intentionally Excluded (never install)
 OpenMoonRay/openmoonray, BabylonJS/Babylon.js, carson-katri/dream-textures,
 paywalled Poly-Haven/polyhavenassets Blender ZIP. See
