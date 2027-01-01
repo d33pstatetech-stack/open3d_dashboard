@@ -1,0 +1,264 @@
+import { describe, expect, it } from "vitest";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { AI_MODELS, BLENDER_PRESETS, REGISTRY_ENTRIES } from "../../server/src/ecosystem.js";
+import { TOOL_REGISTRY } from "../../server/src/pipeline/registry.js";
+import { TECH_STACK_CATALOG, TECH_STACK_CATEGORIES } from "../../server/src/features/tech-stack-catalog.js";
+import { buildTechStack, type TechStackDeps } from "../../server/src/features/tech-stack.js";
+
+const EXCLUDED = /openmoonray|babylon|dream-textures|polyhavenassets/i;
+
+describe("tech-stack catalog integrity", () => {
+  it("66 tools, 6 categories, unique ids, keyword/bullet bounds, https urls", () => {
+    expect(TECH_STACK_CATALOG).toHaveLength(66);
+    expect(TECH_STACK_CATEGORIES.length).toBeLessThanOrEqual(6);
+    expect(new Set(TECH_STACK_CATALOG.map((e) => e.id)).size).toBe(66);
+    const categories = new Set(TECH_STACK_CATEGORIES.map((c) => c.id));
+    for (const entry of TECH_STACK_CATALOG) {
+      expect(categories.has(entry.category), entry.id).toBe(true);
+      expect(entry.keywords.length, entry.id).toBeGreaterThanOrEqual(2);
+      expect(entry.keywords.length, entry.id).toBeLessThanOrEqual(4);
+      expect(entry.bullets.length, entry.id).toBeGreaterThanOrEqual(3);
+      expect(entry.bullets.length, entry.id).toBeLessThanOrEqual(6);
+      if (entry.url) expect(entry.url, entry.id).toMatch(/^https:\/\//);
+      expect(JSON.stringify(entry), entry.id).not.toMatch(EXCLUDED);
+    }
+  });
+
+  it("relations resolve, similar is never self, depends_on is acyclic", () => {
+    const ids = new Set(TECH_STACK_CATALOG.map((e) => e.id));
+    for (const entry of TECH_STACK_CATALOG) {
+      for (const ref of [...entry.integratesWith, ...entry.similar, ...entry.dependsOn])
+        expect(ids.has(ref), `${entry.id} -> ${ref}`).toBe(true);
+      expect(entry.similar).not.toContain(entry.id);
+    }
+    const byId = new Map(TECH_STACK_CATALOG.map((e) => [e.id, e]));
+    const visit = (id: string, path: string[]): void => {
+      expect(path, `cycle at ${id}`).not.toContain(id);
+      for (const dep of byId.get(id)?.dependsOn ?? []) visit(dep, [...path, id]);
+    };
+    for (const entry of TECH_STACK_CATALOG) visit(entry.id, []);
+  });
+
+  it("every registered tool has exactly one card; OpenGame is one siloed entry", () => {
+    const ids = TECH_STACK_CATALOG.map((e) => e.id);
+    for (const tool of TOOL_REGISTRY) expect(ids.filter((i) => i === tool.id), tool.id).toHaveLength(1);
+    for (const entry of REGISTRY_ENTRIES) expect(ids, entry.id).toContain(entry.id);
+    for (const model of AI_MODELS) expect(ids, model.id).toContain(model.id);
+    for (const preset of BLENDER_PRESETS) expect(ids, preset.id).toContain(preset.id);
+    const opengame = TECH_STACK_CATALOG.filter((e) => e.id === "opengame");
+    expect(opengame).toHaveLength(1);
+    expect(opengame[0]?.probe.kind).toBe("none");
+    expect(TOOL_REGISTRY.map((t) => t.id)).not.toContain("opengame");
+  });
+});
+
+const baseDeps = (over: Partial<TechStackDeps> = {}): TechStackDeps => ({
+  projectRoot: process.cwd(),
+  env: { PATH: "" },
+  adapters: [], actions: [], skillIds: [],
+  hasSecret: () => false,
+  ...over,
+});
+const item = async (deps: TechStackDeps, id: string) =>
+  (await buildTechStack(deps)).items.find((i) => i.id === id);
+
+describe("tech-stack green-check honesty (injected probes)", () => {
+  it("dedups: one item per tool, sources merged", async () => {
+    const payload = await buildTechStack(baseDeps());
+    expect(payload.items).toHaveLength(66);
+    expect(new Set(payload.items.map((i) => i.id)).size).toBe(66);
+    const symplect = payload.items.find((i) => i.id === "symplect3d");
+    expect(symplect?.sources).toEqual(expect.arrayContaining(
+      ["catalog", "pipeline-registry", "ecosystem-registry", "actions"]));
+  });
+
+  it("SYMPLECT3D_BIN=<real exe> is detected-bypassed, never verified", async () => {
+    const symplect = await item(baseDeps({
+      env: { PATH: "", SYMPLECT3D_BIN: process.execPath },
+      actions: [{ id: "symplect3d", configured: false, detected: true, conflict: "CNF-014",
+        detail: "symplect3d binary detected but Bypassed (see CONFLICTS.md#CNF-014): status-only",
+        setup: "" }],
+    }), "symplect3d");
+    expect(symplect?.installed.verified).toBe(false);
+    expect(symplect?.status.pill).toBe("bypassed");
+    expect(symplect?.status.label).toContain("Detected — Bypassed");
+    expect(symplect?.status.conflict).toBe("CNF-014");
+  });
+
+  it("Filament detected is bypassed; Blender detected without version is not verified", async () => {
+    const filament = await item(baseDeps({
+      actions: [{ id: "filament", configured: false, detected: true, conflict: "CNF-007",
+        detail: "Filament detected but Bypassed (see CONFLICTS.md#CNF-007): CLI flags unverified", setup: "" }],
+    }), "filament");
+    expect(filament?.installed.verified).toBe(false);
+    expect(filament?.status.label).toContain("Detected — Bypassed");
+    const blender = await item(baseDeps({
+      env: { PATH: "", BLENDER_BIN: process.execPath },
+    }), "blender");
+    expect(blender?.installed.verified).toBe(false);
+    expect(blender?.status.label).toContain("version unrecorded");
+    expect(JSON.stringify(blender)).not.toContain(process.execPath);
+  });
+
+  it("adapter degraded is amber, not verified; ready+health verifies", async () => {
+    const degraded = await item(baseDeps({
+      adapters: [{ id: "geomeshy", state: "degraded",
+        health: { ok: true, checked_at: null, duration_ms: null, detail: null, version: "0.1.0" },
+        setup_states: [{ id: "geomeshy-capabilities", ok: false, severity: "warn", message: "m", remedy: "r", docs_ref: null }] }],
+    }), "geomeshy");
+    expect(degraded?.installed.verified).toBe(false);
+    expect(degraded?.status.pill).toBe("degraded");
+    expect(degraded?.installed.missing.join(" ")).toContain("geomeshy-capabilities");
+    const ready = await item(baseDeps({
+      adapters: [{ id: "geomeshy", state: "ready",
+        health: { ok: true, checked_at: null, duration_ms: null, detail: null, version: "0.1.0" },
+        setup_states: [] }],
+    }), "geomeshy");
+    expect(ready?.installed.verified).toBe(true);
+  });
+
+  it("skill present but dependency missing does not verify; disabled never verifies", async () => {
+    const payload = await buildTechStack(baseDeps({
+      skillIds: ["blender-skills", "phase-mesh-gen"],
+    }));
+    const skills = payload.items.find((i) => i.id === "blender-skills");
+    expect(skills?.installed.verified).toBe(false);
+    expect(skills?.installed.evidence.join(" ")).toContain("present");
+    expect(skills?.installed.missing.join(" ")).toContain("Blender");
+    expect(skills?.status.pill).toBe("disabled");
+  });
+
+  it("env/URL presence is configured, never verified (keys, Mesh2Motion)", async () => {
+    const payload = await buildTechStack(baseDeps({
+      hasSecret: () => true,
+      actions: [{ id: "mesh2motion", configured: true, conflict: null,
+        detail: "Mesh2Motion URL configured", setup: "" }],
+    }));
+    for (const id of ["jev", "modal", "mesh2motion"]) {
+      const found = payload.items.find((i) => i.id === id);
+      expect(found?.installed.verified, id).toBe(false);
+      expect(found?.status.pill, id).toBe("configured");
+    }
+    // trellis2 depends on Modal: presence-only dependency blocks the check.
+    expect(payload.items.find((i) => i.id === "trellis2")?.installed.verified).toBe(false);
+  });
+
+  it("bundled node modules verify; spark needs three.js", async () => {
+    const payload = await buildTechStack(baseDeps());
+    for (const id of ["threejs", "spark", "gltf-transform", "meshoptimizer", "sdf-world"])
+      expect(payload.items.find((i) => i.id === id)?.installed.verified, id).toBe(true);
+    expect(payload.items.find((i) => i.id === "opengame")?.installed.verified).toBe(false);
+  });
+
+  it("source registry license/conflict wins over curation", async () => {
+    const trellis = await item(baseDeps(), "trellis2");
+    expect(trellis?.license).toContain("CC BY-NC"); // AI_MODELS warning, not catalog summary
+    const chisel = await item(baseDeps(), "chisel");
+    expect(chisel?.status.conflict).toBe("CNF-018");
+    expect(chisel?.status.paid).toBe(true);
+  });
+
+  it("license warnings verbatim from pipeline registry (three-blocks, Pocket Factory, Chisel)", async () => {
+    const payload = await buildTechStack(baseDeps());
+    const licenseOf = (id: string) => payload.items.find((i) => i.id === id)?.license;
+    // Exact registry strings, not the shorter catalog summaries.
+    expect(licenseOf("three-blocks-sdf")).toBe(
+      "WARNING: npm packages found are PolyForm Noncommercial 1.0.0; core license unverified \u2014 do not treat as MIT");
+    expect(licenseOf("pocket-factory")).toBe("Closed/unreleased (@ty_kra_lab); no public license");
+    expect(licenseOf("chisel")).toBe(
+      "GPL, paid tiers $35/$60/$160; Dec 2026 GPL source-availability dispute unresolved");
+  });
+
+  it("PYMESHLAB2_PYTHON=<real executable> is configured/detected only, never verified (CNF-006)", async () => {
+    const saved = process.env.PYMESHLAB2_PYTHON;
+    process.env.PYMESHLAB2_PYTHON = process.execPath; // real executable file
+    try {
+      // No injected actions: exercises actionsStatus env detection end to end.
+      const py = await item({
+        projectRoot: process.cwd(), env: { PATH: "" },
+        adapters: [], skillIds: [], hasSecret: () => false,
+      }, "pymeshlab2");
+      expect(py?.installed.verified).toBe(false);
+      expect(py?.status.pill).toBe("configured");
+      expect(py?.status.label).not.toContain("Verified");
+      // Detail/conflict merge consistently: no stale bypassed detail.
+      expect(py?.status.detail).toContain("importability unverified");
+      expect(py?.status.detail).not.toContain("bypassed (not installed)");
+      expect(py?.status.conflict).toBe("CNF-006");
+      expect(py?.installed.missing.join(" ")).toContain("never counts as verified");
+      expect(JSON.stringify(py)).not.toContain(process.execPath);
+    } finally {
+      if (saved !== undefined) process.env.PYMESHLAB2_PYTHON = saved;
+      else delete process.env.PYMESHLAB2_PYTHON;
+    }
+  });
+
+  it("PYMESHLAB2_PYTHON=<directory> does not even configure", async () => {
+    const saved = process.env.PYMESHLAB2_PYTHON;
+    process.env.PYMESHLAB2_PYTHON = process.cwd(); // directory: access(X_OK) passes, stat.isFile must reject
+    try {
+      const py = await item({
+        projectRoot: process.cwd(), env: { PATH: "" },
+        adapters: [], skillIds: [], hasSecret: () => false,
+      }, "pymeshlab2");
+      expect(py?.installed.verified).toBe(false);
+      expect(py?.status.pill).toBe("bypassed");
+      expect(py?.status.conflict).toBe("CNF-006");
+    } finally {
+      if (saved !== undefined) process.env.PYMESHLAB2_PYTHON = saved;
+      else delete process.env.PYMESHLAB2_PYTHON;
+    }
+  });
+
+  it("detectedOnly action reporting configured stays Detected-Bypassed, verified=false (structural, no detail-text match)", async () => {
+    // Detail deliberately lacks the word "detected": pill must come from
+    // the catalog detectedOnly flag + action booleans, not a regex.
+    const payload = await buildTechStack(baseDeps({
+      actions: [
+        { id: "filament", configured: true, detected: true, conflict: "CNF-007",
+          detail: "cmgen present under FILAMENT_BIN_DIR", setup: "" },
+        { id: "symplect3d", configured: true, conflict: "CNF-014",
+          detail: "binary present via SYMPLECT3D_BIN", setup: "" },
+      ],
+    }));
+    for (const [id, conflict] of [["filament", "CNF-007"], ["symplect3d", "CNF-014"]] as const) {
+      const found = payload.items.find((i) => i.id === id);
+      expect(found?.installed.verified, id).toBe(false);
+      expect(found?.status.pill, id).toBe("bypassed");
+      expect(found?.status.label, id).toContain("Detected \u2014 Bypassed");
+      expect(found?.status.conflict, id).toBe(conflict);
+    }
+  });
+
+  it("directory paths do not detect/verify (env_executable, PATH, file, node_module probes)", async () => {
+    // BLENDER_BIN pointing at a directory: not detected.
+    const blender = await item(baseDeps({
+      env: { PATH: "", BLENDER_BIN: process.cwd() },
+    }), "blender");
+    expect(blender?.installed.verified).toBe(false);
+    expect(blender?.installed.evidence).toEqual([]);
+    expect(blender?.status.label).not.toContain("version unrecorded");
+
+    const root = await mkdtemp(path.join(tmpdir(), "techstack-dir-"));
+    try {
+      // PATH entry that is a directory named like the executable.
+      await mkdir(path.join(root, "bin", "sculta"), { recursive: true });
+      // node_module package.json as a directory; bundled file as a directory.
+      await mkdir(path.join(root, "node_modules", "meshoptimizer", "package.json"), { recursive: true });
+      await mkdir(path.join(root, "server", "src", "ecosystem.ts"), { recursive: true });
+      const payload = await buildTechStack(baseDeps({
+        projectRoot: root,
+        env: { PATH: path.join(root, "bin") },
+      }));
+      for (const id of ["sculta", "meshoptimizer", "poly-haven"]) {
+        const found = payload.items.find((i) => i.id === id);
+        expect(found?.installed.verified, id).toBe(false);
+        expect(found?.installed.evidence, id).toEqual([]);
+      }
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+});

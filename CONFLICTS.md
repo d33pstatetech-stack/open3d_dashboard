@@ -186,6 +186,11 @@ force-upgraded or silently hacked. Dates: 2026-12-31. Branch:
 - Reconciliation: (1) keep all pages (recommended); (2) group secondary pages
   under a "More" menu; (3) Jerry picks a reduced nav.
 - Re-enable checklist: [ ] Jerry confirms nav acceptable.
+- Amendment (2026-12-31, Tech Stack tab): Jerry explicitly requested a
+  "Tech Stack" tab, so nav grows by exactly one page (#techstack, after
+  Asset pipeline). This is his decision against the compact-nav bypass
+  above; no existing page removed or renamed. Recorded here per protocol;
+  the "More" menu reconciliation stays open if sprawl bites later.
 
 ## CNF-013 — geomeshy-capabilities.json absent from VM copy
 - Wave/ticket: testing (ECO-050). Component: integration suite.
@@ -362,6 +367,58 @@ force-upgraded or silently hacked. Dates: 2026-12-31. Branch:
   dual-contouring bake (recommended); (2) keep catalog-only.
 - Re-enable checklist: [ ] tool installed + license recorded
   [ ] bake smoke to glTF [ ] status flipped to ready.
+
+## CNF-024 — Tech Stack UI not browser-verified on VM
+- Wave/ticket: Tech Stack tab (2026-12-31). Component: web UI.
+- Requested vs actual: card grid + native <dialog> modal (backdrop-click
+  close, selection swap, focus/scroll reset) implemented and build/type/
+  lint/unit verified; the VM has no browser verification path (CNF-001),
+  so layout, dialog behavior and better-ui shadow-ring rendering are not
+  visually verified. Same class as CNF-020.
+- Risk if forced: claiming a polished, working modal from code reading.
+- Bypass: code follows the existing Add Tool/Registry dialog pattern;
+  state is read from the component, not rendered. Nothing faked.
+- Reconciliation: (1) Jerry opens #techstack on the desktop, clicks a
+  card, swaps via a relation sub-card, closes via backdrop/Esc
+  (recommended); (2) accept code-only evidence.
+- Re-enable checklist: [ ] grid renders 6 categories [ ] modal opens/swaps/
+  closes [ ] green checks match the header count.
+
+## CNF-025 — Tech Stack curation vs source registries; siloed/unprobed entries
+- Wave/ticket: Tech Stack tab (2026-12-31). Component: catalog merge.
+- Requested vs actual: curated metadata (66 tools) can drift from the
+  source registries. Where they disagree the source wins at request time
+  (AI_MODELS license warnings over catalog summaries, e.g. TRELLIS.2;
+  disabled registry/preset entries; router watchlist/bypassed; conflict
+  and paid from the pipeline registry). symplect3d is the one deliberate
+  exception: its registry skill entry is disabled but the card keeps its
+  bypassed identity (CNF-014). Six curated tools have no URL (Pocket
+  Factory, MagicaCSG, Unbound Loop, Substance Modeler, Unity,
+  blender-mcp) — cards render without an external link rather than a
+  guessed one. OpenGame is exactly one siloed card: installed on the VM
+  (no Chrome/git-lfs), 472 templates internal, not in dashboard
+  registries, and deliberately NOT probed, so it never shows a green
+  check from this tab. User-added adapters with no catalog card are not
+  shown (catalog integrity test fails if a registered tool lacks a card).
+- Risk if forced: stale license/status presented as live truth; a green
+  check the dashboard cannot actually evidence.
+- Bypass: merge-at-request + honesty rules in
+  server/src/features/tech-stack.ts; evidence names mechanisms only.
+- Reconciliation: (1) add catalog cards when registries grow (test
+  enforces); (2) probe OpenGame if it ever joins the dashboard.
+- Re-enable checklist: [ ] desktop green-check set sanity-checked
+  [ ] OpenGame probe decision.
+- Follow-up (pre-push review of 77cc9f5, 2026-12-31): H1/H2/M1/M6 fixed
+  in the follow-up commit (pymeshlab2 configured/detected only, never
+  verified, CNF-006; directory paths rejected by stat.isFile in all
+  probes; detectedOnly honored structurally via ActionStatus.detected,
+  no detail-text regex; verbatim license assertions added). M4 left
+  as-is deliberately: verified cards that still carry a conflict chip
+  (Spark CNF-004 sample verification, GeoMeshy CNF-013, Poly Haven
+  CNF-010, sdf-world CNF-022) are not installation-absence conflicts,
+  so dropping the chip on verify would hide live caveats. M2/M3/M5
+  from the same review are redesign-class and were NOT attempted;
+  they remain open follow-ups under this entry for a later pass.
 
 ## Intentionally Excluded (never install)
 OpenMoonRay/openmoonray, BabylonJS/Babylon.js, carson-katri/dream-textures,

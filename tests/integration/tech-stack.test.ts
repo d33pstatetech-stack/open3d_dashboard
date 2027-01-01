@@ -1,0 +1,56 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { appFixture } from "../support/app-fixture.js";
+
+let fx: Awaited<ReturnType<typeof appFixture>> | undefined;
+afterEach(async () => { await fx?.dispose(); fx = undefined; });
+
+describe("GET /api/ecosystem/tech-stack", () => {
+  it("200 shape: 6 categories, 66 deduped items, relations resolve", async () => {
+    fx = await appFixture();
+    const res = await fx.app.request("/api/ecosystem/tech-stack?refresh=1");
+    expect(res.status).toBe(200);
+    const payload = await res.json() as {
+      generated_at: string; checked_at: string;
+      categories: Array<{ id: string; label: string; description: string }>;
+      items: Array<{ id: string; category: string; keywords: string[];
+        status: { pill: string; label: string; conflict: string | null; paid: boolean };
+        installed: { verified: boolean; evidence: string[]; missing: string[] };
+        integrates_with: string[]; similar: string[]; sources: string[] }>;
+    };
+    expect(payload.categories).toHaveLength(6);
+    expect(payload.items).toHaveLength(66);
+    const ids = new Set(payload.items.map((i) => i.id));
+    expect(ids.size).toBe(66);
+    for (const item of payload.items) {
+      for (const ref of [...item.integrates_with, ...item.similar])
+        expect(ids.has(ref), `${item.id} -> ${ref}`).toBe(true);
+      if (item.installed.verified) expect(item.installed.evidence.length).toBeGreaterThan(0);
+    }
+    expect(payload.items.filter((i) => i.id === "opengame")).toHaveLength(1);
+  });
+
+  it("no secret/env values or absolute paths in payload; bypassed carry conflicts", async () => {
+    process.env.JEV_API_KEY = "jev-secret-value-should-not-leak";
+    process.env.SYMPLECT3D_BIN = process.execPath;
+    try {
+      fx = await appFixture();
+      const res = await fx.app.request("/api/ecosystem/tech-stack?refresh=1");
+      const text = await res.text();
+      expect(text).not.toContain("jev-secret-value-should-not-leak");
+      expect(text).not.toContain(process.execPath);
+      expect(text).not.toContain(process.cwd());
+      const payload = JSON.parse(text) as { items: Array<{
+        id: string; status: { pill: string; conflict: string | null };
+        installed: { verified: boolean } }> };
+      const byId = new Map(payload.items.map((i) => [i.id, i]));
+      expect(byId.get("jev")?.installed.verified).toBe(false);
+      expect(byId.get("symplect3d")?.installed.verified).toBe(false);
+      expect(byId.get("symplect3d")?.status.conflict).toBe("CNF-014");
+      expect(byId.get("filament")?.status.conflict).toBe("CNF-007");
+      expect(byId.get("filament")?.installed.verified).toBe(false);
+    } finally {
+      delete process.env.JEV_API_KEY;
+      delete process.env.SYMPLECT3D_BIN;
+    }
+  });
+});

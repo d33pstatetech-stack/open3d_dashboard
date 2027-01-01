@@ -30,6 +30,7 @@ import {
   normalizeToolHealth,
 } from './normalize';
 import { asArray, asRecord, asText } from '@/lib/guards';
+import type { TechStackPayload } from '@/lib/tech-stack-model';
 import type {
   ArgvPreview,
   CapabilitiesSectionResponse,
@@ -480,7 +481,7 @@ export const ecoRegistryExportPreview = (body: Record<string, unknown>): Promise
 export interface EcoPreset { id: string; name: string; repo: string; disabled: boolean; notes: string; conflict: string }
 export const ecoBlenderPresets = async (): Promise<EcoPreset[]> =>
   (await apiJson<{ items: EcoPreset[] }>('/ecosystem/blender/presets')).items;
-export interface EcoActionStatus { id: string; configured: boolean; conflict: string | null; detail: string; setup: string }
+export interface EcoActionStatus { id: string; configured: boolean; detected?: boolean; conflict: string | null; detail: string; setup: string }
 export const ecoActionsStatus = async (): Promise<EcoActionStatus[]> =>
   (await apiJson<{ items: EcoActionStatus[] }>('/ecosystem/actions/status')).items;
 export const ecoRunAction = (body: Record<string, unknown>): Promise<Record<string, unknown>> =>
@@ -504,3 +505,6 @@ export const ecoAiDownload = (id: string, body: Record<string, unknown>): Promis
 
 export const ecoAiGetJob = (id: string): Promise<EcoAiJob> =>
   apiJson(`/ecosystem/ai-workers/jobs/${encodeURIComponent(id)}`);
+
+export const ecoTechStack = (refresh = false): Promise<TechStackPayload> =>
+  apiJson(`/ecosystem/tech-stack${refresh ? '?refresh=1' : ''}`);

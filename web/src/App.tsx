@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+﻿import { Suspense, lazy, useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import type { GlossaryEntry, Job } from '@shared/contract';
 import { glossaryOverlay } from 'virtual:local-fixtures';
 import { getDiagnostics, getJob, listTools, registerTool, runDiagnostics, runToolHealth, type ToolManifestInput } from '@/api/endpoints';
@@ -17,8 +17,9 @@ import { Harness, Images } from '@/ui/Harness';
 import Pipeline from '@/ui/Pipeline';
 import { AiWorkers, Blender, ExternalAssets } from '@/ui/Ecosystem';
 import { ecosystemGlossary } from '@/ui/ecosystem-glossary';
+const TechStack = lazy(() => import('@/ui/TechStack'));
 
-const pages = { commands: 'Commands', files: 'Files', registry: 'MCP / Skills', harness: 'LLM harness', images: 'Image routes', pipeline: 'Asset pipeline', settings: 'Settings', assets: 'External Assets', blender: 'Blender', aiworkers: 'AI Workers', foreplay: 'Foreplay' } as const;
+const pages = { commands: 'Commands', files: 'Files', registry: 'MCP / Skills', harness: 'LLM harness', images: 'Image routes', pipeline: 'Asset pipeline', techstack: 'Tech Stack', settings: 'Settings', assets: 'External Assets', blender: 'Blender', aiworkers: 'AI Workers', foreplay: 'Foreplay' } as const;
 type Page = keyof typeof pages | 'docs' | 'kanban';
 const labels = { ...pages, docs: 'Documentation', kanban: 'Kanban' };
 const currentPage = (): Page => Object.keys(labels).includes(location.hash.slice(1)) ? location.hash.slice(1) as Page : 'commands';
@@ -58,6 +59,7 @@ export function App() {
         {page === 'files' && <Files tool={tool} selected={file} onFile={setFile} cap={cap} onJob={showJob} onJobId={id => { void getJob(id).then(showJob, e => { setDecision(previous => [...previous, { error: message(e) }]); showJobs(true); }); }} />}
         {page === 'registry' && <Registry />}
         {page === 'pipeline' && <Pipeline />}
+        {page === 'techstack' && <Suspense fallback={<p role="status">Loading tech stack…</p>}><TechStack /></Suspense>}
         {page === 'settings' && <Settings onReconnect={reconnect} />}
         {page === 'harness' && <Harness tool={tool} images={images} preview={preview} />}
         {page === 'images' && <Images tool={tool} adapter={adapter} images={images} onImage={image => setImages(previous => [...previous.filter(row => row.id !== image.id), image])} remove={id => setImages(previous => previous.filter(row => row.id !== id))} onJob={showJob} />}

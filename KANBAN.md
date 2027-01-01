@@ -1363,3 +1363,24 @@ Blender preset, symplect3d Actions detection status-only (Done;
 installs/enablement Deferred / Needs Review, CNF-014/018/019).
 Docs: docs/WORLD-WORKFLOW.md. Excluded forever list unchanged
 (OpenMoonRay, Babylon.js, dream-textures, paywalled Poly Haven ZIP).
+
+## Tech Stack tab (feat/ecosystem-integrations, 2026-12-31)
+
+TECH-001 server: curated catalog (66 tools, 6 categories) in
+server/src/features/tech-stack-catalog.ts merged at request time with
+TOOL_REGISTRY / REGISTRY_ENTRIES / AI_MODELS / BLENDER_PRESETS / adapter
+summaries / actionsStatus / scanSkills (source registries win);
+GET /api/ecosystem/tech-stack with fs-only probes and recursive
+depends_on green-check honesty (Done; curation-drift/siloed-entry
+Deferred / Needs Review, CNF-025).
+TECH-002 web: #techstack page after Asset pipeline (Jerry's explicit
+request, recorded against CNF-012), card grid + native dialog modal
+with relation/similar sub-cards, search, Refresh (Done; browser
+verification Deferred / Needs Review, CNF-024).
+Excluded forever list unchanged (OpenMoonRay, Babylon.js,
+dream-textures, paywalled Poly Haven ZIP) — asserted in unit tests.
+Pre-push review fixes (77cc9f5): H1 pymeshlab2 never verifies on env
+presence (CNF-006), H2 directory-probe rejection, M1 structural
+detectedOnly, M6 verbatim license tests (Done). M4 conflict-chip-on-
+verify left (chips are not installation-absence; see CNF-025); M2/M3/M5
+redesign items Deferred / Needs Review under CNF-025.

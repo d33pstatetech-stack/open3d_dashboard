@@ -42,8 +42,9 @@ import { resolveBundle, scanSkills } from "../pipeline/skills.js";
 import { QA_QUESTIONS, opencodeAdapter, planBatch, validateManifest } from "../pipeline/manifest.js";
 import { MAX_ABS, evalSdf, generateWgsl, groundHeight, validateSdfGraph, worldWorkflowPlan, type Vec3 } from "../pipeline/world.js";
 import { AI_MODELS, AiWorkers, BLENDER_PRESETS, PolyhavenClient, REGISTRY_ENTRIES,
-  actionsStatus, downloadResult, duplicateSkills, mapsynthScanName, registryExportPreview,
-  runFileAction } from "../ecosystem.js";
+  actionsStatus, detectBlender, downloadResult, duplicateSkills, mapsynthScanName,
+  registryExportPreview, runFileAction } from "../ecosystem.js";
+import { getTechStack } from "../features/tech-stack.js";
 
 export interface AppDeps {
   env: ServerEnv;
@@ -1291,13 +1292,15 @@ export function createApp(deps: AppDeps): Hono<{ Variables: { requestId: string 
     items: REGISTRY_ENTRIES, duplicates: await duplicateSkills(deps.env.projectRoot) }));
   app.post("/api/ecosystem/registry/export-preview", async (c) =>
     c.json(registryExportPreview(asRecord(await c.req.json().catch(() => ({}))) ?? {})));
-  app.get("/api/ecosystem/blender/presets", async (c) => {
-    const { access } = await import("node:fs/promises");
-    const candidates = [process.env.BLENDER_BIN, ...(process.env.PATH ?? "").split(path.delimiter).map((d) => path.join(d, "blender"))].filter(Boolean) as string[];
-    let detected = false;
-    for (const cand of candidates) { try { await access(cand); detected = true; break; } catch { /* keep looking */ } }
-    return c.json({ items: BLENDER_PRESETS, blender_detected: detected });
-  });
+  app.get("/api/ecosystem/blender/presets", async (c) =>
+    c.json({ items: BLENDER_PRESETS, blender_detected: await detectBlender() }));
+  // Tech Stack tab: curated catalog merged with live registries; probes are
+  // fs-access only, evidence names mechanisms, never env values/paths.
+  app.get("/api/ecosystem/tech-stack", async (c) => c.json(await getTechStack({
+    projectRoot: deps.env.projectRoot,
+    adapters: deps.registry.summaries(),
+    hasSecret: (name) => Boolean(readSecret(deps.paths.secrets, name) ?? process.env[name]?.trim()),
+  }, c.req.query("refresh") === "1")));
   app.get("/api/ecosystem/actions/status", async (c) => c.json({ items: await actionsStatus(deps.env.projectRoot) }));
   app.post("/api/ecosystem/actions/run", async (c) => c.json(await runFileAction(
     { roots: deps.roots, protectedSet: deps.protectedSet, projectRoot: deps.env.projectRoot },

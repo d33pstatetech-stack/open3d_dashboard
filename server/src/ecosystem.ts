@@ -5,7 +5,7 @@
  * exposes secrets to the client.
  */
 import { spawn } from "node:child_process";
-import { access, mkdir, readdir, writeFile } from "node:fs/promises";
+import { access, mkdir, readdir, stat, writeFile } from "node:fs/promises";
 import { constants } from "node:fs";
 import https from "node:https";
 import net from "node:net";
@@ -16,6 +16,7 @@ import { assertHostAllowed, fetchGuarded, parseGuardedUrl } from "./security/ssr
 import { resolveInRoot } from "./security/paths.js";
 import type { RootsStore } from "./files/roots.js";
 import type { ProtectedSet } from "./security/protected.js";
+import { pathCandidates } from "./adapters/resolve.js";
 
 export const POLYHAVEN_UA =
   "3d-control-plane/0.1.0 (+https://github.com/d33pstatetech-stack/open3d_dashboard; local 3D dashboard)";
@@ -150,16 +151,39 @@ export function filamentArgv(_binDir: string, tool: string, _input: string, _out
 }
 
 async function executable(p: string): Promise<boolean> {
-  try { await access(p, constants.X_OK); return true; } catch { return false; }
+  // access(X_OK) passes on directories; require a regular file too
+  // (stat follows symlinks, so venv-python symlinks still count).
+  try {
+    if (!(await stat(p)).isFile()) return false;
+    await access(p, constants.X_OK); return true;
+  } catch { return false; }
 }
-async function onPath(name: string): Promise<string | null> {
-  for (const dir of (process.env.PATH ?? "").split(path.delimiter)) {
-    if (dir && await executable(path.join(dir, name))) return path.join(dir, name);
+/** PATH lookup via pathCandidates (Windows PATHEXT-aware), fs-access only. */
+async function onPath(name: string, env: NodeJS.ProcessEnv = process.env): Promise<string | null> {
+  for (const candidate of pathCandidates(name, env)) {
+    if (await executable(candidate)) return candidate;
   }
   return null;
 }
+export { executable, onPath };
 
-export interface ActionStatus { id: string; configured: boolean; conflict: string | null; detail: string; setup: string }
+/** Shared Blender detection (BLENDER_BIN or PATH, executable bit required).
+ * Detection only: version stays unrecorded until checked on the desktop
+ * (CNF-005), so callers must not treat this as verified. */
+export async function detectBlender(env: NodeJS.ProcessEnv = process.env): Promise<boolean> {
+  const bin = env.BLENDER_BIN?.trim();
+  if (bin && await executable(bin)) return true;
+  return (await onPath("blender", env)) !== null;
+}
+
+export interface ActionStatus {
+  id: string; configured: boolean; conflict: string | null; detail: string; setup: string;
+  /** Structural detection signal (binary/python/URL present), separate
+   * from configured: detected-but-bypassed actions (Filament, symplect3d)
+   * set detected true while configured stays false. Consumers must use
+   * this boolean, never parse detail text. */
+  detected?: boolean;
+}
 export async function actionsStatus(projectRoot: string): Promise<ActionStatus[]> {
   const py = process.env.PYMESHLAB2_PYTHON?.trim() || null;
   const pyOk = py ? await executable(py) : false;
@@ -172,14 +196,16 @@ export async function actionsStatus(projectRoot: string): Promise<ActionStatus[]
   if (m2mRaw) { try { const u = new URL(m2mRaw); if (u.protocol === "http:" || u.protocol === "https:") m2m = u.toString(); } catch { m2m = null; } }
   void projectRoot;
   return [
-    { id: "repair", configured: pyOk, conflict: pyOk ? null : "CNF-006",
-      detail: pyOk ? "pymeshlab2 python configured" : "Not configured / Bypassed (see CONFLICTS.md#CNF-006)",
+    // configured = executable python present only; the pymeshlab2 library
+    // itself is never import-probed, so CNF-006 stays attached either way.
+    { id: "repair", configured: pyOk, detected: pyOk, conflict: "CNF-006",
+      detail: pyOk ? "pymeshlab2 python configured (library importability unverified, CNF-006)" : "Not configured / Bypassed (see CONFLICTS.md#CNF-006)",
       setup: "Download pymeshlab2 wheel from github.com/cnr-isti-vclab/meshlab2 releases (not PyPI), pip install into a venv (Python >=3.12), set PYMESHLAB2_PYTHON to that venv python." },
-    { id: "filament", configured: false, conflict: "CNF-007",
+    { id: "filament", configured: false, detected: Boolean(cmgen), conflict: "CNF-007",
       detail: cmgen ? "Filament detected but Bypassed (see CONFLICTS.md#CNF-007): CLI flags unverified"
         : "Not configured / Bypassed (see CONFLICTS.md#CNF-007)",
       setup: "Install Filament CLI tools, set FILAMENT_BIN_DIR, then verify cmgen/filamesh flags against --help before enabling." },
-    { id: "mesh2motion", configured: Boolean(m2m), conflict: m2m ? null : "CNF-008",
+    { id: "mesh2motion", configured: Boolean(m2m), detected: Boolean(m2m), conflict: m2m ? null : "CNF-008",
       detail: m2m ? "Mesh2Motion URL configured" : "Not configured / Bypassed (see CONFLICTS.md#CNF-008)",
       setup: "Run Mesh2Motion sidecar (docker compose up -d -> :3000, or npm run dev on a free port) and set MESH2MOTION_URL. GLB/GLTF only." },
     // symplect3d is status-only: scenes are authored as Rust examples, so
@@ -187,7 +213,7 @@ export async function actionsStatus(projectRoot: string): Promise<ActionStatus[]
     // (CNF-014). Like Filament above, configured stays false even when
     // the binary is detected — detection is reported in detail only,
     // and runFileAction refuses it explicitly.
-    { id: "symplect3d", configured: false, conflict: "CNF-014",
+    { id: "symplect3d", configured: false, detected: Boolean(symp), conflict: "CNF-014",
       detail: symp ? "symplect3d binary detected but Bypassed (see CONFLICTS.md#CNF-014): status-only, scene authoring is Rust examples, no file action wired"
         : "Not configured / Bypassed (see CONFLICTS.md#CNF-014)",
       setup: "cargo build --release from github.com/tuzuminami/symplect3d v0.4.0, then set SYMPLECT3D_BIN to the binary (or put symplect3d on PATH). CPU render: minutes/frame." },

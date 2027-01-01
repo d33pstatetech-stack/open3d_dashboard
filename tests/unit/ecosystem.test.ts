@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import {
-  AI_MODELS, AiWorkers, BLENDER_PRESETS, REGISTRY_ENTRIES, actionsStatus, assertSecretHostBinding, resultUrls,
+  AI_MODELS, AiWorkers, BLENDER_PRESETS, REGISTRY_ENTRIES, actionsStatus, assertSecretHostBinding, detectBlender, executable, resultUrls,
   PolyhavenClient, assertPolyhavenUrl, driverPayload,
   filamentArgv, mapsynthScanName, mesh2motionSupported, pymeshlab2Argv,
   registryExportPreview, runFileAction, siblingOutput, validateEndpointUrl, validateRepairParams,
@@ -163,6 +166,45 @@ describe("symplect3d detected-but-refused (review fix)", () => {
     } finally {
       if (savedBin !== undefined) process.env.SYMPLECT3D_BIN = savedBin;
       else delete process.env.SYMPLECT3D_BIN;
+    }
+  });
+  it("directory paths never detect: executable/detectBlender/actionsStatus require a regular file", async () => {
+    const dir = process.cwd(); // access(X_OK) passes on directories
+    expect(await executable(dir)).toBe(false);
+    expect(await executable(process.execPath)).toBe(true);
+    expect(await detectBlender({ BLENDER_BIN: dir, PATH: "" })).toBe(false);
+    expect(await detectBlender({ BLENDER_BIN: process.execPath, PATH: "" })).toBe(true);
+    const saved = {
+      PYMESHLAB2_PYTHON: process.env.PYMESHLAB2_PYTHON,
+      SYMPLECT3D_BIN: process.env.SYMPLECT3D_BIN,
+      FILAMENT_BIN_DIR: process.env.FILAMENT_BIN_DIR,
+      PATH: process.env.PATH,
+    };
+    const filRoot = await mkdtemp(path.join(tmpdir(), "filament-dir-"));
+    await mkdir(path.join(filRoot, "cmgen")); // cmgen itself is a directory
+    process.env.PYMESHLAB2_PYTHON = dir;
+    process.env.SYMPLECT3D_BIN = dir;
+    process.env.FILAMENT_BIN_DIR = filRoot;
+    process.env.PATH = "/nonexistent";
+    try {
+      const statuses = await actionsStatus(process.cwd());
+      const repair = statuses.find(s => s.id === "repair");
+      expect(repair?.configured).toBe(false);
+      expect(repair?.detected).toBe(false);
+      expect(repair?.conflict).toBe("CNF-006");
+      const symp = statuses.find(s => s.id === "symplect3d");
+      expect(symp?.configured).toBe(false);
+      expect(symp?.detected).toBe(false);
+      expect(symp?.detail).toContain("Not configured");
+      const filament = statuses.find(s => s.id === "filament");
+      expect(filament?.configured).toBe(false);
+      expect(filament?.detected).toBe(false);
+    } finally {
+      await rm(filRoot, { recursive: true, force: true });
+      for (const [key, value] of Object.entries(saved)) {
+        if (value !== undefined) process.env[key] = value;
+        else delete process.env[key];
+      }
     }
   });
   it("registry entry ids are unique", () => {
