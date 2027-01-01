@@ -208,6 +208,32 @@ describe("slot honesty + paid filter (review fixes)", () => {
     expect(pinned.warnings.join(" ")).toContain("CNF-027");
     expect(pinned.warnings.join(" ")).toContain("violates hard filter");
   });
+  it("bob is probe-gated ready beside Sculta: runner-up mechanical, pin honored (CNF-028)", () => {
+    const decl = TOOL_REGISTRY.find(t => t.id === "bob");
+    expect(decl?.status).toBe("ready");
+    expect(decl?.paid).toBe(false);
+    expect(decl?.conflict).toBe("CNF-028");
+    expect(decl?.phases).toEqual(["concept", "mesh_gen"]);
+    expect(decl?.url).toBe("https://github.com/Bndrwe/bob");
+    expect(decl?.license).toContain("MIT");
+    // Exact-dimension mechanical: Sculta still wins, Bob is the
+    // eligible ready runner-up (not a slot, no slot warning).
+    const pick = routePhase("mesh_gen",
+      { asset_type: "mechanical", exact_dimensions: true, printable: true, interaction: "gates", spend_cap_usd: 0 });
+    expect(pick.tool_id).toBe("sculta");
+    expect(pick.runner_up).toBe("bob");
+    expect(pick.runner_up_status).toBe("ready");
+    expect(pick.runner_up_conflict).toBe("CNF-028");
+    expect(pick.warnings.join(" ")).not.toContain("is slot");
+    const cand = pick.candidates.find(c => c.tool_id === "bob");
+    expect(cand?.eligible).toBe(true);
+    expect(cand?.reason).toContain("agent-first hard-surface");
+    // Pin honored as a ready pick.
+    const pinned = routePhase("mesh_gen", { asset_type: "mechanical", interaction: "gates" }, "bob");
+    expect(pinned.tool_id).toBe("bob");
+    expect(pinned.status).toBe("ready");
+    expect(pinned.conflict).toBe("CNF-028");
+  });
   it("slot tools carry conflict refs; registry ids unique; bm25 carries status", () => {
     for (const id of ["libfive-fidget", "isoform", "womp", "unbound-loop", "shadertoy-iq"])
       expect(TOOL_REGISTRY.find(t => t.id === id)?.conflict, id).toMatch(/^CNF-\d+$/);

@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import {
   AI_MODELS, AiWorkers, BLENDER_PRESETS, REGISTRY_ENTRIES, actionsStatus, assertSecretHostBinding, detectBlender, executable, resultUrls,
   PolyhavenClient, assertPolyhavenUrl, driverPayload,
-  filamentArgv, mapsynthScanName, mesh2motionSupported, pymeshlab2Argv,
+  bobArgv, detectBob, filamentArgv, mapsynthScanName, mesh2motionSupported, pymeshlab2Argv,
   registryExportPreview, runFileAction, siblingOutput, validateEndpointUrl, validateRepairParams,
 } from "../../server/src/ecosystem.js";
 import { kindOf } from "../../server/src/features/files.js";
@@ -166,7 +166,7 @@ describe("SDF/world ecosystem entries", () => {
       expect(symp?.conflict).toBe("CNF-014");
       expect(symp?.setup).toContain("SYMPLECT3D_BIN");
       // Existing actions intact.
-      expect(statuses.map(s => s.id)).toEqual(["repair", "filament", "mesh2motion", "symplect3d"]);
+      expect(statuses.map(s => s.id)).toEqual(["repair", "filament", "mesh2motion", "symplect3d", "bob"]);
     } finally {
       if (savedBin !== undefined) process.env.SYMPLECT3D_BIN = savedBin;
       process.env.PATH = savedPath;
@@ -236,5 +236,114 @@ describe("symplect3d detected-but-refused (review fix)", () => {
     expect(new Set(ids).size).toBe(ids.length);
     const presetIds = BLENDER_PRESETS.map(p => p.id);
     expect(new Set(presetIds).size).toBe(presetIds.length);
+  });
+});
+
+describe("bob detection + eval action (CNF-028)", () => {
+  const stub = async (dir: string, name: string, body: string) => {
+    const file = path.join(dir, name);
+    await writeFile(file, `#!${process.execPath}\n${body}\n`);
+    await chmod(file, 0o755);
+    return file;
+  };
+  const goodStub = (dir: string) => stub(dir, "bob", `
+    const fs = require("node:fs");
+    if (process.argv[2] === "version") { console.log("bob 2.0"); console.log("https://github.com/Bndrwe/bob"); process.exit(0); }
+    if (process.argv[2] === "eval") {
+      const out = process.argv[process.argv.indexOf("--out") + 1];
+      if (!process.argv.includes("--scene")) { console.log(JSON.stringify({ ok: false, error: "no --scene" })); process.exit(1); }
+      fs.writeFileSync(out, Buffer.from("glTF-stub"));
+      console.log(JSON.stringify({ ok: true, elapsed_ms: 6,
+        parts: { base: { faces: 12, watertight: true } }, warnings: [], written: [out] }));
+      process.exit(0);
+    }
+    process.exit(2);`);
+  it("MCP entry disabled by default; argv is parameterized with --scene", () => {
+    const bob = REGISTRY_ENTRIES.find(e => e.id === "bob");
+    expect(bob?.kind).toBe("mcp");
+    expect(bob?.disabled).toBe(true);
+    expect(bob?.repo).toBe("Bndrwe/bob");
+    expect(bob?.notes).toContain("tools/mcp/bob-mcp.py");
+    expect(bob?.notes).toContain("CNF-028");
+    expect(bobArgv("/opt/bob", "in; rm -rf /.pipe", "out.glb"))
+      .toEqual(["/opt/bob", "eval", "--json", "--scene", "--out", "out.glb", "in; rm -rf /.pipe"]);
+  });
+  it("detectBob: probe pass verifies; absent/wrong/hanging never verify", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "bob-detect-"));
+    try {
+      const good = await goodStub(dir);
+      const ok = await detectBob({ BOB_BIN: good, PATH: "" });
+      expect(ok).toMatchObject({ detected: true, verified: true, version: "2.0", via: "BOB_BIN" });
+      // PATH lookup when BOB_BIN unset.
+      const viaPath = await detectBob({ PATH: dir });
+      expect(viaPath).toMatchObject({ detected: true, verified: true, via: "PATH" });
+      // Absent: nothing detected.
+      expect(await detectBob({ PATH: "/nonexistent" }))
+        .toMatchObject({ detected: false, verified: false, version: null });
+      // BOB_BIN set but wrong: no silent PATH fallback masking it.
+      expect(await detectBob({ BOB_BIN: "/nonexistent/bob", PATH: dir }))
+        .toMatchObject({ detected: false, verified: false, via: "BOB_BIN" });
+      // Executable that is not bob: detected, probe fails, no verify.
+      const wrong = await stub(dir, "wrongbob", `console.log("notbob 9.9");`);
+      expect(await detectBob({ BOB_BIN: wrong, PATH: "" }))
+        .toMatchObject({ detected: true, verified: false, version: null });
+      // Directory as BOB_BIN never detects.
+      expect(await detectBob({ BOB_BIN: dir, PATH: "" }))
+        .toMatchObject({ detected: false, verified: false });
+      // Hanging binary: probe timeout kills it, no verify.
+      const hang = await stub(dir, "hangbob", `setTimeout(() => {}, 30_000);`);
+      const started = Date.now();
+      expect(await detectBob({ BOB_BIN: hang, PATH: "" }, 300))
+        .toMatchObject({ detected: true, verified: false });
+      expect(Date.now() - started).toBeLessThan(5_000);
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  });
+  it("actionsStatus + runFileAction eval: sibling _bob.glb, no overwrite, partial removed", async () => {
+    const dir = await realpath(await mkdtemp(path.join(tmpdir(), "bob-eval-")));
+    const savedBin = process.env.BOB_BIN;
+    try {
+      process.env.BOB_BIN = await goodStub(dir);
+      await writeFile(path.join(dir, "bracket.pipe"), "base = box(0.1)\n");
+      const status = (await actionsStatus(process.cwd())).find(s => s.id === "bob");
+      expect(status).toMatchObject({ configured: true, detected: true, verified: true, conflict: "CNF-028" });
+      expect(status?.detail).toContain("bob 2.0 verified via BOB_BIN");
+      expect(status?.detail).not.toContain(dir); // no absolute paths to client
+      const deps = {
+        roots: { require: () => ({}),
+          toRef: () => ({ id: "r", path: dir, realpath: dir, writable: true }) } as any,
+        protectedSet: { canonical: [] }, projectRoot: process.cwd(),
+      };
+      const result = await runFileAction(deps, { action: "bob", root_id: "r", rel: "bracket.pipe" }) as any;
+      expect(result.output).toBe("bracket_bob.glb");
+      expect(result.bob.parts).toEqual([{ name: "base", watertight: true }]);
+      expect((await stat(path.join(dir, "bracket_bob.glb"))).size).toBeGreaterThan(0);
+      // Never overwrites a prior output.
+      await expect(runFileAction(deps, { action: "bob", root_id: "r", rel: "bracket.pipe" }))
+        .rejects.toThrow(/already exists/);
+      // .pipe only.
+      await expect(runFileAction(deps, { action: "bob", root_id: "r", rel: "bracket_bob.glb" }))
+        .rejects.toThrow(/\.pipe scripts only/);
+      // Failing eval removes its partial output.
+      process.env.BOB_BIN = await stub(dir, "failbob", `
+        const fs = require("node:fs");
+        if (process.argv[2] === "version") { console.log("bob 2.0"); process.exit(0); }
+        fs.writeFileSync(process.argv[process.argv.indexOf("--out") + 1], "partial");
+        console.log(JSON.stringify({ ok: false, error: "line 1: boom" }));
+        process.exit(1);`);
+      await writeFile(path.join(dir, "bad.pipe"), "nope\n");
+      await expect(runFileAction(deps, { action: "bob", root_id: "r", rel: "bad.pipe" }))
+        .rejects.toThrow(/bob eval failed: line 1: boom/);
+      await expect(stat(path.join(dir, "bad_bob.glb"))).rejects.toThrow();
+      // Absent binary: status unconfigured, run refuses with CNF-028.
+      process.env.BOB_BIN = "/nonexistent/bob";
+      const absent = (await actionsStatus(process.cwd())).find(s => s.id === "bob");
+      expect(absent).toMatchObject({ configured: false, detected: false, verified: false, conflict: "CNF-028" });
+      await expect(runFileAction(deps, { action: "bob", root_id: "r", rel: "bad.pipe" }))
+        .rejects.toThrow(/CNF-028/);
+    } finally {
+      if (savedBin !== undefined) process.env.BOB_BIN = savedBin;
+      else delete process.env.BOB_BIN;
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });

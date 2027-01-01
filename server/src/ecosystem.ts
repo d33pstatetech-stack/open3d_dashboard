@@ -100,6 +100,10 @@ export const REGISTRY_ENTRIES = [
   { id: "openscad-mcp", kind: "mcp", name: "openscad-mcp", repo: "RobertCoop/openscad-mcp",
     scope: "project-local", disabled: true, protocol: "auto", permission: "ask",
     notes: "MIT. uvx openscad-mcp; needs a local OpenSCAD install. CSG cousin of the SDF workflow, exact-dimension parts." },
+  // ---- Bob (CNF-028): same id as the pipeline tool, like isoform/atlas ----
+  { id: "bob", kind: "mcp", name: "Bob MCP", repo: "Bndrwe/bob",
+    scope: "project-local", disabled: true, protocol: "auto", permission: "ask",
+    notes: "MIT v2.0. MCP server ships in-repo at tools/mcp/bob-mcp.py (Python; README alongside). Disabled by default: review bob-mcp.py before enabling — it drives the bob binary, and .pipe scripts are code (load() reads mesh paths). The dashboard wires the CLI eval action only; the binary itself is not bundled (BOB_BIN or PATH, version-probe gated, CNF-028)." },
   // ---- World Labs Atlas (CNF-027): same id as the pipeline tool, like isoform ----
   { id: "atlas", kind: "mcp", name: "Atlas hosted MCP (World Labs)", repo: "api.atlas.worldlabs.ai/mcp",
     scope: "project-local", disabled: true, protocol: "auto", permission: "ask",
@@ -157,6 +161,58 @@ export function filamentArgv(_binDir: string, tool: string, _input: string, _out
     { conflict: "CNF-007" });
 }
 
+/** Argv for the Bob eval action. Values are data, never shell text.
+ * --scene is required: plain --out writes only the last part and warns
+ * the rest were left out (verified against bob 2.0, 2027-01-01). */
+export function bobArgv(bin: string, input: string, output: string): string[] {
+  return [bin, "eval", "--json", "--scene", "--out", output, input];
+}
+export const BOB_PROBE_TIMEOUT_MS = 2_000;
+export const BOB_EVAL_TIMEOUT_MS = 60_000;
+export const BOB_MAX_SCRIPT_BYTES = 4 * 1024 * 1024;
+export const BOB_MAX_OUTPUT_BYTES = 512 * 1024 * 1024;
+export interface BobDetection {
+  /** Resolved binary path — internal only, never sent to the client. */
+  bin: string | null; via: "BOB_BIN" | "PATH" | null;
+  detected: boolean; verified: boolean; version: string | null;
+}
+/** Real detection for Bob (CNF-028): BOB_BIN if set (no silent PATH
+ * fallback masking a wrong explicit path), else PATH lookup; then spawn
+ * `bob version` argv-only (shell:false, env allowlist, timeout, output
+ * cap) and require exit 0 + a `bob <version>` line. Presence alone
+ * never verifies. The binary is never bundled or downloaded here. */
+export async function detectBob(env: NodeJS.ProcessEnv = process.env,
+  timeoutMs: number = BOB_PROBE_TIMEOUT_MS): Promise<BobDetection> {
+  const fromEnv = env.BOB_BIN?.trim() || null;
+  const bin = fromEnv
+    ? (await executable(fromEnv) ? fromEnv : null)
+    : await onPath("bob", env);
+  const via = fromEnv ? "BOB_BIN" as const : bin ? "PATH" as const : null;
+  if (!bin) return { bin: null, via, detected: false, verified: false, version: null };
+  const probe = await new Promise<{ code: number | null; output: string }>((resolve) => {
+    let out = ""; let settled = false;
+    const done = (code: number | null) => { if (!settled) { settled = true; resolve({ code, output: out }); } };
+    let child: ReturnType<typeof spawn>;
+    try {
+      child = spawn(bin, ["version"], { shell: false, detached: process.platform !== "win32",
+        env: { PATH: env.PATH ?? "", HOME: env.HOME ?? "", TMPDIR: env.TMPDIR ?? "/tmp" },
+        stdio: ["ignore", "pipe", "pipe"] });
+    } catch { done(null); return; }
+    const cap = (d: Buffer) => { if (out.length < 4096) out += d.toString("utf8"); };
+    child.stdout?.on("data", cap); child.stderr?.on("data", cap);
+    const timer = setTimeout(() => {
+      try { if (child.pid && process.platform !== "win32") process.kill(-child.pid, "SIGKILL"); else child.kill("SIGKILL"); }
+      catch { child.kill("SIGKILL"); }
+      done(null);
+    }, timeoutMs);
+    child.on("error", () => { clearTimeout(timer); done(null); });
+    child.on("close", (code) => { clearTimeout(timer); done(code); });
+  });
+  const version = probe.code === 0
+    ? (probe.output.match(/^bob\s+(\d+(?:\.\d+)*)/m)?.[1] ?? null) : null;
+  return { bin, via, detected: true, verified: version !== null, version };
+}
+
 async function executable(p: string): Promise<boolean> {
   // access(X_OK) passes on directories; require a regular file too
   // (stat follows symlinks, so venv-python symlinks still count).
@@ -190,6 +246,10 @@ export interface ActionStatus {
    * set detected true while configured stays false. Consumers must use
    * this boolean, never parse detail text. */
   detected?: boolean;
+  /** True only when a real version probe passed (bob, CNF-028):
+   * configured then means verified, not mere presence. Other actions
+   * leave this unset and can never verify via configured. */
+  verified?: boolean;
 }
 export async function actionsStatus(projectRoot: string): Promise<ActionStatus[]> {
   const py = process.env.PYMESHLAB2_PYTHON?.trim() || null;
@@ -198,6 +258,7 @@ export async function actionsStatus(projectRoot: string): Promise<ActionStatus[]
   const cmgen = filDir ? (await executable(path.join(filDir, "cmgen")) ? path.join(filDir, "cmgen") : null) : await onPath("cmgen");
   const sympBin = process.env.SYMPLECT3D_BIN?.trim() || null;
   const symp = sympBin ? (await executable(sympBin) ? sympBin : null) : await onPath("symplect3d");
+  const bob = await detectBob();
   const m2mRaw = process.env.MESH2MOTION_URL?.trim() || null;
   let m2m: string | null = null;
   if (m2mRaw) { try { const u = new URL(m2mRaw); if (u.protocol === "http:" || u.protocol === "https:") m2m = u.toString(); } catch { m2m = null; } }
@@ -224,12 +285,25 @@ export async function actionsStatus(projectRoot: string): Promise<ActionStatus[]
       detail: symp ? "symplect3d binary detected but Bypassed (see CONFLICTS.md#CNF-014): status-only, scene authoring is Rust examples, no file action wired"
         : "Not configured / Bypassed (see CONFLICTS.md#CNF-014)",
       setup: "cargo build --release from github.com/tuzuminami/symplect3d v0.4.0, then set SYMPLECT3D_BIN to the binary (or put symplect3d on PATH). CPU render: minutes/frame." },
+    // Bob (CNF-028): configured == version probe passed (verified), the
+    // one action where configured is more than presence. Absent or
+    // probe-failed binaries never verify; conflict chip stays either
+    // way (young project / tail-latency caveats, not absence only).
+    { id: "bob", configured: bob.verified, detected: bob.detected, verified: bob.verified,
+      conflict: "CNF-028",
+      detail: bob.verified
+        ? `bob ${bob.version} verified via ${bob.via} (bob version probe passed; CNF-028 caveats apply)`
+        : bob.detected
+          ? `bob binary detected via ${bob.via} but version probe failed — not verified (see CONFLICTS.md#CNF-028)`
+          : "Not configured / Bypassed (see CONFLICTS.md#CNF-028): no bob binary via BOB_BIN or PATH",
+      setup: "Download the bob release binary from github.com/Bndrwe/bob (pin version, verify its SHA256), then set BOB_BIN to it or put bob on PATH. The binary is not bundled with the dashboard." },
   ];
 }
 
-function runArgv(argv: string[], timeoutMs = 120_000): Promise<{ code: number | null; output: string }> {
+function runArgv(argv: string[], timeoutMs = 120_000, cwd?: string): Promise<{ code: number | null; output: string }> {
   return new Promise((resolve, reject) => {
     const child = spawn(argv[0] as string, argv.slice(1), { shell: false, detached: process.platform !== "win32",
+      ...(cwd ? { cwd } : {}),
       env: { PATH: process.env.PATH ?? "", HOME: process.env.HOME ?? "", TMPDIR: process.env.TMPDIR ?? "/tmp" },
       stdio: ["ignore", "pipe", "pipe"] });
     let out = "";
@@ -262,11 +336,20 @@ export async function runFileAction(deps: { roots: RootsStore; protectedSet: Pro
     await resolveInRoot(deps.roots.toRef(root), rel, { mode: "read", protectedSet: deps.protectedSet, mustExist: true });
     return { action, launch_url: process.env.MESH2MOTION_URL, note: "Open Mesh2Motion and import the GLB/GLTF file; export GLB back into this root." };
   }
+  // Bob format gate before the configured gate (Mesh2Motion pattern).
+  if (action === "bob" && path.extname(rel).toLowerCase() !== ".pipe")
+    throw new ApiError("validation_failed", "bob eval supports .pipe scripts only");
   if (!status.configured) throw new ApiError("tool_unavailable", status.detail, { conflict: status.conflict, setup: status.setup });
   if (action === "repair" && ![".glb", ".gltf", ".obj", ".stl", ".ply"].includes(path.extname(rel).toLowerCase()))
     throw new ApiError("validation_failed", "repair supports mesh files only (.glb/.gltf/.obj/.stl/.ply)");
+  // Bob eval (CNF-028): a .pipe is code (load() can read mesh paths
+  // the server can read), so this runs only the exact file the user
+  // picked in an allowlisted root — same trust class as GeoMeshy
+  // scripts; never run an untrusted .pipe.
   const input = await resolveInRoot(deps.roots.toRef(root), rel, { mode: "read", protectedSet: deps.protectedSet, mustExist: true });
-  const outRel = siblingOutput(rel, action === "repair" ? "_fixed" : "_ibl");
+  const outRel = action === "bob"
+    ? `${rel.slice(0, -path.extname(rel).length)}_bob.glb`
+    : siblingOutput(rel, action === "repair" ? "_fixed" : "_ibl");
   const output = await resolveInRoot(deps.roots.toRef(root), outRel, { mode: "write", protectedSet: deps.protectedSet });
   if (output.exists) throw new ApiError("conflict", `output already exists: ${outRel} (originals and prior outputs are never overwritten)`);
   const { lstat } = await import("node:fs/promises");
@@ -274,7 +357,19 @@ export async function runFileAction(deps: { roots: RootsStore; protectedSet: Pro
   if (pre?.isSymbolicLink()) throw new ApiError("symlink_escape", "output path is a symlink; refusing");
   await mkdir(path.dirname(output.path), { recursive: true });
   let argv: string[];
-  if (action === "repair") {
+  if (action === "bob") {
+    const inputStat = await stat(input.path).catch(() => null);
+    if (!inputStat?.isFile())
+      throw new ApiError("validation_failed", "bob eval input is not a regular file");
+    if (inputStat.size > BOB_MAX_SCRIPT_BYTES)
+      throw new ApiError("validation_failed",
+        `bob eval script exceeds ${BOB_MAX_SCRIPT_BYTES} byte cap`, { bytes: inputStat.size });
+    // Re-probe at run time: status alone never authorizes execution.
+    const bob = await detectBob();
+    if (!bob.verified || !bob.bin)
+      throw new ApiError("tool_unavailable", status.detail, { conflict: "CNF-028", setup: status.setup });
+    argv = bobArgv(bob.bin, input.path, output.path);
+  } else if (action === "repair") {
     const params = validateRepairParams((body.params ?? {}) as RepairParams);
     argv = pymeshlab2Argv(process.env.PYMESHLAB2_PYTHON as string,
       path.join(deps.projectRoot, "tools", "ecosystem", "pymeshlab2_worker.py"), input.path, output.path, params);
@@ -283,7 +378,40 @@ export async function runFileAction(deps: { roots: RootsStore; protectedSet: Pro
     const binDir = process.env.FILAMENT_BIN_DIR?.trim() || path.dirname((await onPath("cmgen")) as string);
     argv = filamentArgv(binDir, tool, input.path, output.path);
   }
-  const result = await runArgv(argv);
+  // Bob cwd = script dir so relative load() paths resolve beside the
+  // script (bob resolves them against cwd, verified 2027-01-01).
+  const result = action === "bob"
+    ? await runArgv(argv, BOB_EVAL_TIMEOUT_MS, path.dirname(input.path))
+    : await runArgv(argv);
+  if (action === "bob") {
+    const { rm } = await import("node:fs/promises");
+    // Best-effort parse: a huge parts list can exceed the output cap and
+    // truncate the JSON; exit 0 + a valid output file still succeeds.
+    let report: { ok?: boolean; error?: string; elapsed_ms?: number;
+      parts?: Record<string, { watertight?: boolean }>; warnings?: string[] } | null = null;
+    try { report = JSON.parse(result.output.trim().split("\n").at(-1) ?? ""); } catch { report = null; }
+    const outStat = await stat(output.path).catch(() => null);
+    const fail = async (message: string): Promise<never> => {
+      // Output did not exist before this run; never leave a partial GLB.
+      await rm(output.path, { force: true }).catch(() => undefined);
+      throw new ApiError("runner_error", message,
+        { output: result.output.split(output.path).join(outRel).split(input.path).join(rel).slice(-2000) });
+    };
+    if (result.code !== 0 || report?.ok === false)
+      return fail(`bob eval failed${report?.error ? `: ${report.error}` : ` (exit ${result.code})`}`);
+    if (!outStat?.isFile() || outStat.size === 0)
+      return fail("bob eval exited 0 but wrote no GLB output");
+    if (outStat.size > BOB_MAX_OUTPUT_BYTES)
+      return fail(`bob eval output exceeds ${BOB_MAX_OUTPUT_BYTES} byte cap`);
+    const parts = report?.parts ? Object.entries(report.parts) : [];
+    // Bob echoes absolute paths in "written"; keep them out of the log.
+    const log = result.output.split(output.path).join(outRel)
+      .split(input.path).join(rel).slice(-2000);
+    return { action, input: rel, output: outRel, log,
+      bob: { elapsed_ms: report?.elapsed_ms ?? null,
+        parts: parts.map(([name, part]) => ({ name, watertight: part.watertight ?? null })),
+        warnings: report?.warnings ?? [] } };
+  }
   if (result.code !== 0) throw new ApiError("runner_error", `${action} exited ${result.code}`, { output: result.output.slice(-2000) });
   return { action, input: rel, output: outRel, log: result.output.slice(-2000) };
 }

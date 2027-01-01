@@ -5,7 +5,7 @@ let fx: Awaited<ReturnType<typeof appFixture>> | undefined;
 afterEach(async () => { await fx?.dispose(); fx = undefined; });
 
 describe("GET /api/ecosystem/tech-stack", () => {
-  it("200 shape: 6 categories, 68 deduped items, relations resolve", async () => {
+  it("200 shape: 6 categories, 69 deduped items, relations resolve", async () => {
     fx = await appFixture();
     const res = await fx.app.request("/api/ecosystem/tech-stack?refresh=1");
     expect(res.status).toBe(200);
@@ -18,11 +18,12 @@ describe("GET /api/ecosystem/tech-stack", () => {
         integrates_with: string[]; similar: string[]; sources: string[] }>;
     };
     expect(payload.categories).toHaveLength(6);
-    expect(payload.items).toHaveLength(68);
+    expect(payload.items).toHaveLength(69);
+    expect(payload.items.filter((i) => i.category === "generate")).toHaveLength(13);
     expect(payload.items.filter((i) => i.category === "world-terrain")).toHaveLength(16);
     expect(payload.items.filter((i) => i.category === "view-render")).toHaveLength(9);
     const ids = new Set(payload.items.map((i) => i.id));
-    expect(ids.size).toBe(68);
+    expect(ids.size).toBe(69);
     for (const item of payload.items) {
       for (const ref of [...item.integrates_with, ...item.similar])
         expect(ids.has(ref), `${item.id} -> ${ref}`).toBe(true);
@@ -34,6 +35,7 @@ describe("GET /api/ecosystem/tech-stack", () => {
   it("no secret/env values or absolute paths in payload; bypassed carry conflicts", async () => {
     process.env.JEV_API_KEY = "jev-secret-value-should-not-leak";
     process.env.SYMPLECT3D_BIN = process.execPath;
+    process.env.BOB_BIN = "/nonexistent/bob";
     process.env.ATLAS_API_KEY = "atlas-secret-value-should-not-leak";
     try {
       fx = await appFixture();
@@ -58,9 +60,13 @@ describe("GET /api/ecosystem/tech-stack", () => {
       expect(byId.get("atlas")?.installed.verified).toBe(false);
       expect(byId.get("atlas")?.status.pill).toBe("configured");
       expect(byId.get("atlas")?.status.conflict).toBe("CNF-027");
+      // Bob absent (BOB_BIN points nowhere): never verified (CNF-028).
+      expect(byId.get("bob")?.installed.verified).toBe(false);
+      expect(byId.get("bob")?.status.conflict).toBe("CNF-028");
     } finally {
       delete process.env.JEV_API_KEY;
       delete process.env.SYMPLECT3D_BIN;
+      delete process.env.BOB_BIN;
       delete process.env.ATLAS_API_KEY;
     }
   });

@@ -1415,3 +1415,20 @@ Deferred / Needs Review, CNF-027 — gated on Jerry adding his key and
 confirming spend per run).
 Excluded forever list unchanged (OpenMoonRay, Babylon.js,
 dream-textures, paywalled Poly Haven ZIP).
+
+## Bob (feat/ecosystem-integrations, 2027-01-01)
+
+BOB-001 registry/router/card/action/MCP: Bob (Bndrwe/bob v2.0, MIT,
+agent-first .pipe hard-surface + path tracing) added as pipeline
+registry ready tool (concept/mesh_gen beside Sculta/GeoMeshy,
+paid=false, mechanical boost below Sculta), Tech Stack Generate card
+(catalog 68 -> 69 tools, Generate 12 -> 13; green check ONLY when the
+`bob version` probe passes via BOB_BIN/PATH — absent or probe-failed
+never verifies), Actions eval (.pipe in allowlisted root -> sibling
+_bob.glb, --scene, argv-only, 60s cap, partial output removed), and
+disabled-by-default MCP registry entry (tools/mcp/bob-mcp.py,
+unreviewed) (Done; young/fast-moving upstream, tail-latency outliers,
+.pipe-is-code trust boundary, binary not bundled Deferred / Needs
+Review, CNF-028).
+Excluded forever list unchanged (OpenMoonRay, Babylon.js,
+dream-textures, paywalled Poly Haven ZIP).

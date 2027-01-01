@@ -495,6 +495,50 @@ force-upgraded or silently hacked. Dates: 2026-12-31. Branch:
   assertAtlasRunAllowed [ ] one draft-splat smoke with confirm_spend
   [ ] status flipped from slot only after that evidence.
 
+## CNF-028 — Bob: young/fast-moving, tail latency, .pipe is code, binary not bundled
+- Wave/ticket: Bob addition (2027-01-01, Jerry-directed). Component:
+  pipeline registry/router (concept/mesh_gen), Tech Stack Generate card
+  (catalog now 69 tools), Actions eval, MCP registry entry.
+- Requested vs actual: Bob (Bndrwe/bob, MIT, repo created 2026-12-18,
+  v2.0 released 2027-01-01, 5,656 stars when checked that day) is an
+  agent-first modeling/lighting/path-tracing engine in one ~1.3MB
+  no-dependency binary (Linux/Windows/macOS, +FBX/GPU variants).
+  Verified live on the VM with a SHA256-checked binary (kept outside
+  the repo): bracket .pipe -> GLB in ~10ms, all parts watertight,
+  640x480 16spp render 4.4s CPU. But it is two weeks old and moving
+  fast; headline benchmarks are startup-dominated (245x Blender),
+  ~2x Sculta average / 4x less memory, and an outside-corpus test
+  showed slow tail-latency outliers. A .pipe script is code: load()
+  reads mesh paths the server process can read (relative to cwd).
+  The MCP server is an in-repo Python script (tools/mcp/bob-mcp.py),
+  not reviewed or installed here.
+- Risk if forced: bundling/committing an unpinned two-week-old binary;
+  a green check from mere file presence; running untrusted .pipe
+  scripts as if they were data; tail-latency hangs with no cap;
+  enabling an unreviewed MCP that drives script execution.
+- Bypass: ready-capable, but green ONLY when the real `bob version`
+  probe passes on the host (BOB_BIN — no silent PATH fallback when
+  set — or PATH; argv-only spawn, shell:false, env allowlist, 2s
+  timeout, exit 0 + `bob <version>` line required; absent or
+  probe-failed never verifies). Binary never bundled/downloaded by
+  the dashboard. Eval action gated like the other file actions:
+  user-picked .pipe in an allowlisted root only, sibling _bob.glb
+  (never overwrites), `bob eval --json --scene` argv-only (--scene
+  required or parts are dropped), cwd = script dir, 60s timeout with
+  process-group kill, 4MiB script / 512MiB output caps, JSON ok
+  check, partial output removed on failure, re-probe at run time.
+  No render/batch/variant wiring yet. MCP registry entry
+  disabled-by-default. Conflict chip stays even when verified
+  (caveats, not absence only; CNF-025 M4 pattern).
+- Reconciliation: (1) install a pinned, SHA256-verified bob on the
+  desktop, set BOB_BIN, smoke a bracket .pipe -> _bob.glb and one
+  render, watch tail latency on real parts (recommended);
+  (2) review tools/mcp/bob-mcp.py before enabling the MCP entry;
+  (3) keep catalog-only if upstream churns or tail latency bites.
+- Re-enable checklist: [ ] pinned version + SHA256 recorded on desktop
+  [ ] BOB_BIN set there [ ] eval smoke to _bob.glb [ ] MCP reviewed
+  before enabling.
+
 ## Intentionally Excluded (never install)
 OpenMoonRay/openmoonray, BabylonJS/Babylon.js, carson-katri/dream-textures,
 paywalled Poly-Haven/polyhavenassets Blender ZIP. See

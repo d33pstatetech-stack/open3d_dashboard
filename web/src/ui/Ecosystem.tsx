@@ -27,6 +27,7 @@ export function ActionsDrawer({ selected }: { selected: PathRef }) {
   const [busy, setBusy] = useState(false);
   const e = ext(selected.rel);
   const meshLike = ['glb', 'gltf', 'obj', 'stl', 'ply'].includes(e);
+  const pipeLike = e === 'pipe';
   const m2mOk = ['glb', 'gltf'].includes(e);
   async function run(action: string, params: Record<string, unknown> = {}) {
     setBusy(true); setResult('');
@@ -64,6 +65,14 @@ export function ActionsDrawer({ selected }: { selected: PathRef }) {
     <button className="btn" disabled={busy || !meshLike || !status('repair')?.configured}
       onClick={() => void run('repair', { hole_fill: holeFill, repair_nonmanifold: true, decimate_ratio: ratio })}>
       Repair / decimate{meshLike ? '' : ' (mesh files only)'}</button>
+    <h3 className="font-semibold">Bob eval (.pipe hard-surface, MIT)</h3>
+    {bypass('bob')}
+    <p className="muted">Runs the selected <code>.pipe</code> script to a sibling <code>_bob.glb</code>
+      (all parts, per-part watertight checks in the result). A <code>.pipe</code> is code —
+      only run scripts you trust (CNF-028).</p>
+    <button className="btn" disabled={busy || !pipeLike || !status('bob')?.configured}
+      onClick={() => void run('bob')}>
+      Eval .pipe → _bob.glb{pipeLike ? '' : ' (.pipe files only)'}</button>
     <h3 className="font-semibold">Optimize Maps / Bake IBL (Filament, Apache-2.0)</h3>
     {bypass('filament')}
     <div className="toolbar">

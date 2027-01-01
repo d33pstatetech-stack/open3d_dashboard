@@ -12,8 +12,12 @@
  * "configured" is presence only and never verifies either — pymeshlab2
  * (CNF-006) included: an executable PYMESHLAB2_PYTHON does not prove the
  * library imports, so it is configured/detected only, no green check.
+ * Sole exception: an action whose configured state is itself a passed
+ * version probe (bob, CNF-028; catalog verifiedAction + action.verified)
+ * verifies — presence alone still never does.
  *
- * Probes are fs-access only: no exec, no network, no client input.
+ * Probes here are fs-access only: no exec, no network, no client input.
+ * (The bob version spawn lives in ecosystem.ts actionsStatus.)
  * Evidence strings name the mechanism, never env values or absolute paths.
  */
 import { access as fsAccess, constants, stat as fsStat } from "node:fs/promises";
@@ -125,6 +129,12 @@ export async function buildTechStack(deps: TechStackDeps) {
               conflictOverride: action.conflict ?? undefined };
           return { level: "missing", evidence: [], missing: [action.detail] };
         }
+        if (p.verifiedAction && action.configured && action.verified)
+          // Configured here is a passed `bob version` probe, not
+          // presence (CNF-028): the one action that may verify.
+          return { level: "verified", evidence: [action.detail], missing: [],
+            detailOverride: action.detail,
+            conflictOverride: action.conflict ?? undefined };
         if (action.configured)
           // Configured is presence only, NEVER verified (pymeshlab2
           // CNF-006: executable python != importable library). Detail and
@@ -136,6 +146,14 @@ export async function buildTechStack(deps: TechStackDeps) {
             missing: p.configuredDetail ? [p.configuredDetail] : [],
             detailOverride: p.configuredDetail ?? action.detail,
             ...(p.configuredDetail ? {} : { conflictOverride: action.conflict }) };
+        if (p.verifiedAction && detected)
+          // Binary present but its version probe failed: detected,
+          // never verified, and the detail says why.
+          return { level: "detected", evidence: [action.detail],
+            missing: ["version probe failed — presence does not count as verified"],
+            pillOverride: { pill: "detected", label: "Detected — version probe failed" },
+            detailOverride: action.detail,
+            conflictOverride: action.conflict ?? undefined };
         return { level: "missing", evidence: [], missing: [action.detail] };
       }
       case "env_executable": {
@@ -200,8 +218,11 @@ export async function buildTechStack(deps: TechStackDeps) {
     if (entry.probe.kind === "action") sources.push("actions");
     let statusKind = entry.statusKind;
     // A disabled registry entry wins, except a bypassed tool keeps its
-    // bypassed identity (symplect3d: registry skill disabled + CNF-014).
-    if ((registry?.disabled || preset?.disabled) && statusKind !== "bypassed")
+    // bypassed identity (symplect3d: registry skill disabled + CNF-014)
+    // and a ready tool keeps its ready identity: a disabled
+    // registry/preset entry is one surface (bob's MCP, CNF-028), not
+    // the tool, and the tool's own probe governs the green check.
+    if ((registry?.disabled || preset?.disabled) && statusKind !== "bypassed" && statusKind !== "ready")
       statusKind = "disabled";
     else if (tool && (toolStatus(tool) === "watchlist" || toolStatus(tool) === "bypassed"))
       statusKind = toolStatus(tool) as TechStackStatusKind;

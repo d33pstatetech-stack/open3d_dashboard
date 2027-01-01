@@ -55,6 +55,14 @@ export const TOOL_REGISTRY: ToolDecl[] = [
     contracts: { in: ["sculta-pipe script"], out: ["model.glb","model.step","model.stl"] }, license: "MIT (pin version; older GPL-3.0 material)",
     when_to_use: "Watertight hard-surface/mechanical solids, exact dims, STEP, printable, fast blockout",
     boundary_cases: "NOT characters/organic; NOT sculpt/rig; weak UVs (triplanar or Blender unwrap)" }),
+  T({ id: "bob", label: "Bob (agent-first .pipe hard-surface + path tracing)", phases: ["concept","mesh_gen"],
+    asset_types: ["mechanical","prop","vehicle"], styles: ["realistic","stylized"], host: "local",
+    profile: { speed: "fast", quality_ceiling: "standard", interaction: "L1", editability: "full", deterministic: true, cost_usd: 0, gpu: false },
+    contracts: { in: [".pipe script (Sculta-Pipe compatible)"], out: ["model.glb","model.step/stl/obj/3mf/usdz","render.png/gif","per-part checks JSON (watertight/holes/volume/bounds)"] },
+    license: "MIT (Bndrwe/bob v2.0)",
+    when_to_use: "Agent-first hard-surface/mechanical parts from .pipe scripts: one ~1.3MB no-dependency binary, bob spec ~3.6KB, per-part watertight/volume/bounds checks, GLB/STEP/STL export, path-traced PNG/GIF renders, batch variants; dashboard eval action .pipe -> _bob.glb",
+    boundary_cases: "READY only when the bob version probe passes on the host (BOB_BIN or PATH; binary not bundled, verify SHA256, CNF-028). Young/fast-moving: repo created Dec 18, 2026, v2.0 Jan 1, 2027 — pin version+checksum. Benchmarks startup-dominated (245x Blender), ~2x Sculta average / 4x less memory, slow tail-latency outliers outside the author's corpus. NOT characters/organic/sculpt/rig. .pipe is code: load() reads mesh paths the server can read — trusted scripts only. MCP (tools/mcp) registered disabled",
+    status: "ready", paid: false, url: "https://github.com/Bndrwe/bob", conflict: "CNF-028" }),
   T({ id: "mapsynth", label: "MapSynth", phases: ["texture"], asset_types: ["environment","building","prop","vehicle","mechanical","world"],
     styles: ["realistic","stylized"], host: "local",
     profile: { speed: "fast", quality_ceiling: "standard", interaction: "L0", editability: "params", deterministic: true, cost_usd: 0, gpu: false },
@@ -289,6 +297,8 @@ function domainBoost(tool: ToolDecl, phase: Phase, c: JobConstraints): { boost: 
   if (phase === "mesh_gen") {
     if ((c.exact_dimensions || c.printable || c.asset_type === "mechanical") && tool.id === "sculta")
       return { boost: 50, why: "exact dims/mechanical niche" };
+    if ((c.exact_dimensions || c.printable || c.asset_type === "mechanical") && tool.id === "bob")
+      return { boost: 40, why: "agent-first hard-surface .pipe niche (Sculta-Pipe compatible, probe-gated ready, CNF-028)" };
     if (organic && tool.id === "trellis2") return { boost: 50, why: "organic/character hero niche" };
     if (structured && tool.id === "geomeshy") return { boost: 50, why: "structured procedural niche" };
     if (c.editability === "full" && tool.profile.editability === "full") return { boost: 20, why: "editable source required" };

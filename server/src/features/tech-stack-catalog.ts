@@ -1,5 +1,5 @@
 /**
- * Curated Tech Stack catalog (68 tools, 6 categories).
+ * Curated Tech Stack catalog (69 tools, 6 categories).
  *
  * Curated metadata only: category, keywords, bullets, relations,
  * depends_on and probe specs. Live fields (license warnings, status,
@@ -19,7 +19,11 @@ export type TechStackStatusKind =
 
 export type TechStackProbe =
   | { kind: "adapter"; adapterId: string }
-  | { kind: "action"; actionId: string; detectedOnly?: boolean; remoteOnly?: boolean; configuredDetail?: string }
+  | { kind: "action"; actionId: string; detectedOnly?: boolean; remoteOnly?: boolean; configuredDetail?: string;
+      /** Action's configured means a real version probe passed (bob
+       * CNF-028), so configured+verified green-checks. Presence-only
+       * actions must never set this. */
+      verifiedAction?: boolean }
   | { kind: "env_executable"; env: string; names: string[]; detectedOnly?: boolean; detectedLabel?: string }
   | { kind: "path_executable"; names: string[] }
   | { kind: "skill_dir"; skillId: string }
@@ -246,6 +250,7 @@ export const TECH_STACK_CATALOG: TechStackCatalogEntry[] = [
     ],
     "mcpServers": [],
     "similar": [
+      "bob",
       "geomeshy",
       "libfive-fidget",
       "openscad-mcp"
@@ -258,6 +263,69 @@ export const TECH_STACK_CATALOG: TechStackCatalogEntry[] = [
       ]
     },
     "installedEvidence": "none \u2014 router declaration only; no binary detection in the app"
+  },
+  {
+    "id": "bob",
+    "name": "Bob",
+    "category": "generate",
+    "keywords": [
+      "agent-first CAD",
+      ".pipe scripts",
+      "path tracing"
+    ],
+    "bullets": [
+      "Agent-first 3D modeling/lighting/path-tracing engine in one ~1.3MB MIT binary, no dependencies, native Linux/Windows/macOS (+FBX/GPU variants); .pipe scripts are Sculta-Pipe compatible and `bob spec` (~3.6KB) is the agent-facing language reference.",
+      "Per-part checks (watertight/holes/volume/bounds), exports GLB/STL/OBJ/3MF/STEP/USDZ, PNG/GIF/video path-traced renders, shell + MCP server (tools/mcp in repo), batch variants.",
+      "Dashboard: BOB_BIN or PATH detection with a real `bob version` probe \u2014 green check only when the probe passes on this host; eval action runs a .pipe in an allowlisted root to a sibling _bob.glb (--scene, 60s cap). Binary is not bundled; verify its SHA256 on install.",
+      "Caveats: repo created Dec 18, 2026, v2.0 released Jan 1, 2027 (~5,656 stars then) \u2014 young and fast-moving, pin version+checksum. Benchmarks are startup-dominated (245x Blender), ~2x Sculta average with 4x less memory, and an outside-corpus test showed slow tail-latency outliers.",
+      ".pipe is code: load() can read mesh files the server can read, so only run trusted scripts. MCP registry entry is disabled by default until tools/mcp/bob-mcp.py is reviewed (CNF-028)."
+    ],
+    "license": "MIT (Bndrwe/bob v2.0)",
+    "url": "https://github.com/Bndrwe/bob",
+    "paid": false,
+    "conflict": "CNF-028",
+    "statusKind": "ready",
+    "statusLabel": "ready when the bob version probe passes (BOB_BIN or PATH); binary not bundled (CNF-028)",
+    "surfaces": [
+      "Pipeline registry/router",
+      "Actions",
+      "MCP registry (disabled)"
+    ],
+    "skills": [
+      {
+        "id": "phase-mesh-gen",
+        "label": "phase-mesh-gen"
+      },
+      {
+        "id": "domain-mechanical",
+        "label": "domain-mechanical"
+      }
+    ],
+    "integratesWith": [
+      "sculta",
+      "geomeshy",
+      "blender",
+      "gltf-transform"
+    ],
+    "mcpServers": [
+      {
+        "id": null,
+        "label": "Bob MCP (tools/mcp/bob-mcp.py, disabled by default)"
+      }
+    ],
+    "similar": [
+      "sculta",
+      "geomeshy",
+      "blender",
+      "symplect3d"
+    ],
+    "dependsOn": [],
+    "probe": {
+      "kind": "action",
+      "actionId": "bob",
+      "verifiedAction": true
+    },
+    "installedEvidence": "Actions detection: BOB_BIN (no PATH fallback when set) or bob on PATH, then spawn `bob version` argv-only with timeout; green only on exit 0 + `bob <version>` line. Absent/probe-failed never verifies (CNF-028)"
   },
   {
     "id": "mapsynth",

@@ -481,7 +481,7 @@ export const ecoRegistryExportPreview = (body: Record<string, unknown>): Promise
 export interface EcoPreset { id: string; name: string; repo: string; disabled: boolean; notes: string; conflict: string }
 export const ecoBlenderPresets = async (): Promise<EcoPreset[]> =>
   (await apiJson<{ items: EcoPreset[] }>('/ecosystem/blender/presets')).items;
-export interface EcoActionStatus { id: string; configured: boolean; detected?: boolean; conflict: string | null; detail: string; setup: string }
+export interface EcoActionStatus { id: string; configured: boolean; detected?: boolean; verified?: boolean; conflict: string | null; detail: string; setup: string }
 export const ecoActionsStatus = async (): Promise<EcoActionStatus[]> =>
   (await apiJson<{ items: EcoActionStatus[] }>('/ecosystem/actions/status')).items;
 export const ecoRunAction = (body: Record<string, unknown>): Promise<Record<string, unknown>> =>

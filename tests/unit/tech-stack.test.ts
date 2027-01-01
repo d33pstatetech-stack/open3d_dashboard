@@ -10,10 +10,11 @@ import { buildTechStack, type TechStackDeps } from "../../server/src/features/te
 const EXCLUDED = /openmoonray|babylon|dream-textures|polyhavenassets/i;
 
 describe("tech-stack catalog integrity", () => {
-  it("68 tools, 6 categories, unique ids, keyword/bullet bounds, https urls", () => {
-    expect(TECH_STACK_CATALOG).toHaveLength(68);
+  it("69 tools, 6 categories, unique ids, keyword/bullet bounds, https urls", () => {
+    expect(TECH_STACK_CATALOG).toHaveLength(69);
     expect(TECH_STACK_CATEGORIES.length).toBeLessThanOrEqual(6);
-    expect(new Set(TECH_STACK_CATALOG.map((e) => e.id)).size).toBe(68);
+    expect(new Set(TECH_STACK_CATALOG.map((e) => e.id)).size).toBe(69);
+    expect(TECH_STACK_CATALOG.filter((e) => e.category === "generate")).toHaveLength(13);
     expect(TECH_STACK_CATALOG.filter((e) => e.category === "world-terrain")).toHaveLength(16);
     expect(TECH_STACK_CATALOG.filter((e) => e.category === "view-render")).toHaveLength(9);
     const categories = new Set(TECH_STACK_CATEGORIES.map((c) => c.id));
@@ -69,8 +70,8 @@ const item = async (deps: TechStackDeps, id: string) =>
 describe("tech-stack green-check honesty (injected probes)", () => {
   it("dedups: one item per tool, sources merged", async () => {
     const payload = await buildTechStack(baseDeps());
-    expect(payload.items).toHaveLength(68);
-    expect(new Set(payload.items.map((i) => i.id)).size).toBe(68);
+    expect(payload.items).toHaveLength(69);
+    expect(new Set(payload.items.map((i) => i.id)).size).toBe(69);
     const symplect = payload.items.find((i) => i.id === "symplect3d");
     expect(symplect?.sources).toEqual(expect.arrayContaining(
       ["catalog", "pipeline-registry", "ecosystem-registry", "actions"]));
@@ -306,5 +307,45 @@ describe("tech-stack green-check honesty (injected probes)", () => {
       expect(atlas?.status.conflict).toBe("CNF-027");
       expect(atlas?.installed.evidence.join(" ")).toContain("presence only");
     }
+  });
+  it("Bob green-checks ONLY on a passed version probe (CNF-028)", async () => {
+    const bobAction = (over: Record<string, unknown>) => [{
+      id: "bob", configured: false, detected: false, verified: false, conflict: "CNF-028",
+      detail: "Not configured / Bypassed (see CONFLICTS.md#CNF-028): no bob binary via BOB_BIN or PATH",
+      setup: "", ...over }];
+    // Absent binary: missing, never verified, caveats attached.
+    const absent = await item(baseDeps({ actions: bobAction({}) }), "bob");
+    expect(absent?.category).toBe("generate");
+    expect(absent?.installed.verified).toBe(false);
+    expect(absent?.status.pill).toBe("missing");
+    expect(absent?.status.conflict).toBe("CNF-028");
+    expect(absent?.status.paid).toBe(false);
+    expect(absent?.similar).toEqual(["sculta", "geomeshy", "blender", "symplect3d"]);
+    expect(absent?.mcp_servers[0]?.label).toContain("disabled by default");
+    expect(absent?.sources).toEqual(expect.arrayContaining(
+      ["catalog", "pipeline-registry", "ecosystem-registry", "actions"]));
+    // Detected but probe failed: detected, still never verified.
+    const failed = await item(baseDeps({ actions: bobAction({
+      detected: true,
+      detail: "bob binary detected via BOB_BIN but version probe failed — not verified (see CONFLICTS.md#CNF-028)",
+    }) }), "bob");
+    expect(failed?.installed.verified).toBe(false);
+    expect(failed?.status.label).toContain("version probe failed");
+    // Configured without verified (presence only) must not green-check.
+    const presence = await item(baseDeps({ actions: bobAction({
+      configured: true, detected: true, detail: "bob present" }) }), "bob");
+    expect(presence?.installed.verified).toBe(false);
+    // Probe passed: verified even though the MCP registry entry is
+    // disabled (that disables one surface, not the tool); conflict
+    // chip stays for the caveats.
+    const ok = await item(baseDeps({ actions: bobAction({
+      configured: true, detected: true, verified: true,
+      detail: "bob 2.0 verified via BOB_BIN (bob version probe passed; CNF-028 caveats apply)",
+    }) }), "bob");
+    expect(ok?.installed.verified).toBe(true);
+    expect(ok?.status.pill).toBe("ready");
+    expect(ok?.status.conflict).toBe("CNF-028");
+    expect(ok?.installed.evidence.join(" ")).toContain("bob 2.0 verified via BOB_BIN");
+    expect(JSON.stringify(ok)).not.toContain(process.cwd());
   });
 });
