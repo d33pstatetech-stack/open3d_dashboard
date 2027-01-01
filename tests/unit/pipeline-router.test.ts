@@ -176,6 +176,38 @@ describe("slot honesty + paid filter (review fixes)", () => {
     expect(pinned.warnings.join(" ")).toContain("is slot");
     expect(pinned.warnings.join(" ")).toContain("CNF-026");
   });
+  it("atlas is a paid slot: never the ready pick, zero-spend hard-filter, pin warned (CNF-027)", () => {
+    const decl = TOOL_REGISTRY.find(t => t.id === "atlas");
+    expect(decl?.status).toBe("slot");
+    expect(decl?.paid).toBe(true);
+    expect(decl?.conflict).toBe("CNF-027");
+    expect(decl?.phases).toEqual(["world"]);
+    expect(decl?.license).toContain("Proprietary hosted service");
+    // Uncapped: SDF graph is the ready world pick, Atlas only a slot candidate.
+    const pick = routePhase("world", { asset_type: "world", interaction: "gates" });
+    expect(pick.tool_id).toBe("sdf-world");
+    expect(pick.status).toBe("ready");
+    const cand = pick.candidates.find(c => c.tool_id === "atlas");
+    expect(cand?.status).toBe("slot");
+    expect(cand?.paid).toBe(true);
+    expect(cand?.conflict).toBe("CNF-027");
+    // Zero-spend cap hard-filters the paid slot.
+    const free = routePhase("world", { asset_type: "world", interaction: "gates", spend_cap_usd: 0 });
+    const freeCand = free.candidates.find(c => c.tool_id === "atlas");
+    expect(freeCand?.eligible).toBe(false);
+    expect(freeCand?.reason).toContain("paid");
+    expect(free.tool_id).toBe("sdf-world");
+    // Pin honored, with slot + hard-filter warnings under zero spend.
+    const pinned = routePhase("world",
+      { asset_type: "world", interaction: "gates", spend_cap_usd: 0 }, "atlas");
+    expect(pinned.tool_id).toBe("atlas");
+    expect(pinned.pinned).toBe(true);
+    expect(pinned.status).toBe("slot");
+    expect(pinned.conflict).toBe("CNF-027");
+    expect(pinned.warnings.join(" ")).toContain("is slot");
+    expect(pinned.warnings.join(" ")).toContain("CNF-027");
+    expect(pinned.warnings.join(" ")).toContain("violates hard filter");
+  });
   it("slot tools carry conflict refs; registry ids unique; bm25 carries status", () => {
     for (const id of ["libfive-fidget", "isoform", "womp", "unbound-loop", "shadertoy-iq"])
       expect(TOOL_REGISTRY.find(t => t.id === id)?.conflict, id).toMatch(/^CNF-\d+$/);

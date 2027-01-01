@@ -1,5 +1,5 @@
 /**
- * Curated Tech Stack catalog (67 tools, 6 categories).
+ * Curated Tech Stack catalog (68 tools, 6 categories).
  *
  * Curated metadata only: category, keywords, bullets, relations,
  * depends_on and probe specs. Live fields (license warnings, status,
@@ -798,6 +798,71 @@ export const TECH_STACK_CATALOG: TechStackCatalogEntry[] = [
       "label": "closed/unreleased, nothing to install"
     },
     "installedEvidence": "none"
+  },
+  {
+    "id": "atlas",
+    "name": "World Labs Atlas",
+    "category": "world-terrain",
+    "keywords": [
+      "image-driven splat worlds",
+      "posed views to SPZ/GLB",
+      "paid credits"
+    ],
+    "bullets": [
+      "Proprietary hosted world model (full release Nov 12, 2026; successor to Marble — Marble API discontinued Jan 8, 2027, no migration of accounts/worlds/credits). Pose images (Viewfinder/Chisel), generate views, posedImages2Splats -> Gaussian splat SPZ/PLY, splats2Mesh -> textured GLB + optional box colliders; camera-path video/images too.",
+      "Image-driven alternative world source beside the SDF graph path: brief -> Atlas draft splat -> Spark preview -> splats2Mesh GLB+colliders -> dressing/QA/export. Draft-first: draft 500cr ($0.50), refined 5,000cr ($5, ~15-25min), mesh export 500cr, Frameboy 500cr/min at 1,000cr=$1; failed runs free.",
+      "Slot only here: needs Jerry's own ATLAS_API_KEY (Settings key slot, empty) + explicit per-run spend confirmation; no client wired, nothing in the dashboard can spend his credits. Paid flag set, so a zero-spend job never routes to it; pin honored with the slot warning.",
+      "Surfaces: REST https://api.atlas.worldlabs.ai/api/v2 (6 async tasks: atlasTextToImage, images2PosedRGBD, atlasGenerate, atlasChisel, posedImages2Splats, splats2Mesh; poll/:wait/webhook), CLI @worldlabsai/cli (Node 22+), hosted MCP https://api.atlas.worldlabs.ai/mcp (sign-in based, no API key; registry entry disabled by default).",
+      "Limits: splat artifacts on sky/foliage/thin structures/windows; mesh covers camera-visible geometry only and unseen areas are invented — not editable source, not deterministic. Spark (World Labs' own OSS splat renderer) is the dashboard preview path.",
+      "Credit-expiry conflict: billing docs say purchased credits never expire, ToS says one year — plan on the shorter limit (CNF-027). Key presence shows configured only, never verified; no probe can green-check a hosted paid service."
+    ],
+    "license": "Proprietary hosted service (World Labs Atlas; per-credit pay-as-you-go, output rights per World Labs ToS — paid/API access owns output, free access is noncommercial)",
+    "url": "https://atlas.worldlabs.ai",
+    "paid": true,
+    "conflict": "CNF-027",
+    "statusKind": "slot",
+    "statusLabel": "slot (needs Jerry's ATLAS_API_KEY + per-run spend confirmation; no client wired)",
+    "surfaces": [
+      "Pipeline registry/router",
+      "MCP & Skills registry",
+      "Settings API keys",
+      "World workflow"
+    ],
+    "skills": [
+      {
+        "id": "atlas-splats",
+        "label": "atlas-splats (worldlabsai/skills, not installed)"
+      },
+      {
+        "id": "worldlabs-cli",
+        "label": "worldlabs-cli (worldlabsai/skills, not installed)"
+      }
+    ],
+    "integratesWith": [
+      "spark",
+      "sdf-world",
+      "mote",
+      "cesium-3dtiles"
+    ],
+    "mcpServers": [
+      {
+        "id": null,
+        "label": "Atlas hosted MCP https://api.atlas.worldlabs.ai/mcp (disabled; sign-in, no API key)"
+      }
+    ],
+    "similar": [
+      "mote",
+      "pocket-factory",
+      "sdf-world"
+    ],
+    "dependsOn": [],
+    "probe": {
+      "kind": "env_presence",
+      "envs": [
+        "ATLAS_API_KEY"
+      ]
+    },
+    "installedEvidence": "ATLAS_API_KEY presence only (Settings secrets store or env) = configured, never verified; no live probe — checking would call Jerry's Atlas account (CNF-027)"
   },
   {
     "id": "magicacsg",

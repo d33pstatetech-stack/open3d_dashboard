@@ -4,7 +4,7 @@ import { setAuthToken } from '@/api/token';
 import { Notice, Panel, message, useRemote } from './common';
 
 const features = { image_fetch: 'Image URL fetching', llm: 'LLM harness', system1: 'System 1', mcp_export_global: 'Global OpenCode export', upload: 'File uploads' };
-const secretNames = ['JEV_API_KEY', 'BIVIA_API_KEY', 'SCALEDOWN_API_KEY', 'MODAL_TOKEN_ID', 'MODAL_TOKEN_SECRET', 'LLM_API_KEY', 'SYSTEM1_API_KEY', 'MCP_REMOTE_TOKEN'];
+const secretNames = ['JEV_API_KEY', 'BIVIA_API_KEY', 'SCALEDOWN_API_KEY', 'MODAL_TOKEN_ID', 'MODAL_TOKEN_SECRET', 'ATLAS_API_KEY', 'LLM_API_KEY', 'SYSTEM1_API_KEY', 'MCP_REMOTE_TOKEN'];
 export function Settings({ onReconnect }: { onReconnect: () => void }) {
   const [revision, revise] = useState(0);
   const load = useCallback(async () => { void revision; return Promise.allSettled([api.getSettings(), api.listRoots(), api.listSecrets()]); }, [revision]);

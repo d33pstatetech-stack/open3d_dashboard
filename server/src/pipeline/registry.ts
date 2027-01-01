@@ -223,6 +223,15 @@ export const TOOL_REGISTRY: ToolDecl[] = [
     when_to_use: "Fast ray-traced Blender viewport preview, stills (<=32spp) and preview/fast animation via neighbor light-sharing (ReSTIR-style), bounce cache, temporal reuse and AI denoising (Vulkan OIDN3 port); pure Vulkan RT, no CUDA/OptiX",
     boundary_cases: "v0.1 (repo Dec 28, 2026), tested ONLY on NVIDIA (RTX 5090 Linux; Windows less tested) — Intel Arc/AMD claimed, unproven, so Jerry's A770 is unverified; needs Blender 5.3 + RT GPU (absent on VM); dev RTX 5090 Barbershop stills 1.2-5.6x Cycles, Persistent Data caps at 3.5x with Cycles winning 2/7, Fast Animation 8spp is NOT equal quality; simplified glass, brightness drift, no OSL/stereo/rolling shutter; NOT physically exact (Cycles for that)",
     status: "slot", paid: false, url: "https://github.com/ZDisket/Tambora", conflict: "CNF-026" }),
+  // ---- World source: World Labs Atlas (CNF-027) ----
+  T({ id: "atlas", label: "World Labs Atlas (image-driven splat worlds)", phases: ["world"],
+    asset_types: ["world","environment"], styles: ["realistic","stylized"], host: "runtime",
+    profile: { speed: "slow", quality_ceiling: "hero", interaction: "L1", editability: "params", deterministic: false, cost_usd: 5, gpu: true },
+    contracts: { in: ["brief / reference images", "posed RGBD frames (Viewfinder/Chisel, images2PosedRGBD, atlasGenerate)"], out: ["Gaussian splat SPZ/PLY (posedImages2Splats)", "textured GLB + optional box colliders (splats2Mesh)", "camera-path video/images"] },
+    license: "Proprietary hosted service (World Labs Atlas; per-credit pay-as-you-go, output rights per World Labs ToS — paid/API access owns output, free access is noncommercial)",
+    when_to_use: "Image-driven alternative world source beside the SDF graph: pose/generate views, draft splat first (500cr/$0.50), preview in Spark, refine (5,000cr/$5) only on approval, splats2Mesh for GLB+colliders; exact likeness of a real place, photo-grounded environments",
+    boundary_cases: "SLOT: needs Jerry's own ATLAS_API_KEY (Settings key slot, empty) + explicit per-run spend confirmation (confirm_spend gate in pipeline/atlas.ts); no client wired, nothing here can spend. 1,000cr=$1; mesh export 500cr, Frameboy 500cr/min, failed runs free; credit-expiry conflict billing-docs vs ToS (CNF-027). Splat artifacts on sky/foliage/thin structures/windows; mesh covers camera-visible geometry only, unseen areas invented. Successor to Marble (API discontinued 2027-01-08, no migration). NOT editable source (SDF graph), NOT deterministic, NOT free — zero-spend jobs hard-filter it",
+    status: "slot", paid: true, url: "https://atlas.worldlabs.ai", conflict: "CNF-027" }),
 ];
 
 export interface JobConstraints {

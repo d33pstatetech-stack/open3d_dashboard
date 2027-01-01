@@ -1396,3 +1396,22 @@ requirement + Intel Arc/A770 untested upstream Deferred / Needs
 Review, CNF-026; desktop Blender version still unrecorded, CNF-005).
 Excluded forever list unchanged (OpenMoonRay, Babylon.js,
 dream-textures, paywalled Poly Haven ZIP).
+
+## World Labs Atlas (feat/ecosystem-integrations, 2027-01-01)
+
+ATLAS-001 registration/wiring only: Atlas (proprietary hosted world
+model, Marble successor) added as pipeline registry slot (world phase,
+paid=true; zero-spend hard-filter, pin honored with slot warning),
+Tech Stack World & Terrain card (catalog 67 -> 68 tools, World &
+Terrain 15 -> 16; ATLAS_API_KEY presence = configured only, never
+verified), disabled hosted-MCP registry entry (sign-in based, no API
+key; CLI @worldlabsai/cli + worldlabsai/skills noted, not installed),
+write-only ATLAS_API_KEY Settings slot (empty, host-bound to
+api.atlas.worldlabs.ai), assertAtlasRunAllowed spend gate
+(key + per-run confirm_spend; no client/sign-in/API call), and
+docs/WORLD-WORKFLOW.md Atlas alternative (draft-first credit guidance)
+(Done; credit-expiry billing-docs vs ToS conflict + key/spend gating
+Deferred / Needs Review, CNF-027 — gated on Jerry adding his key and
+confirming spend per run).
+Excluded forever list unchanged (OpenMoonRay, Babylon.js,
+dream-textures, paywalled Poly Haven ZIP).

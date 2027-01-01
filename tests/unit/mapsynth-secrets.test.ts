@@ -27,11 +27,15 @@ describe("secrets catalog", () => {
   it("covers every key the code references and all are storable", () => {
     const names = SECRET_CATALOG.map((e) => e.name);
     for (const n of ["JEV_API_KEY", "BIVIA_API_KEY", "SCALEDOWN_API_KEY", "MODAL_TOKEN_ID",
-      "MODAL_TOKEN_SECRET", "LLM_API_KEY", "SYSTEM1_API_KEY", "MCP_REMOTE_TOKEN"]) {
+      "MODAL_TOKEN_SECRET", "ATLAS_API_KEY", "LLM_API_KEY", "SYSTEM1_API_KEY", "MCP_REMOTE_TOKEN"]) {
       expect(names).toContain(n);
       expect(isSecretName(n)).toBe(true);
     }
     for (const e of SECRET_CATALOG) { expect(e.unlocks.length).toBeGreaterThan(10); expect(e.fallback.length).toBeGreaterThan(10); }
+    // Atlas key slot: presence-only test, never a live probe on Jerry's credits (CNF-027).
+    const atlas = SECRET_CATALOG.find((e) => e.name === "ATLAS_API_KEY");
+    expect(atlas?.test).toBe("presence");
+    expect(atlas?.fallback).toContain("slot");
   });
   it("mask shows at most last 4", () => {
     expect(maskSecret("sk-abcdefghij1234")).toBe("••••1234");

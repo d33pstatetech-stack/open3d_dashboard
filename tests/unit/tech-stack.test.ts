@@ -10,10 +10,11 @@ import { buildTechStack, type TechStackDeps } from "../../server/src/features/te
 const EXCLUDED = /openmoonray|babylon|dream-textures|polyhavenassets/i;
 
 describe("tech-stack catalog integrity", () => {
-  it("67 tools, 6 categories, unique ids, keyword/bullet bounds, https urls", () => {
-    expect(TECH_STACK_CATALOG).toHaveLength(67);
+  it("68 tools, 6 categories, unique ids, keyword/bullet bounds, https urls", () => {
+    expect(TECH_STACK_CATALOG).toHaveLength(68);
     expect(TECH_STACK_CATEGORIES.length).toBeLessThanOrEqual(6);
-    expect(new Set(TECH_STACK_CATALOG.map((e) => e.id)).size).toBe(67);
+    expect(new Set(TECH_STACK_CATALOG.map((e) => e.id)).size).toBe(68);
+    expect(TECH_STACK_CATALOG.filter((e) => e.category === "world-terrain")).toHaveLength(16);
     expect(TECH_STACK_CATALOG.filter((e) => e.category === "view-render")).toHaveLength(9);
     const categories = new Set(TECH_STACK_CATEGORIES.map((c) => c.id));
     for (const entry of TECH_STACK_CATALOG) {
@@ -68,8 +69,8 @@ const item = async (deps: TechStackDeps, id: string) =>
 describe("tech-stack green-check honesty (injected probes)", () => {
   it("dedups: one item per tool, sources merged", async () => {
     const payload = await buildTechStack(baseDeps());
-    expect(payload.items).toHaveLength(67);
-    expect(new Set(payload.items.map((i) => i.id)).size).toBe(67);
+    expect(payload.items).toHaveLength(68);
+    expect(new Set(payload.items.map((i) => i.id)).size).toBe(68);
     const symplect = payload.items.find((i) => i.id === "symplect3d");
     expect(symplect?.sources).toEqual(expect.arrayContaining(
       ["catalog", "pipeline-registry", "ecosystem-registry", "actions"]));
@@ -275,5 +276,35 @@ describe("tech-stack green-check honesty (injected probes)", () => {
     expect(tambora?.sources).toEqual(expect.arrayContaining(
       ["catalog", "pipeline-registry", "blender-presets"]));
     expect(tambora?.installed.missing.join(" ")).toContain("Blender");
+  });
+  it("Atlas never green-checks: key presence is configured only (CNF-027)", async () => {
+    // No key: slot/disabled, not verified, missing names the key slot.
+    const noKey = await item(baseDeps(), "atlas");
+    expect(noKey?.category).toBe("world-terrain");
+    expect(noKey?.installed.verified).toBe(false);
+    expect(noKey?.status.conflict).toBe("CNF-027");
+    expect(noKey?.status.paid).toBe(true);
+    expect(noKey?.status.pill).toBe("disabled"); // disabled MCP registry entry wins over slot
+    expect(noKey?.installed.missing.join(" ")).toContain("ATLAS_API_KEY");
+    expect(noKey?.integrates_with).toEqual(["spark", "sdf-world", "mote", "cesium-3dtiles"]);
+    expect(noKey?.similar).toEqual(["mote", "pocket-factory", "sdf-world"]);
+    expect(noKey?.sources).toEqual(expect.arrayContaining(
+      ["catalog", "pipeline-registry", "ecosystem-registry"]));
+    expect(noKey?.skills.every((s) => !s.present)).toBe(true); // worldlabs skills not installed
+    expect(noKey?.mcp_servers[0]?.label).toContain("api.atlas.worldlabs.ai/mcp");
+    // Key present (env or secrets store): configured pill, STILL not verified,
+    // and the value never enters the payload.
+    for (const deps of [
+      baseDeps({ env: { PATH: "", ATLAS_API_KEY: "atlas-secret-value-should-not-leak" } }),
+      baseDeps({ hasSecret: (name) => name === "ATLAS_API_KEY" }),
+    ]) {
+      const payload = await buildTechStack(deps);
+      expect(JSON.stringify(payload)).not.toContain("atlas-secret-value-should-not-leak");
+      const atlas = payload.items.find((i) => i.id === "atlas");
+      expect(atlas?.installed.verified).toBe(false);
+      expect(atlas?.status.pill).toBe("configured");
+      expect(atlas?.status.conflict).toBe("CNF-027");
+      expect(atlas?.installed.evidence.join(" ")).toContain("presence only");
+    }
   });
 });

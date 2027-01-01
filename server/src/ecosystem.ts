@@ -100,6 +100,10 @@ export const REGISTRY_ENTRIES = [
   { id: "openscad-mcp", kind: "mcp", name: "openscad-mcp", repo: "RobertCoop/openscad-mcp",
     scope: "project-local", disabled: true, protocol: "auto", permission: "ask",
     notes: "MIT. uvx openscad-mcp; needs a local OpenSCAD install. CSG cousin of the SDF workflow, exact-dimension parts." },
+  // ---- World Labs Atlas (CNF-027): same id as the pipeline tool, like isoform ----
+  { id: "atlas", kind: "mcp", name: "Atlas hosted MCP (World Labs)", repo: "api.atlas.worldlabs.ai/mcp",
+    scope: "project-local", disabled: true, protocol: "auto", permission: "ask",
+    notes: "Proprietary hosted MCP at https://api.atlas.worldlabs.ai/mcp — sign-in based (World Labs account, no API key). Disabled by default: enabling it spends Jerry's Atlas credits, so it stays off until he signs in himself and confirms spend per run (CNF-027). REST API https://api.atlas.worldlabs.ai/api/v2 (project API key, ATLAS_API_KEY slot in Settings) and CLI @worldlabsai/cli (Node 22+, key at its private prompt) are the other surfaces; none wired here." },
 ] as const;
 
 export const BLENDER_PRESETS = [
@@ -385,6 +389,7 @@ export const SECRET_HOST_BINDINGS: Record<string, string[]> = {
   HF_TOKEN: [".huggingface.co", "huggingface.co", ".hf.space"],
   REPLICATE_API_TOKEN: ["api.replicate.com"],
   AI_WORKER_API_KEY: [], // intentionally unbound: rejected until a binding is added in code
+  ATLAS_API_KEY: ["api.atlas.worldlabs.ai"], // CNF-027: Jerry's Atlas key may only ever go to Atlas
 };
 export function assertSecretHostBinding(secretEnv: string, url: URL): void {
   const suffixes = SECRET_HOST_BINDINGS[secretEnv];

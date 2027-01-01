@@ -10,6 +10,8 @@ destruction, collision from the same function that renders. Hero
 characters/props stay meshes (TRELLIS.2/UniRig); materials stay MapSynth;
 scans stay Poly Haven. Research: `~/workspace/game-dev/sdf-world-building-research.md`
 (Dec 31, 2026). Conflicts/bypasses: [CONFLICTS.md](../CONFLICTS.md) CNF-014..023.
+World Labs Atlas is registered beside this path as the image-driven
+alternative world source (slot, CNF-027) — see "Atlas alternative" below.
 
 ## Workflow stages
 
@@ -58,7 +60,7 @@ a score penalty so ready tools win ties. Every `RoutePick` carries
 a warning; the Pipeline page renders the status/conflict chips and
 warnings. The decision layer's mesh_gen options exclude
 slot/watchlist/bypassed tools (ready only). Paid tools (Chisel, Womp,
-Unbound Loop, MagicaCSG, Substance Modeler) carry `paid: true` —
+Unbound Loop, MagicaCSG, Substance Modeler, Atlas) carry `paid: true` —
 `cost_usd` stays the honest per-use estimate (0: license/subscription,
 no per-use charge) and `paid` is hard-filtered under
 `spend_cap_usd: 0`, so a zero-spend job never routes to a paid tool.
@@ -86,6 +88,57 @@ glTF/STL/Shadertoy export), Womp (slot, proprietary, free Starter /
 Pro $9.99/mo annual, GLB/USD/FBX), Unbound Loop (slot, proprietary,
 60 free credits, GLB), Substance 3D Modeler (bypassed, proprietary
 Adobe, Windows-only).
+
+## Atlas alternative (image-driven world source, slot — CNF-027)
+
+World Labs Atlas (atlas.worldlabs.ai, full release Nov 12, 2026;
+successor to Marble — Marble API discontinued Jan 8, 2027, no migration
+of accounts/worlds/credits) is the photo-grounded counterpart to the SDF
+graph: where SDF invents an editable field, Atlas reconstructs a splat
+world from posed images. Registered as a `world`-phase router slot
+(`paid: true`, CNF-027); the SDF graph stays the ready pick, a pin is
+honored with the slot warning, and `spend_cap_usd: 0` hard-filters it.
+
+Intended path once Jerry wires his key:
+`brief/reference images -> pose + generate views (Viewfinder/Chisel,
+images2PosedRGBD, atlasGenerate/atlasChisel) -> Atlas draft splat
+(posedImages2Splats, refine:false) -> Spark preview -> refined splat
+only on approval -> splats2Mesh textured GLB + optional box colliders
+-> hybrid dressing / QA / export` (stages 6-8 above consume the GLB the
+same way they consume the SDF bake). Camera-path video/images are also
+Atlas outputs. Spark is World Labs' own OSS splat renderer and already
+the dashboard viewer, so SPZ/PLY preview needs no new code.
+
+Credit guidance (1,000 credits = $1 pay-as-you-go; docs checked
+2027-01-01): **draft first** — draft splat 500cr ($0.50, 2-32 frames,
+~30s) to judge composition/coverage, refined 5,000cr ($5, 2-512 frames,
+~15-25min) only for a keeper, mesh export 500cr, Frameboy 500cr/min;
+view-generation/posing tasks are per-image/per-frame rate-card costs, so
+estimate the whole chain before confirming. Failed runs are free.
+Expiry conflict: billing docs say purchased credits never expire, the
+ToS says one year — plan on the shorter limit (CNF-027).
+
+Gating (registration only today): `ATLAS_API_KEY` slot in Settings ->
+API keys & tokens (write-only, empty; presence = configured, never
+verified — no live probe, it would call Jerry's account), key
+host-bound to `api.atlas.worldlabs.ai` in code, and
+`assertAtlasRunAllowed` in `server/src/pipeline/atlas.ts` refuses any
+future run without the key AND explicit per-run `confirm_spend` (the
+pipeline stage gate pattern; no standing budget). No Atlas client,
+sign-in, or API call exists in the dashboard. Other surfaces, all
+disabled/not installed: hosted MCP `https://api.atlas.worldlabs.ai/mcp`
+(sign-in based, no API key — registry entry disabled by default), CLI
+`@worldlabsai/cli` (Node 22+, key at its private prompt), agent skills
+`atlas-splats`/`worldlabs-cli` (worldlabsai/skills, not installed).
+REST base `https://api.atlas.worldlabs.ai/api/v2`, six async tasks
+(atlasTextToImage, images2PosedRGBD, atlasGenerate, atlasChisel,
+posedImages2Splats, splats2Mesh; poll / `:wait` / webhook).
+
+Limits: splat artifacts on sky/foliage/thin structures/windows; the
+mesh covers camera-visible geometry only and unseen areas are invented;
+output is not editable source and not deterministic. Use Atlas for
+likeness/photo-grounded environments, SDF for editable structure,
+collision truth, and repetition.
 
 ## Scene-graph schema
 
@@ -151,6 +204,10 @@ possibly stale), vidimus/mcp-sdf (MIT, Fidget SDF+TPMS, deno/Docker),
 Hekxagonal/barro (license unverified, Rust, v0.1.0),
 varnholt/isoform (MIT per listing), RobertCoop/openscad-mcp (MIT,
 `uvx openscad-mcp`, needs local OpenSCAD).
+Atlas hosted MCP (sign-in based, no API key) is registered disabled
+under the `atlas` tool id (CNF-027); World Labs skills
+(`atlas-splats`, `worldlabs-cli`) are noted on its Tech Stack card, not
+installed.
 Omitted: CesiumGS/cesium-ai-integrations — deprecated upstream (CNF-019).
 Shadertoy/Inigo Quilez is a tool-registry reference entry, not a
 skill/MCP registry entry (no installable repo shape).
@@ -191,3 +248,8 @@ skill/MCP registry entry (no installable repo shape).
       license text in the installed package before enabling.
 - [ ] Cesium: decide if ion account/token is wanted; set
       `CESIUM_TELEMETRY_DISABLED=1` before any cesium-mcp run.
+- [ ] Atlas (only when Jerry says so): add his project `ATLAS_API_KEY`
+      in Settings, confirm the credit balance/expiry in his account
+      (CNF-027), then wire execution behind `assertAtlasRunAllowed`
+      and smoke ONE draft splat (500cr) with per-run spend confirmation
+      before any refined run.

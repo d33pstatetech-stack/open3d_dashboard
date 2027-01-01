@@ -138,6 +138,22 @@ describe("SDF/world ecosystem entries", () => {
     expect(tambora?.notes).toContain("Blender 5.3");
     expect(tambora?.notes).toContain("Intel Arc (A770) claimed but untested");
   });
+  it("atlas hosted MCP registered disabled, sign-in based; key host-bound (CNF-027)", () => {
+    const atlas = REGISTRY_ENTRIES.find(e => e.id === "atlas");
+    expect(atlas?.kind).toBe("mcp");
+    expect(atlas?.disabled).toBe(true);
+    expect(atlas?.notes).toContain("https://api.atlas.worldlabs.ai/mcp");
+    expect(atlas?.notes).toContain("sign-in based");
+    expect(atlas?.notes).toContain("@worldlabsai/cli");
+    expect(atlas?.notes).toContain("CNF-027");
+    // Jerry's Atlas key may only ever be sent to Atlas itself.
+    expect(() => assertSecretHostBinding("ATLAS_API_KEY",
+      new URL("https://api.atlas.worldlabs.ai/api/v2/tasks:splats2Mesh"))).not.toThrow();
+    expect(() => assertSecretHostBinding("ATLAS_API_KEY",
+      new URL("https://evil.example.com/"))).toThrow();
+    expect(() => assertSecretHostBinding("ATLAS_API_KEY",
+      new URL("https://api.atlas.worldlabs.ai.evil.example.com/"))).toThrow();
+  });
   it("symplect3d action status bypassed without env/PATH binary", async () => {
     const savedBin = process.env.SYMPLECT3D_BIN;
     const savedPath = process.env.PATH;

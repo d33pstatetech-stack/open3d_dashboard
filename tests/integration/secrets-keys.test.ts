@@ -15,8 +15,14 @@ describe("API keys settings flow", () => {
 
       const list = await (await f.app.request("/api/secrets")).json() as any;
       const names = list.items.map((i: any) => i.name);
-      for (const n of ["JEV_API_KEY", "BIVIA_API_KEY", "SCALEDOWN_API_KEY", "MODAL_TOKEN_ID", "MODAL_TOKEN_SECRET"])
+      for (const n of ["JEV_API_KEY", "BIVIA_API_KEY", "SCALEDOWN_API_KEY", "MODAL_TOKEN_ID", "MODAL_TOKEN_SECRET", "ATLAS_API_KEY"])
         expect(names).toContain(n);
+      // Atlas slot starts empty; presence-only test never calls Atlas (CNF-027).
+      const atlas = list.items.find((i: any) => i.name === "ATLAS_API_KEY");
+      expect(atlas.present).toBe(false);
+      expect(atlas.test).toBe("presence");
+      const atlasTest = await (await f.json("/api/secrets/ATLAS_API_KEY/test", {})).json() as any;
+      expect(atlasTest).toMatchObject({ ok: false, configured: false });
       expect(JSON.stringify(list)).not.toContain(FAKE);
       const jev = list.items.find((i: any) => i.name === "JEV_API_KEY");
       expect(jev.present).toBe(true); expect(jev.unlocks).toBeTruthy(); expect(jev.fallback).toBeTruthy();

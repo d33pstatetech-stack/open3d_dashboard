@@ -451,6 +451,50 @@ force-upgraded or silently hacked. Dates: 2026-12-31. Branch:
   [ ] Tambora extension installed there [ ] A770 still render smoke
   [ ] status flipped from slot only after that evidence.
 
+## CNF-027 — Atlas: paid hosted service, credit-expiry conflict, key/spend gating
+- Wave/ticket: World Labs Atlas registration (2027-01-01). Component:
+  pipeline registry/router (world phase), Tech Stack World & Terrain
+  card (catalog now 68 tools), MCP registry entry, Settings key slot,
+  docs/WORLD-WORKFLOW.md Atlas alternative.
+- Requested vs actual: Atlas (atlas.worldlabs.ai, full release
+  2026-11-12; successor to Marble, Marble API discontinued 2027-01-08,
+  no migration) is a proprietary hosted world model: pose/generate
+  views -> posedImages2Splats (SPZ/PLY) -> splats2Mesh (textured GLB +
+  optional box colliders). Jerry has free Atlas credits personally, but
+  registration must not sign in, use/ask for his key, or spend. Two
+  facts conflict upstream: billing docs say purchased credits do not
+  expire (1,000cr=$1; draft 500cr, refined 5,000cr, mesh 500cr,
+  Frameboy 500cr/min, failed runs free), while the Terms of Service
+  say API credits expire one year after purchase (promo grants were
+  seen expiring at one year). Hosted MCP
+  (https://api.atlas.worldlabs.ai/mcp) is sign-in based with no API
+  key, so the usual key-slot pattern does not gate it — enabling it
+  would spend under Jerry's account session.
+- Risk if forced: silent credit spend (refined run $5, chains more),
+  a green check the dashboard cannot evidence for a hosted service,
+  credits assumed non-expiring that lapse at one year, splat artifacts
+  (sky/foliage/thin structures/windows) and camera-visible-only mesh
+  presented as editable world source.
+- Bypass: slot status in the router (paid=true, so spend_cap_usd 0
+  hard-filters it; pin honored with the slot warning), ATLAS_API_KEY
+  write-only Settings slot left empty (presence = configured only,
+  never verified; presence-only Test, no live probe), key host-bound
+  to api.atlas.worldlabs.ai, assertAtlasRunAllowed gate
+  (server/src/pipeline/atlas.ts) requiring key + explicit per-run
+  confirm_spend before any future execution code, hosted MCP registry
+  entry disabled by default, CLI/skills noted not installed. No Atlas
+  client, sign-in, or API call in the dashboard.
+- Reconciliation: (1) Jerry adds his project key in Settings and
+  confirms balance/expiry in his account, then execution is wired
+  behind the gate and smoked with ONE draft splat (500cr) under
+  per-run confirmation (recommended when he wants it); (2) keep
+  catalog-only; (3) drop it. Plan credit use on the one-year expiry
+  until World Labs reconciles billing docs vs ToS.
+- Re-enable checklist: [ ] Jerry's ATLAS_API_KEY in Settings slot
+  [ ] balance/expiry confirmed in his account [ ] client wired behind
+  assertAtlasRunAllowed [ ] one draft-splat smoke with confirm_spend
+  [ ] status flipped from slot only after that evidence.
+
 ## Intentionally Excluded (never install)
 OpenMoonRay/openmoonray, BabylonJS/Babylon.js, carson-katri/dream-textures,
 paywalled Poly-Haven/polyhavenassets Blender ZIP. See
