@@ -1,5 +1,5 @@
 /**
- * Curated Tech Stack catalog (69 tools, 6 categories).
+ * Curated Tech Stack catalog (71 tools, 6 categories).
  *
  * Curated metadata only: category, keywords, bullets, relations,
  * depends_on and probe specs. Live fields (license warnings, status,
@@ -326,6 +326,76 @@ export const TECH_STACK_CATALOG: TechStackCatalogEntry[] = [
       "verifiedAction": true
     },
     "installedEvidence": "Actions detection: BOB_BIN (no PATH fallback when set) or bob on PATH, then spawn `bob version` argv-only with timeout; green only on exit 0 + `bob <version>` line. Absent/probe-failed never verifies (CNF-028)"
+  },
+  {
+    "id": "mpfb2",
+    "name": "MPFB2",
+    "category": "generate",
+    "keywords": [
+      "parametric human",
+      "MakeHuman",
+      "rigged base mesh",
+      "CC0 output"
+    ],
+    "bullets": [
+      "Parametric human generator inside Blender (makehumancommunity/mpfb2): age/build/face/proportion sliders, skin/eyes/hair/clothes asset packs, rig + skinning weights + finger bones included.",
+      "The clean-topology, properly rigged human base TRELLIS.2 does not give: editable source, re-dialable proportions, commercial-clean CC0 assets/output (code is GPL). CPU-only, Blender 4.2+ extension.",
+      "Router: slot runner-up to TRELLIS.2 for character mesh_gen; wins when editable source is required. Rig phase covers only its own generated human, not arbitrary meshes (UniRig).",
+      "Limits: generic slider human \u2014 no photo likeness from a reference image, MakeHuman faces read as MakeHuman; not creatures. Pairs with Handcraft, whose finger clips need the finger bones MPFB2 rigs have.",
+      "Slot only here: disabled Blender preset, not installed or verified, desktop Blender version unrecorded (CNF-029) \u2014 never green-checks from this tab."
+    ],
+    "license": "GPL code; CC0 assets/output",
+    "url": "https://github.com/makehumancommunity/mpfb2",
+    "paid": false,
+    "conflict": "CNF-029",
+    "statusKind": "slot",
+    "statusLabel": "slot (disabled Blender preset; Blender 4.2+ required, not installed)",
+    "surfaces": [
+      "Pipeline registry/router",
+      "Blender presets"
+    ],
+    "skills": [
+      {
+        "id": "asset_pipeline",
+        "label": "asset_pipeline"
+      },
+      {
+        "id": "phase-mesh-gen",
+        "label": "phase-mesh-gen"
+      },
+      {
+        "id": "domain-character",
+        "label": "domain-character"
+      }
+    ],
+    "integratesWith": [
+      "blender",
+      "handcraft",
+      "mesh2motion",
+      "gltf-transform"
+    ],
+    "mcpServers": [
+      {
+        "id": "mcp-for-blender",
+        "label": "mcp-for-blender"
+      },
+      {
+        "id": "rust-blender-mcp",
+        "label": "rust-blender-mcp"
+      }
+    ],
+    "similar": [
+      "trellis2",
+      "unirig"
+    ],
+    "dependsOn": [
+      "blender"
+    ],
+    "probe": {
+      "kind": "none",
+      "label": "Blender 4.2+ extension not installed or probed; no Blender on VM (CNF-029)"
+    },
+    "installedEvidence": "none \u2014 cataloged slot + disabled preset only; no probe can verify it on this host"
   },
   {
     "id": "mapsynth",
@@ -1875,6 +1945,58 @@ export const TECH_STACK_CATALOG: TechStackCatalogEntry[] = [
       "remoteOnly": true
     },
     "installedEvidence": "Actions detection: MESH2MOTION_URL must be a valid http(s) URL; clips stage checks tools/pipeline/clips/*.bvh"
+  },
+  {
+    "id": "handcraft",
+    "name": "Handcraft",
+    "category": "rig-animate",
+    "keywords": [
+      "hand animation",
+      "finger clips",
+      "glTF retarget"
+    ],
+    "bullets": [
+      "64 procedural (not mocap) hand motions at 60fps, left/right (kevintngo/handcraft, MIT, published Dec 17, 2026): gripping, holding, drawing, passing and similar hand actions.",
+      "Finger layer is separable from wrist/arm, so clips layer onto existing arm/body animation \u2014 fills the mitten-hands hole in Mesh2Motion clips. Browser preview/retarget/export, no install; glTF/GLB + Blender + Unreal output.",
+      "Router: slot runner-up to Mesh2Motion in animate for characters (body clips stay Mesh2Motion; Handcraft is the hand layer).",
+      "Caveats: two weeks old at cataloging, single maintainer, no releases, quality unverified here. Retargeting needs finger bones in the target rig \u2014 MPFB2 rigs have them, UniRig output does not guarantee them (CNF-030)."
+    ],
+    "license": "MIT",
+    "url": "https://github.com/kevintngo/handcraft",
+    "paid": false,
+    "conflict": "CNF-030",
+    "statusKind": "slot",
+    "statusLabel": "slot (not installed; quality unverified, needs finger-bone rig)",
+    "surfaces": [
+      "Pipeline registry/router"
+    ],
+    "skills": [
+      {
+        "id": "asset_pipeline",
+        "label": "asset_pipeline"
+      },
+      {
+        "id": "phase-animate-retarget",
+        "label": "phase-animate-retarget"
+      }
+    ],
+    "integratesWith": [
+      "mpfb2",
+      "mesh2motion",
+      "unirig",
+      "gltf-transform"
+    ],
+    "mcpServers": [],
+    "similar": [
+      "mesh2motion",
+      "kimodo"
+    ],
+    "dependsOn": [],
+    "probe": {
+      "kind": "none",
+      "label": "not installed or probed; browser/glTF library, no local detection (CNF-030)"
+    },
+    "installedEvidence": "none \u2014 cataloged slot only; no probe can verify it on this host"
   },
   {
     "id": "kimodo",

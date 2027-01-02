@@ -10,13 +10,14 @@ import { buildTechStack, type TechStackDeps } from "../../server/src/features/te
 const EXCLUDED = /openmoonray|babylon|dream-textures|polyhavenassets/i;
 
 describe("tech-stack catalog integrity", () => {
-  it("69 tools, 6 categories, unique ids, keyword/bullet bounds, https urls", () => {
-    expect(TECH_STACK_CATALOG).toHaveLength(69);
+  it("71 tools, 6 categories, unique ids, keyword/bullet bounds, https urls", () => {
+    expect(TECH_STACK_CATALOG).toHaveLength(71);
     expect(TECH_STACK_CATEGORIES.length).toBeLessThanOrEqual(6);
-    expect(new Set(TECH_STACK_CATALOG.map((e) => e.id)).size).toBe(69);
-    expect(TECH_STACK_CATALOG.filter((e) => e.category === "generate")).toHaveLength(13);
+    expect(new Set(TECH_STACK_CATALOG.map((e) => e.id)).size).toBe(71);
+    expect(TECH_STACK_CATALOG.filter((e) => e.category === "generate")).toHaveLength(14);
     expect(TECH_STACK_CATALOG.filter((e) => e.category === "world-terrain")).toHaveLength(16);
     expect(TECH_STACK_CATALOG.filter((e) => e.category === "view-render")).toHaveLength(9);
+    expect(TECH_STACK_CATALOG.filter((e) => e.category === "rig-animate")).toHaveLength(4);
     const categories = new Set(TECH_STACK_CATEGORIES.map((c) => c.id));
     for (const entry of TECH_STACK_CATALOG) {
       expect(categories.has(entry.category), entry.id).toBe(true);
@@ -70,8 +71,8 @@ const item = async (deps: TechStackDeps, id: string) =>
 describe("tech-stack green-check honesty (injected probes)", () => {
   it("dedups: one item per tool, sources merged", async () => {
     const payload = await buildTechStack(baseDeps());
-    expect(payload.items).toHaveLength(69);
-    expect(new Set(payload.items.map((i) => i.id)).size).toBe(69);
+    expect(payload.items).toHaveLength(71);
+    expect(new Set(payload.items.map((i) => i.id)).size).toBe(71);
     const symplect = payload.items.find((i) => i.id === "symplect3d");
     expect(symplect?.sources).toEqual(expect.arrayContaining(
       ["catalog", "pipeline-registry", "ecosystem-registry", "actions"]));
@@ -277,6 +278,30 @@ describe("tech-stack green-check honesty (injected probes)", () => {
     expect(tambora?.sources).toEqual(expect.arrayContaining(
       ["catalog", "pipeline-registry", "blender-presets"]));
     expect(tambora?.installed.missing.join(" ")).toContain("Blender");
+  });
+  it("MPFB2 + Handcraft never verify: slot cards, honest pills (CNF-029/030)", async () => {
+    const mpfb2 = await item(baseDeps({
+      env: { PATH: "", BLENDER_BIN: process.execPath },
+    }), "mpfb2");
+    expect(mpfb2?.category).toBe("generate");
+    expect(mpfb2?.installed.verified).toBe(false);
+    expect(mpfb2?.status.conflict).toBe("CNF-029");
+    expect(mpfb2?.status.paid).toBe(false);
+    expect(mpfb2?.status.pill).toBe("disabled"); // disabled preset wins over slot, as with Tambora
+    expect(mpfb2?.license).toContain("CC0");
+    expect(mpfb2?.sources).toEqual(expect.arrayContaining(
+      ["catalog", "pipeline-registry", "blender-presets"]));
+    expect(mpfb2?.installed.missing.join(" ")).toContain("Blender");
+    const handcraft = await item(baseDeps(), "handcraft");
+    expect(handcraft?.category).toBe("rig-animate");
+    expect(handcraft?.installed.verified).toBe(false);
+    expect(handcraft?.status.conflict).toBe("CNF-030");
+    expect(handcraft?.status.paid).toBe(false);
+    expect(handcraft?.status.pill).toBe("slot");
+    expect(handcraft?.license).toContain("MIT");
+    expect(handcraft?.integrates_with).toContain("mpfb2");
+    expect(handcraft?.sources).toEqual(expect.arrayContaining(
+      ["catalog", "pipeline-registry"]));
   });
   it("Atlas never green-checks: key presence is configured only (CNF-027)", async () => {
     // No key: slot/disabled, not verified, missing names the key slot.

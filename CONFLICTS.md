@@ -539,6 +539,70 @@ force-upgraded or silently hacked. Dates: 2026-12-31. Branch:
   [ ] BOB_BIN set there [ ] eval smoke to _bob.glb [ ] MCP reviewed
   before enabling.
 
+## CNF-029 — MPFB2: Blender extension slot, generic human, desktop Blender unverified
+- Wave/ticket: MPFB2 + Handcraft addition (2027-01-01, Jerry-directed,
+  from the 7-repo character-pipeline post evaluation; the other five
+  were already-owned, noncommercial-licensed, CUDA-locked, or
+  watch/skip). Component: pipeline registry/router
+  (concept/mesh_gen/rig), Tech Stack Generate card (catalog now 71
+  tools with CNF-030), disabled Blender preset.
+- Requested vs actual: MPFB2 (makehumancommunity/mpfb2, GPL code,
+  CC0 assets/output, Blender 4.2+ extension, actively maintained) is
+  a parametric human generator in Blender: age/build/face/proportion
+  sliders, skin/eyes/hair/clothes packs, rig + weights + finger
+  bones, CPU-only. It fills the clean-topology rigged human base gap
+  TRELLIS.2 leaves. But it is a generic slider human — no photo
+  likeness, MakeHuman faces read as MakeHuman — and it is not
+  installed or verified here: no Blender on the VM, desktop Blender
+  version unrecorded (CNF-005), so the 4.2+ requirement is unchecked
+  on Jerry's machine.
+- Risk if forced: a green check the dashboard cannot evidence;
+  routing hero characters to a generic base expecting likeness;
+  treating its rig phase as rigging arbitrary meshes.
+- Bypass: slot status in the router (paid=false; +40 character
+  mesh_gen boost below TRELLIS.2's +50 hero, +50 and the pick when
+  editability=full hard-filters TRELLIS.2 — always with the slot
+  warning; rig phase unboosted so UniRig stays the auto-rig pick;
+  pin honored with slot warning), disabled Blender preset (pill
+  disabled, as with Tambora/Chisel), probe none + depends_on
+  blender — never verifies on this host. No install, no Blender
+  automation wired.
+- Reconciliation: (1) install MPFB2 in desktop Blender 4.2+, generate
+  a base human, export GLB, eyeball topology/rig/finger bones and a
+  Handcraft clip retarget (recommended when a human character is on
+  deck); (2) keep catalog-only; (3) drop it.
+- Re-enable checklist: [ ] desktop Blender version recorded >= 4.2
+  [ ] MPFB2 installed there [ ] base-human GLB export smoked
+  [ ] status flipped from slot only after that evidence.
+
+## CNF-030 — Handcraft: two-week-old hand-animation library, quality unverified, finger-bone gate
+- Wave/ticket: MPFB2 + Handcraft addition (2027-01-01, Jerry-directed).
+  Component: pipeline registry/router (animate), Tech Stack Rig &
+  Animate card (catalog now 71 tools with CNF-029).
+- Requested vs actual: Handcraft (kevintngo/handcraft, MIT, published
+  2026-12-17, single maintainer, no releases) offers 64 procedural
+  (not mocap) hand motions at 60fps, left/right, finger layer
+  separable from wrist/arm, browser preview/retarget/export,
+  glTF/GLB + Blender + Unreal. It fills the Mesh2Motion
+  mitten-hands gap. But quality is unverified here, upstream is two
+  weeks old, and retargeting only works on rigs with finger bones —
+  MPFB2 rigs have them, UniRig output does not guarantee them.
+- Risk if forced: presenting unverified clips as production-ready;
+  retargeting onto fingerless UniRig skeletons and silently losing
+  the hand layer; depending on an unreleased single-maintainer repo.
+- Bypass: slot status in the router (paid=false; +40 animate
+  character boost below Mesh2Motion's +50 body-clip pick, eligible
+  runner-up with slot status/conflict shown; pin honored with slot
+  warning), probe none — never verifies on this host. No install,
+  no clip files vendored.
+- Reconciliation: (1) preview clips in the browser tool, retarget one
+  onto an MPFB2 rig, eyeball fingers/grip in the viewer (recommended
+  with CNF-029's smoke); (2) keep catalog-only; (3) drop it if
+  upstream stalls or quality disappoints.
+- Re-enable checklist: [ ] clip quality eyeballed [ ] retarget smoke
+  on a finger-bone rig [ ] status flipped from slot only after that
+  evidence.
+
 ## Intentionally Excluded (never install)
 OpenMoonRay/openmoonray, BabylonJS/Babylon.js, carson-katri/dream-textures,
 paywalled Poly-Haven/polyhavenassets Blender ZIP. See

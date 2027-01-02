@@ -234,6 +234,66 @@ describe("slot honesty + paid filter (review fixes)", () => {
     expect(pinned.status).toBe("ready");
     expect(pinned.conflict).toBe("CNF-028");
   });
+  it("mpfb2 is a free slot: TRELLIS.2 hero wins, editable-source flips to MPFB2, pin warned (CNF-029)", () => {
+    const decl = TOOL_REGISTRY.find(t => t.id === "mpfb2");
+    expect(decl?.status).toBe("slot");
+    expect(decl?.paid).toBe(false);
+    expect(decl?.conflict).toBe("CNF-029");
+    expect(decl?.phases).toEqual(["concept", "mesh_gen", "rig"]);
+    expect(decl?.url).toBe("https://github.com/makehumancommunity/mpfb2");
+    expect(decl?.license).toContain("CC0");
+    // Hero character: TRELLIS.2 wins, MPFB2 is the eligible slot runner-up.
+    const pick = routePhase("mesh_gen", { asset_type: "character", interaction: "gates" });
+    expect(pick.tool_id).toBe("trellis2");
+    expect(pick.runner_up).toBe("mpfb2");
+    expect(pick.runner_up_status).toBe("slot");
+    expect(pick.runner_up_conflict).toBe("CNF-029");
+    const cand = pick.candidates.find(c => c.tool_id === "mpfb2");
+    expect(cand?.eligible).toBe(true);
+    expect(cand?.reason).toContain("parametric rigged human base");
+    // Editable source required: TRELLIS.2 hard-filters, MPFB2 slot wins
+    // and is called out as slot, never presented as ready.
+    const editable = routePhase("mesh_gen",
+      { asset_type: "character", editability: "full", interaction: "gates", spend_cap_usd: 0 });
+    expect(editable.tool_id).toBe("mpfb2");
+    expect(editable.status).toBe("slot");
+    expect(editable.conflict).toBe("CNF-029");
+    expect(editable.warnings.join(" ")).toContain("is slot");
+    expect(editable.candidates.find(c => c.tool_id === "trellis2")?.eligible).toBe(false);
+    // Rig phase: UniRig stays the pick (MPFB2 rigs only its own human).
+    const rig = routePhase("rig", { asset_type: "character", interaction: "gates" });
+    expect(rig.tool_id).toBe("unirig");
+    // Pin honored with slot warning.
+    const pinned = routePhase("mesh_gen", { asset_type: "character", interaction: "gates" }, "mpfb2");
+    expect(pinned.tool_id).toBe("mpfb2");
+    expect(pinned.pinned).toBe(true);
+    expect(pinned.status).toBe("slot");
+    expect(pinned.warnings.join(" ")).toContain("CNF-029");
+  });
+  it("handcraft is a free animate slot below Mesh2Motion, pin warned (CNF-030)", () => {
+    const decl = TOOL_REGISTRY.find(t => t.id === "handcraft");
+    expect(decl?.status).toBe("slot");
+    expect(decl?.paid).toBe(false);
+    expect(decl?.conflict).toBe("CNF-030");
+    expect(decl?.phases).toEqual(["animate"]);
+    expect(decl?.url).toBe("https://github.com/kevintngo/handcraft");
+    expect(decl?.license).toContain("MIT");
+    const pick = routePhase("animate", { asset_type: "character", interaction: "gates", spend_cap_usd: 0 });
+    expect(pick.tool_id).toBe("mesh2motion");
+    expect(pick.status).toBe("ready");
+    expect(pick.runner_up).toBe("handcraft");
+    expect(pick.runner_up_status).toBe("slot");
+    expect(pick.runner_up_conflict).toBe("CNF-030");
+    const cand = pick.candidates.find(c => c.tool_id === "handcraft");
+    expect(cand?.eligible).toBe(true);
+    expect(cand?.reason).toContain("finger/hand animation layer");
+    const pinned = routePhase("animate", { asset_type: "character", interaction: "gates" }, "handcraft");
+    expect(pinned.tool_id).toBe("handcraft");
+    expect(pinned.pinned).toBe(true);
+    expect(pinned.status).toBe("slot");
+    expect(pinned.warnings.join(" ")).toContain("is slot");
+    expect(pinned.warnings.join(" ")).toContain("CNF-030");
+  });
   it("slot tools carry conflict refs; registry ids unique; bm25 carries status", () => {
     for (const id of ["libfive-fidget", "isoform", "womp", "unbound-loop", "shadertoy-iq"])
       expect(TOOL_REGISTRY.find(t => t.id === id)?.conflict, id).toMatch(/^CNF-\d+$/);

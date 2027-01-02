@@ -5,7 +5,7 @@ let fx: Awaited<ReturnType<typeof appFixture>> | undefined;
 afterEach(async () => { await fx?.dispose(); fx = undefined; });
 
 describe("GET /api/ecosystem/tech-stack", () => {
-  it("200 shape: 6 categories, 69 deduped items, relations resolve", async () => {
+  it("200 shape: 6 categories, 71 deduped items, relations resolve", async () => {
     fx = await appFixture();
     const res = await fx.app.request("/api/ecosystem/tech-stack?refresh=1");
     expect(res.status).toBe(200);
@@ -18,12 +18,13 @@ describe("GET /api/ecosystem/tech-stack", () => {
         integrates_with: string[]; similar: string[]; sources: string[] }>;
     };
     expect(payload.categories).toHaveLength(6);
-    expect(payload.items).toHaveLength(69);
-    expect(payload.items.filter((i) => i.category === "generate")).toHaveLength(13);
+    expect(payload.items).toHaveLength(71);
+    expect(payload.items.filter((i) => i.category === "generate")).toHaveLength(14);
     expect(payload.items.filter((i) => i.category === "world-terrain")).toHaveLength(16);
     expect(payload.items.filter((i) => i.category === "view-render")).toHaveLength(9);
+    expect(payload.items.filter((i) => i.category === "rig-animate")).toHaveLength(4);
     const ids = new Set(payload.items.map((i) => i.id));
-    expect(ids.size).toBe(69);
+    expect(ids.size).toBe(71);
     for (const item of payload.items) {
       for (const ref of [...item.integrates_with, ...item.similar])
         expect(ids.has(ref), `${item.id} -> ${ref}`).toBe(true);
@@ -63,6 +64,11 @@ describe("GET /api/ecosystem/tech-stack", () => {
       // Bob absent (BOB_BIN points nowhere): never verified (CNF-028).
       expect(byId.get("bob")?.installed.verified).toBe(false);
       expect(byId.get("bob")?.status.conflict).toBe("CNF-028");
+      // MPFB2/Handcraft slots: never verified (CNF-029/030).
+      expect(byId.get("mpfb2")?.installed.verified).toBe(false);
+      expect(byId.get("mpfb2")?.status.conflict).toBe("CNF-029");
+      expect(byId.get("handcraft")?.installed.verified).toBe(false);
+      expect(byId.get("handcraft")?.status.conflict).toBe("CNF-030");
     } finally {
       delete process.env.JEV_API_KEY;
       delete process.env.SYMPLECT3D_BIN;

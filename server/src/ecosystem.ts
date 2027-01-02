@@ -123,6 +123,9 @@ export const BLENDER_PRESETS = [
   { id: "tambora", name: "Tambora (Vulkan RT render engine)", repo: "ZDisket/Tambora", disabled: true,
     notes: "Free GPL-3.0-or-later Blender render engine v0.1 (bundled NVIDIA NRD own license): pure Vulkan RT + AI denoising, reads Cycles materials/lights. Requires Blender 5.3, Win10/11 or Ubuntu 24.04+, RT GPU. Tested only on NVIDIA (RTX 5090 Linux) — Intel Arc (A770) claimed but untested (CNF-026).",
     conflict: "CNF-026" },
+  { id: "mpfb2", name: "MPFB2 (MakeHuman parametric human)", repo: "makehumancommunity/mpfb2", disabled: true,
+    notes: "Parametric human generator in Blender (age/build/face sliders, skin/eyes/hair/clothes packs, rig + weights + finger bones). GPL code, CC0 assets/output — commercial-clean. Blender 4.2+ extension, CPU-only. Generic slider human, no photo likeness. Not installed/verified; desktop Blender version unrecorded (CNF-029).",
+    conflict: "CNF-029" },
 ] as const;
 
 export const SPLAT_EXTS = [".ply", ".spz", ".splat", ".ksplat", ".sog", ".rad"] as const;

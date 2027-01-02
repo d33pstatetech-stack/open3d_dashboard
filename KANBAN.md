@@ -1432,3 +1432,22 @@ unreviewed) (Done; young/fast-moving upstream, tail-latency outliers,
 Review, CNF-028).
 Excluded forever list unchanged (OpenMoonRay, Babylon.js,
 dream-textures, paywalled Poly Haven ZIP).
+
+## MPFB2 + Handcraft (feat/ecosystem-integrations, 2027-01-01)
+
+CHAR-001 registry/router/cards/preset: MPFB2
+(makehumancommunity/mpfb2, GPL code / CC0 assets+output, parametric
+rigged human in Blender 4.2+) added as pipeline registry slot
+(concept/mesh_gen/rig, paid=false; character mesh_gen runner-up
+below TRELLIS.2 hero, pick when editability=full, rig unboosted so
+UniRig stays auto-rig pick), Tech Stack Generate card, and disabled
+Blender preset (never verifies on the VM); Handcraft
+(kevintngo/handcraft, MIT, 64 procedural 60fps hand motions, finger
+layer separable, glTF/Blender/Unreal) added as animate slot
+(paid=false; runner-up below Mesh2Motion body clips) with Tech
+Stack Rig & Animate card (catalog 69 -> 71 tools, Generate 13 -> 14,
+Rig & Animate 3 -> 4) (Done; MPFB2 generic-human/no-likeness +
+desktop Blender unverified and Handcraft young/unverified +
+finger-bone retarget gate Deferred / Needs Review, CNF-029/030).
+Excluded forever list unchanged (OpenMoonRay, Babylon.js,
+dream-textures, paywalled Poly Haven ZIP).

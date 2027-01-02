@@ -138,6 +138,15 @@ describe("SDF/world ecosystem entries", () => {
     expect(tambora?.notes).toContain("Blender 5.3");
     expect(tambora?.notes).toContain("Intel Arc (A770) claimed but untested");
   });
+  it("mpfb2 blender preset disabled with CC0 / Blender 4.2+ caveat (CNF-029)", () => {
+    const mpfb2 = BLENDER_PRESETS.find(p => p.id === "mpfb2");
+    expect(mpfb2?.disabled).toBe(true);
+    expect(mpfb2?.repo).toBe("makehumancommunity/mpfb2");
+    expect(mpfb2?.conflict).toBe("CNF-029");
+    expect(mpfb2?.notes).toContain("CC0");
+    expect(mpfb2?.notes).toContain("Blender 4.2+");
+    expect(mpfb2?.notes).toContain("no photo likeness");
+  });
   it("atlas hosted MCP registered disabled, sign-in based; key host-bound (CNF-027)", () => {
     const atlas = REGISTRY_ENTRIES.find(e => e.id === "atlas");
     expect(atlas?.kind).toBe("mcp");

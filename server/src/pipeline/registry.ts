@@ -240,6 +240,23 @@ export const TOOL_REGISTRY: ToolDecl[] = [
     when_to_use: "Image-driven alternative world source beside the SDF graph: pose/generate views, draft splat first (500cr/$0.50), preview in Spark, refine (5,000cr/$5) only on approval, splats2Mesh for GLB+colliders; exact likeness of a real place, photo-grounded environments",
     boundary_cases: "SLOT: needs Jerry's own ATLAS_API_KEY (Settings key slot, empty) + explicit per-run spend confirmation (confirm_spend gate in pipeline/atlas.ts); no client wired, nothing here can spend. 1,000cr=$1; mesh export 500cr, Frameboy 500cr/min, failed runs free; credit-expiry conflict billing-docs vs ToS (CNF-027). Splat artifacts on sky/foliage/thin structures/windows; mesh covers camera-visible geometry only, unseen areas invented. Successor to Marble (API discontinued 2027-01-08, no migration). NOT editable source (SDF graph), NOT deterministic, NOT free — zero-spend jobs hard-filter it",
     status: "slot", paid: true, url: "https://atlas.worldlabs.ai", conflict: "CNF-027" }),
+  // ---- Character base + hand animation (MPFB2 CNF-029, Handcraft CNF-030) ----
+  T({ id: "mpfb2", label: "MPFB2 (MakeHuman parametric human, Blender)", phases: ["concept","mesh_gen","rig"],
+    asset_types: ["character"], styles: ["realistic","stylized"], host: "desktop",
+    profile: { speed: "medium", quality_ceiling: "standard", interaction: "L2", editability: "full", deterministic: true, cost_usd: 0, gpu: false },
+    contracts: { in: ["age/build/face slider params (Blender GUI)"], out: ["rigged human .blend","model.glb via Blender","skin/eyes/hair/clothes asset packs"] },
+    license: "GPL code; CC0 assets/output (makehumancommunity/mpfb2)",
+    when_to_use: "Clean-topology rigged human base mesh dialed by sliders (age/build/face/proportions, rig + weights + finger bones included) — the editable character base TRELLIS.2 cannot give; CC0 output is commercial-clean; CPU-only",
+    boundary_cases: "SLOT: Blender 4.2+ extension, not installed/verified here (disabled Blender preset, CNF-029); desktop Blender version unrecorded. Generic slider human — NO photo likeness, MakeHuman faces read as MakeHuman; not creatures/animals. Rig phase covers only its own generated human, not rigging arbitrary meshes (UniRig)",
+    status: "slot", paid: false, url: "https://github.com/makehumancommunity/mpfb2", conflict: "CNF-029" }),
+  T({ id: "handcraft", label: "Handcraft (procedural hand/finger animation library)", phases: ["animate"],
+    asset_types: ["character"], styles: ["realistic","stylized"], host: "local",
+    profile: { speed: "fast", quality_ceiling: "standard", interaction: "L2", editability: "params", deterministic: true, cost_usd: 0, gpu: false },
+    contracts: { in: ["rigged character with finger bones"], out: ["hand/finger animation glTF/GLB","Blender/Unreal clips"] },
+    license: "MIT (kevintngo/handcraft)",
+    when_to_use: "Finger/hand animation layer over Mesh2Motion mitten hands: 64 procedural motions at 60fps, left/right, finger layer separable from wrist/arm so it layers onto existing arm animation; browser preview/retarget/export, glTF/GLB + Blender + Unreal",
+    boundary_cases: "SLOT: published Dec 17, 2026, single maintainer, no releases, quality unverified here, not installed (CNF-030). Procedural, not mocap. Retarget needs finger bones in the target rig — MPFB2 rigs have them, UniRig output does not guarantee them. Hands only: no body/locomotion clips (Mesh2Motion)",
+    status: "slot", paid: false, url: "https://github.com/kevintngo/handcraft", conflict: "CNF-030" }),
 ];
 
 export interface JobConstraints {
@@ -300,6 +317,12 @@ function domainBoost(tool: ToolDecl, phase: Phase, c: JobConstraints): { boost: 
     if ((c.exact_dimensions || c.printable || c.asset_type === "mechanical") && tool.id === "bob")
       return { boost: 40, why: "agent-first hard-surface .pipe niche (Sculta-Pipe compatible, probe-gated ready, CNF-028)" };
     if (organic && tool.id === "trellis2") return { boost: 50, why: "organic/character hero niche" };
+    // MPFB2 slot runner-up for characters; wins when editable source is
+    // required (TRELLIS.2 output is not editable and hard-filters out).
+    if (c.asset_type === "character" && tool.id === "mpfb2")
+      return c.editability === "full"
+        ? { boost: 50, why: "editable clean-topology rigged human base niche (slot, CNF-029)" }
+        : { boost: 40, why: "parametric rigged human base niche (slot runner-up to TRELLIS.2 hero, CNF-029)" };
     if (structured && tool.id === "geomeshy") return { boost: 50, why: "structured procedural niche" };
     if (c.editability === "full" && tool.profile.editability === "full") return { boost: 20, why: "editable source required" };
   }
@@ -315,6 +338,8 @@ function domainBoost(tool: ToolDecl, phase: Phase, c: JobConstraints): { boost: 
   if (phase === "texture" && tool.id === "mapsynth" && !organic) return { boost: 50, why: "tileable PBR niche" };
   if (phase === "rig" && organic && tool.id === "unirig") return { boost: 50, why: "auto-rig niche" };
   if (phase === "animate" && organic && tool.id === "mesh2motion") return { boost: 50, why: "CC0 clip niche" };
+  if (phase === "animate" && c.asset_type === "character" && tool.id === "handcraft")
+    return { boost: 40, why: "finger/hand animation layer niche (slot runner-up to Mesh2Motion body clips, CNF-030)" };
   if (phase === "export" && c.target_engine === "foreplay" && tool.id === "foreplay")
     return { boost: 50, why: "pinned experimental engine target" };
   if (phase === "export" && (c.target_engine === "threejs" || c.target_engine === "opengame") && tool.id === "threejs")
