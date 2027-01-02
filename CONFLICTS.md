@@ -603,6 +603,44 @@ force-upgraded or silently hacked. Dates: 2026-12-31. Branch:
   on a finger-bone rig [ ] status flipped from slot only after that
   evidence.
 
+## CNF-031 — Location Scout: hosted OSM blockout slot, attribution, no API
+- Wave/ticket: Location Scout addition (2027-01-01, Jerry-directed,
+  from his check of tools.oyasumi-gamedev.com/rokehan). Component:
+  pipeline registry/router (world), Tech Stack World & Terrain card
+  (catalog now 72 tools).
+- Requested vs actual: Location Scout / Dokodemo Rokehan (MIYADAIKU,
+  free browser tool, no signup, English UI) builds a real city block
+  in 3D from OpenStreetMap + elevation data (buildings/roads/trees/
+  terrain) from a place name/address/coordinates, renders manga
+  line/tone, exports PNG/SVG/GLB/FBX/OBJ; commercial use with OSM
+  (ODbL) + elevation attribution, exports may not be resold as
+  assets. It fills the instant real-location blockout gap blosm
+  (Blender + cleanup), Cesium (streaming tiles, not exportable
+  blocks) and GeoMeshy (fictional procedural) leave. But output is
+  extruded footprints with mapped-or-guessed heights and no
+  facades/textures/PBR — blockout/background grade — and it is a
+  third-party hosted tool: manual browser export, no API,
+  availability not guaranteed, nothing to install or probe.
+- Risk if forced: presenting a hosted manual-export tool as wired
+  or verified; shipping exports without OSM/elevation attribution;
+  treating blockout geometry as hero environment.
+- Bypass: slot status in the router (paid=false; world phase +40
+  eligible runner-up below sdf-world's +50 for fictional worlds;
+  new real_location job constraint flips it to the +50 pick and
+  stands sdf-world's boost down — always with the slot warning;
+  pin honored with slot warning), probe none — never verifies on
+  this host. No client, no scraping, no vendored exports. Sister
+  tools Background Gacha / World Gacha noted in boundary only, not
+  cataloged.
+- Reconciliation: (1) export a known block (e.g. Columbia, MD) as
+  GLB, eyeball scale/heights in the viewer, dress with
+  MapSynth/Poly Haven, confirm attribution wording (recommended
+  when a real-location level is on deck); (2) keep catalog-only;
+  (3) drop it if the hosted tool disappears or terms change.
+- Re-enable checklist: [ ] GLB export smoked + eyeballed
+  [ ] attribution line recorded for shipped use
+  [ ] status flipped from slot only after that evidence.
+
 ## Intentionally Excluded (never install)
 OpenMoonRay/openmoonray, BabylonJS/Babylon.js, carson-katri/dream-textures,
 paywalled Poly-Haven/polyhavenassets Blender ZIP. See

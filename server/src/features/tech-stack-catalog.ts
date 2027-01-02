@@ -1,5 +1,5 @@
 /**
- * Curated Tech Stack catalog (71 tools, 6 categories).
+ * Curated Tech Stack catalog (72 tools, 6 categories).
  *
  * Curated metadata only: category, keywords, bullets, relations,
  * depends_on and probe specs. Live fields (license warnings, status,
@@ -843,7 +843,8 @@ export const TECH_STACK_CATALOG: TechStackCatalogEntry[] = [
     "similar": [
       "pocket-factory",
       "chisel",
-      "isoform"
+      "isoform",
+      "location-scout"
     ],
     "dependsOn": [],
     "probe": {
@@ -1001,6 +1002,60 @@ export const TECH_STACK_CATALOG: TechStackCatalogEntry[] = [
       ]
     },
     "installedEvidence": "ATLAS_API_KEY presence only (Settings secrets store or env) = configured, never verified; no live probe — checking would call Jerry's Atlas account (CNF-027)"
+  },
+  {
+    "id": "location-scout",
+    "name": "Location Scout (Dokodemo Rokehan)",
+    "category": "world-terrain",
+    "keywords": [
+      "real city block",
+      "OpenStreetMap 3D",
+      "manga background",
+      "GLB blockout"
+    ],
+    "bullets": [
+      "Free browser tool by MIYADAIKU (tools.oyasumi-gamedev.com/rokehan), no signup, English UI: type a place name/address/coordinates and it builds that real city block in 3D from OpenStreetMap + elevation data — buildings, roads, trees, terrain.",
+      "Renders manga line art/screentone and exports PNG, SVG, GLB, FBX or OBJ. Commercial use allowed with OSM (ODbL) + elevation attribution; exported files may not be resold as assets.",
+      "Router: world-phase slot — runner-up to sdf-world for fictional worlds, the pick when the job sets real_location (actual address/coords), always with the slot warning. Instant level blockout/reference for real locations; dress the plain geometry with MapSynth/Poly Haven.",
+      "Limits: extruded footprints, mapped-or-guessed building heights, no facades/textures/PBR — blockout/background grade, not hero environment. Third-party hosted, manual browser export, no API, availability not guaranteed (CNF-031). Sister tools Background Gacha (interiors) and World Gacha (fictional worlds) are not cataloged.",
+      "Slot only here: nothing wired, no probe can verify a hosted web tool — never green-checks from this tab."
+    ],
+    "license": "Free hosted web tool; exports commercial with OSM (ODbL) + elevation attribution, no reselling exports as assets",
+    "url": "https://tools.oyasumi-gamedev.com/rokehan/",
+    "paid": false,
+    "conflict": "CNF-031",
+    "statusKind": "slot",
+    "statusLabel": "slot (hosted browser tool, manual export, no API; attribution required)",
+    "surfaces": [
+      "Pipeline registry/router",
+      "World workflow"
+    ],
+    "skills": [
+      {
+        "id": "asset_pipeline",
+        "label": "asset_pipeline"
+      }
+    ],
+    "integratesWith": [
+      "sdf-world",
+      "mapsynth",
+      "gltf-transform",
+      "threejs"
+    ],
+    "mcpServers": [],
+    "similar": [
+      "blosm",
+      "cesium-3dtiles",
+      "geomeshy",
+      "sdf-world",
+      "atlas"
+    ],
+    "dependsOn": [],
+    "probe": {
+      "kind": "none",
+      "label": "hosted browser tool; manual export only, no local detection (CNF-031)"
+    },
+    "installedEvidence": "none — cataloged slot only; no probe can verify a third-party hosted tool on this host"
   },
   {
     "id": "magicacsg",
@@ -1523,7 +1578,8 @@ export const TECH_STACK_CATALOG: TechStackCatalogEntry[] = [
     ],
     "similar": [
       "cesium-3dtiles",
-      "infinigen"
+      "infinigen",
+      "location-scout"
     ],
     "dependsOn": [
       "blender"

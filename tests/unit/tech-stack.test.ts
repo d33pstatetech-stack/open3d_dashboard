@@ -10,12 +10,12 @@ import { buildTechStack, type TechStackDeps } from "../../server/src/features/te
 const EXCLUDED = /openmoonray|babylon|dream-textures|polyhavenassets/i;
 
 describe("tech-stack catalog integrity", () => {
-  it("71 tools, 6 categories, unique ids, keyword/bullet bounds, https urls", () => {
-    expect(TECH_STACK_CATALOG).toHaveLength(71);
+  it("72 tools, 6 categories, unique ids, keyword/bullet bounds, https urls", () => {
+    expect(TECH_STACK_CATALOG).toHaveLength(72);
     expect(TECH_STACK_CATEGORIES.length).toBeLessThanOrEqual(6);
-    expect(new Set(TECH_STACK_CATALOG.map((e) => e.id)).size).toBe(71);
+    expect(new Set(TECH_STACK_CATALOG.map((e) => e.id)).size).toBe(72);
     expect(TECH_STACK_CATALOG.filter((e) => e.category === "generate")).toHaveLength(14);
-    expect(TECH_STACK_CATALOG.filter((e) => e.category === "world-terrain")).toHaveLength(16);
+    expect(TECH_STACK_CATALOG.filter((e) => e.category === "world-terrain")).toHaveLength(17);
     expect(TECH_STACK_CATALOG.filter((e) => e.category === "view-render")).toHaveLength(9);
     expect(TECH_STACK_CATALOG.filter((e) => e.category === "rig-animate")).toHaveLength(4);
     const categories = new Set(TECH_STACK_CATEGORIES.map((c) => c.id));
@@ -71,8 +71,8 @@ const item = async (deps: TechStackDeps, id: string) =>
 describe("tech-stack green-check honesty (injected probes)", () => {
   it("dedups: one item per tool, sources merged", async () => {
     const payload = await buildTechStack(baseDeps());
-    expect(payload.items).toHaveLength(71);
-    expect(new Set(payload.items.map((i) => i.id)).size).toBe(71);
+    expect(payload.items).toHaveLength(72);
+    expect(new Set(payload.items.map((i) => i.id)).size).toBe(72);
     const symplect = payload.items.find((i) => i.id === "symplect3d");
     expect(symplect?.sources).toEqual(expect.arrayContaining(
       ["catalog", "pipeline-registry", "ecosystem-registry", "actions"]));
@@ -301,6 +301,19 @@ describe("tech-stack green-check honesty (injected probes)", () => {
     expect(handcraft?.license).toContain("MIT");
     expect(handcraft?.integrates_with).toContain("mpfb2");
     expect(handcraft?.sources).toEqual(expect.arrayContaining(
+      ["catalog", "pipeline-registry"]));
+  });
+  it("Location Scout never verifies: hosted slot card, honest pill (CNF-031)", async () => {
+    const scout = await item(baseDeps(), "location-scout");
+    expect(scout?.category).toBe("world-terrain");
+    expect(scout?.installed.verified).toBe(false);
+    expect(scout?.status.conflict).toBe("CNF-031");
+    expect(scout?.status.paid).toBe(false);
+    expect(scout?.status.pill).toBe("slot");
+    expect(scout?.license).toContain("attribution");
+    expect(scout?.similar).toEqual(
+      ["blosm", "cesium-3dtiles", "geomeshy", "sdf-world", "atlas"]);
+    expect(scout?.sources).toEqual(expect.arrayContaining(
       ["catalog", "pipeline-registry"]));
   });
   it("Atlas never green-checks: key presence is configured only (CNF-027)", async () => {

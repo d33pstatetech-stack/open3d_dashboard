@@ -1451,3 +1451,20 @@ desktop Blender unverified and Handcraft young/unverified +
 finger-bone retarget gate Deferred / Needs Review, CNF-029/030).
 Excluded forever list unchanged (OpenMoonRay, Babylon.js,
 dream-textures, paywalled Poly Haven ZIP).
+
+## Location Scout (feat/ecosystem-integrations, 2027-01-01)
+
+WORLD-001 registry/router/card: Location Scout / Dokodemo Rokehan
+(MIYADAIKU, free hosted browser tool, place -> real city block 3D
+from OpenStreetMap + elevation, manga line/tone, PNG/SVG/GLB/FBX/OBJ
+export, commercial with OSM/elevation attribution, no reselling
+exports) added as pipeline registry slot (world phase, paid=false;
+runner-up below sdf-world for fictional worlds, pick when the new
+real_location constraint is set, slot warning always), Tech Stack
+World & Terrain card (catalog 71 -> 72 tools, World & Terrain
+16 -> 17), cross-linked blosm/cesium-3dtiles/geomeshy/sdf-world/
+atlas (Done; hosted/manual-export/no-API + blockout-grade +
+attribution Deferred / Needs Review, CNF-031). Sister tools
+Background Gacha / World Gacha noted only, not cataloged.
+Excluded forever list unchanged (OpenMoonRay, Babylon.js,
+dream-textures, paywalled Poly Haven ZIP).

@@ -294,6 +294,41 @@ describe("slot honesty + paid filter (review fixes)", () => {
     expect(pinned.warnings.join(" ")).toContain("is slot");
     expect(pinned.warnings.join(" ")).toContain("CNF-030");
   });
+  it("location-scout is a free world slot: sdf-world wins fictional, real_location flips pick, pin warned (CNF-031)", () => {
+    const decl = TOOL_REGISTRY.find(t => t.id === "location-scout");
+    expect(decl?.status).toBe("slot");
+    expect(decl?.paid).toBe(false);
+    expect(decl?.conflict).toBe("CNF-031");
+    expect(decl?.phases).toEqual(["world"]);
+    expect(decl?.url).toBe("https://tools.oyasumi-gamedev.com/rokehan/");
+    expect(decl?.license).toContain("attribution");
+    // Fictional world: sdf-world ready pick, Location Scout slot runner-up.
+    const pick = routePhase("world", { asset_type: "world", interaction: "gates", spend_cap_usd: 0 });
+    expect(pick.tool_id).toBe("sdf-world");
+    expect(pick.status).toBe("ready");
+    expect(pick.runner_up).toBe("location-scout");
+    expect(pick.runner_up_status).toBe("slot");
+    expect(pick.runner_up_conflict).toBe("CNF-031");
+    const cand = pick.candidates.find(c => c.tool_id === "location-scout");
+    expect(cand?.eligible).toBe(true);
+    expect(cand?.reason).toContain("real-location OSM blockout");
+    // Real place requested: Location Scout slot wins, called out as slot;
+    // sdf-world stays eligible without its fictional-authoring boost.
+    const real = routePhase("world",
+      { asset_type: "world", interaction: "gates", spend_cap_usd: 0, real_location: true });
+    expect(real.tool_id).toBe("location-scout");
+    expect(real.status).toBe("slot");
+    expect(real.conflict).toBe("CNF-031");
+    expect(real.warnings.join(" ")).toContain("is slot");
+    expect(real.warnings.join(" ")).toContain("CNF-031");
+    expect(real.candidates.find(c => c.tool_id === "sdf-world")?.eligible).toBe(true);
+    // Pin honored with slot warning.
+    const pinned = routePhase("world", { asset_type: "world", interaction: "gates" }, "location-scout");
+    expect(pinned.tool_id).toBe("location-scout");
+    expect(pinned.pinned).toBe(true);
+    expect(pinned.status).toBe("slot");
+    expect(pinned.warnings.join(" ")).toContain("CNF-031");
+  });
   it("slot tools carry conflict refs; registry ids unique; bm25 carries status", () => {
     for (const id of ["libfive-fidget", "isoform", "womp", "unbound-loop", "shadertoy-iq"])
       expect(TOOL_REGISTRY.find(t => t.id === id)?.conflict, id).toMatch(/^CNF-\d+$/);

@@ -257,6 +257,15 @@ export const TOOL_REGISTRY: ToolDecl[] = [
     when_to_use: "Finger/hand animation layer over Mesh2Motion mitten hands: 64 procedural motions at 60fps, left/right, finger layer separable from wrist/arm so it layers onto existing arm animation; browser preview/retarget/export, glTF/GLB + Blender + Unreal",
     boundary_cases: "SLOT: published Dec 17, 2026, single maintainer, no releases, quality unverified here, not installed (CNF-030). Procedural, not mocap. Retarget needs finger bones in the target rig — MPFB2 rigs have them, UniRig output does not guarantee them. Hands only: no body/locomotion clips (Mesh2Motion)",
     status: "slot", paid: false, url: "https://github.com/kevintngo/handcraft", conflict: "CNF-030" }),
+  // ---- Real-location world source: Location Scout (CNF-031) ----
+  T({ id: "location-scout", label: "Location Scout / Dokodemo Rokehan (real city block from OSM, browser)", phases: ["world"],
+    asset_types: ["world","environment","building"], styles: ["stylized","realistic"], host: "runtime",
+    profile: { speed: "fast", quality_ceiling: "draft", interaction: "L2", editability: "params", deterministic: false, cost_usd: 0, gpu: false },
+    contracts: { in: ["place name / address / coordinates (browser GUI)"], out: ["blockout.glb/fbx/obj","manga line/tone PNG","line-art SVG"] },
+    license: "Free hosted web tool (MIYADAIKU, tools.oyasumi-gamedev.com/rokehan); exports commercial with OpenStreetMap (ODbL) + elevation attribution; exports may not be resold as assets",
+    when_to_use: "Instant real-location blockout/background: type a place, get that city block in 3D from OpenStreetMap + elevation (buildings/roads/trees/terrain), manga line/tone render, GLB/FBX/OBJ export in about a minute; free, no signup, English UI",
+    boundary_cases: "SLOT: third-party hosted browser tool, manual export only, no API — not wired, availability not guaranteed (CNF-031). Extruded footprints with mapped-or-guessed heights, no facades/textures/PBR: blockout/background grade, dress with MapSynth/Poly Haven. OSM + elevation attribution required on use. Sister tools Background Gacha (procedural interiors) and World Gacha (fictional worlds) by same author are NOT cataloged here. NOT fictional/editable world authoring (sdf-world), NOT streaming tiles (Cesium), NOT Blender OSM import (blosm preset)",
+    status: "slot", paid: false, url: "https://tools.oyasumi-gamedev.com/rokehan/", conflict: "CNF-031" }),
 ];
 
 export interface JobConstraints {
@@ -264,6 +273,9 @@ export interface JobConstraints {
   time_budget_min?: number; interaction?: Interaction; spend_cap_usd?: number;
   editability?: "none" | "params" | "full"; target_engine?: EngineTarget;
   exact_dimensions?: boolean; printable?: boolean; shippable?: boolean;
+  /** World must be a real place (address/coords), not fictional:
+   * Location Scout (OSM blockout) wins world phase over sdf-world. */
+  real_location?: boolean;
   hosts_available?: Array<ToolDecl["host"]>;
 }
 export type ToolStatus = "ready" | "slot" | "watchlist" | "bypassed";
@@ -326,7 +338,14 @@ function domainBoost(tool: ToolDecl, phase: Phase, c: JobConstraints): { boost: 
     if (structured && tool.id === "geomeshy") return { boost: 50, why: "structured procedural niche" };
     if (c.editability === "full" && tool.profile.editability === "full") return { boost: 20, why: "editable source required" };
   }
-  if (phase === "world" && tool.id === "sdf-world") return { boost: 50, why: "SDF scene-graph world niche" };
+  // Real place requested: Location Scout (OSM blockout slot) is the pick
+  // and sdf-world's fictional-authoring boost stands down; otherwise
+  // sdf-world keeps +50 and Location Scout is the eligible runner-up.
+  if (phase === "world" && tool.id === "location-scout")
+    return c.real_location
+      ? { boost: 50, why: "real-location OSM city-block blockout niche (slot, CNF-031)" }
+      : { boost: 40, why: "real-location OSM blockout niche (slot runner-up to sdf-world, CNF-031)" };
+  if (phase === "world" && tool.id === "sdf-world" && !c.real_location) return { boost: 50, why: "SDF scene-graph world niche" };
   if (phase === "mesh_gen" && c.asset_type === "world" && tool.id === "sdf-world")
     return { boost: 50, why: "world asset is authored as an SDF scene graph" };
   // World only: environment QA stays on ready threejs/gltf-transform;
