@@ -329,6 +329,35 @@ describe("slot honesty + paid filter (review fixes)", () => {
     expect(pinned.status).toBe("slot");
     expect(pinned.warnings.join(" ")).toContain("CNF-031");
   });
+  it("tiny-planet is a free world slot below sdf-world/Location Scout, pin warned (CNF-032)", () => {
+    const decl = TOOL_REGISTRY.find(t => t.id === "tiny-planet");
+    expect(decl?.status).toBe("slot");
+    expect(decl?.paid).toBe(false);
+    expect(decl?.conflict).toBe("CNF-032");
+    expect(decl?.phases).toEqual(["world"]);
+    expect(decl?.url).toBe("https://lasseastrup.github.io/Tinyplanet/");
+    expect(decl?.license).toContain("NO LICENSE");
+    // Fictional world: sdf-world pick, Location Scout runner-up, Tiny Planet eligible below both.
+    const pick = routePhase("world", { asset_type: "world", interaction: "gates", spend_cap_usd: 0 });
+    expect(pick.tool_id).toBe("sdf-world");
+    expect(pick.runner_up).toBe("location-scout");
+    const cand = pick.candidates.find(c => c.tool_id === "tiny-planet");
+    expect(cand?.eligible).toBe(true);
+    expect(cand?.reason).toContain("stylized planet");
+    const scout = pick.candidates.find(c => c.tool_id === "location-scout");
+    expect((cand?.score ?? 0)).toBeLessThan(scout?.score ?? 0);
+    // Real place: Location Scout pick preserved, Tiny Planet still eligible below.
+    const real = routePhase("world",
+      { asset_type: "world", interaction: "gates", spend_cap_usd: 0, real_location: true });
+    expect(real.tool_id).toBe("location-scout");
+    expect(real.candidates.find(c => c.tool_id === "tiny-planet")?.eligible).toBe(true);
+    // Pin honored with slot + license-gate warning.
+    const pinned = routePhase("world", { asset_type: "world", interaction: "gates" }, "tiny-planet");
+    expect(pinned.tool_id).toBe("tiny-planet");
+    expect(pinned.pinned).toBe(true);
+    expect(pinned.status).toBe("slot");
+    expect(pinned.warnings.join(" ")).toContain("CNF-032");
+  });
   it("slot tools carry conflict refs; registry ids unique; bm25 carries status", () => {
     for (const id of ["libfive-fidget", "isoform", "womp", "unbound-loop", "shadertoy-iq"])
       expect(TOOL_REGISTRY.find(t => t.id === id)?.conflict, id).toMatch(/^CNF-\d+$/);

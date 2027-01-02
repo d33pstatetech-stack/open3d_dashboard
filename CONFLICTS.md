@@ -641,6 +641,40 @@ force-upgraded or silently hacked. Dates: 2026-12-31. Branch:
   [ ] attribution line recorded for shipped use
   [ ] status flipped from slot only after that evidence.
 
+## CNF-032 — Tiny Planet: no-license planet generator slot
+- Wave/ticket: Tiny Planet addition (2027-01-02, Jerry-directed,
+  from his check of github.com/lasseastrup/tinyplanet). Component:
+  pipeline registry/router (world), Tech Stack World & Terrain card
+  (catalog now 73 tools).
+- Requested vs actual: Tiny Planet (lasseastrup/Tinyplanet, Oct
+  2026, TypeScript/Three.js) is a procedural stylized planet
+  generator in the browser — geodesic terrain, climate/biome model,
+  oceans/lava, atmosphere scattering, clouds, rings/moons, tiny
+  diorama worlds with forests/villages, 13 presets, deterministic
+  seed-in-URL, flight prototype; exports GLB (vertex colors,
+  instanced props, params in extras) + settings JSON, generator
+  DOM-free/embeddable. It fills the seeded stylized planet/diorama
+  gap mote (splat planet) and Pocket Factory (closed) leave. BUT
+  the repo has NO LICENSE file — all rights reserved by default —
+  so embedding/vendoring the generator code in a shipped game is
+  not licensed; hosted tool use and exported GLBs are the safer
+  path.
+- Risk if forced: shipping embedded Tiny Planet code without a
+  license; presenting a hosted manual-export tool as wired or
+  verified.
+- Bypass: slot status in the router (paid=false; world phase +30
+  eligible below sdf-world +50 fictional and Location Scout
+  +40/+50 real-location, pin honored with slot warning), probe
+  none — never verifies on this host. No vendored code, no client,
+  no scraping.
+- Reconciliation: (1) ask author for a license / permission before
+  any code embedding (recommended if a planet world is on deck);
+  (2) use hosted tool + GLB export only, eyeball an export in the
+  viewer; (3) drop it if terms/repo change adversely.
+- Re-enable checklist: [ ] license clarified or permission recorded
+  [ ] GLB export smoked + eyeballed
+  [ ] status flipped from slot only after that evidence.
+
 ## Intentionally Excluded (never install)
 OpenMoonRay/openmoonray, BabylonJS/Babylon.js, carson-katri/dream-textures,
 paywalled Poly-Haven/polyhavenassets Blender ZIP. See

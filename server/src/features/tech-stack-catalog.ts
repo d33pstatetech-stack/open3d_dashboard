@@ -1,5 +1,5 @@
 /**
- * Curated Tech Stack catalog (72 tools, 6 categories).
+ * Curated Tech Stack catalog (73 tools, 6 categories).
  *
  * Curated metadata only: category, keywords, bullets, relations,
  * depends_on and probe specs. Live fields (license warnings, status,
@@ -888,7 +888,8 @@ export const TECH_STACK_CATALOG: TechStackCatalogEntry[] = [
     "similar": [
       "pocket-factory",
       "hunyuanworld",
-      "cesium-3dtiles"
+      "cesium-3dtiles",
+      "tiny-planet"
     ],
     "dependsOn": [],
     "probe": {
@@ -929,7 +930,8 @@ export const TECH_STACK_CATALOG: TechStackCatalogEntry[] = [
     "similar": [
       "mote",
       "womp",
-      "unbound-loop"
+      "unbound-loop",
+      "tiny-planet"
     ],
     "dependsOn": [],
     "probe": {
@@ -1054,6 +1056,58 @@ export const TECH_STACK_CATALOG: TechStackCatalogEntry[] = [
     "probe": {
       "kind": "none",
       "label": "hosted browser tool; manual export only, no local detection (CNF-031)"
+    },
+    "installedEvidence": "none — cataloged slot only; no probe can verify a third-party hosted tool on this host"
+  },
+  {
+    "id": "tiny-planet",
+    "name": "Tiny Planet",
+    "category": "world-terrain",
+    "keywords": [
+      "procedural planet",
+      "stylized diorama world",
+      "biome climate generator",
+      "planet GLB export"
+    ],
+    "bullets": [
+      "lasseastrup/Tinyplanet (Oct 2026, TypeScript/Three.js): procedural stylized planet generator in the browser — geodesic terrain, climate/biome model, oceans/lava, atmosphere scattering, clouds, rings and moons, plus tiny diorama worlds with forests and villages.",
+      "13 presets, deterministic seed stored in the URL, flight game prototype on the planets. Exports GLB (terrain vertex colors, ocean shell, instanced props/villages, params in extras) and settings JSON; the generator is DOM-free and embeddable in a Three.js project.",
+      "Router: world-phase slot at +30 — eligible below sdf-world (+50 fictional authoring) and Location Scout (+40, or +50 pick for real places), always with the slot warning. The seeded planet/diorama gap mote (splat planet) and Pocket Factory (closed) leave.",
+      "LICENSE GATE (CNF-032): the repo has no LICENSE file — all rights reserved by default. Using the hosted tool and exported GLBs is the safer path; embedding the generator code in a shipped game needs author permission or a license clarification first.",
+      "Slot only here: hosted browser tool, manual export, nothing wired, no probe can verify it — never green-checks from this tab."
+    ],
+    "license": "No LICENSE file (all rights reserved); hosted tool/GLB export safer, code embedding needs permission (CNF-032)",
+    "url": "https://lasseastrup.github.io/Tinyplanet/",
+    "paid": false,
+    "conflict": "CNF-032",
+    "statusKind": "slot",
+    "statusLabel": "slot (hosted browser tool, manual export; license gate CNF-032)",
+    "surfaces": [
+      "Pipeline registry/router",
+      "World workflow"
+    ],
+    "skills": [
+      {
+        "id": "asset_pipeline",
+        "label": "asset_pipeline"
+      }
+    ],
+    "integratesWith": [
+      "sdf-world",
+      "gltf-transform",
+      "threejs"
+    ],
+    "mcpServers": [],
+    "similar": [
+      "mote",
+      "sdf-world",
+      "pocket-factory",
+      "location-scout"
+    ],
+    "dependsOn": [],
+    "probe": {
+      "kind": "none",
+      "label": "hosted browser tool; manual export only, no local detection (CNF-032)"
     },
     "installedEvidence": "none — cataloged slot only; no probe can verify a third-party hosted tool on this host"
   },

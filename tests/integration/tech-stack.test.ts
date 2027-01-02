@@ -5,7 +5,7 @@ let fx: Awaited<ReturnType<typeof appFixture>> | undefined;
 afterEach(async () => { await fx?.dispose(); fx = undefined; });
 
 describe("GET /api/ecosystem/tech-stack", () => {
-  it("200 shape: 6 categories, 72 deduped items, relations resolve", async () => {
+  it("200 shape: 6 categories, 73 deduped items, relations resolve", async () => {
     fx = await appFixture();
     const res = await fx.app.request("/api/ecosystem/tech-stack?refresh=1");
     expect(res.status).toBe(200);
@@ -18,13 +18,13 @@ describe("GET /api/ecosystem/tech-stack", () => {
         integrates_with: string[]; similar: string[]; sources: string[] }>;
     };
     expect(payload.categories).toHaveLength(6);
-    expect(payload.items).toHaveLength(72);
+    expect(payload.items).toHaveLength(73);
     expect(payload.items.filter((i) => i.category === "generate")).toHaveLength(14);
-    expect(payload.items.filter((i) => i.category === "world-terrain")).toHaveLength(17);
+    expect(payload.items.filter((i) => i.category === "world-terrain")).toHaveLength(18);
     expect(payload.items.filter((i) => i.category === "view-render")).toHaveLength(9);
     expect(payload.items.filter((i) => i.category === "rig-animate")).toHaveLength(4);
     const ids = new Set(payload.items.map((i) => i.id));
-    expect(ids.size).toBe(72);
+    expect(ids.size).toBe(73);
     for (const item of payload.items) {
       for (const ref of [...item.integrates_with, ...item.similar])
         expect(ids.has(ref), `${item.id} -> ${ref}`).toBe(true);
@@ -72,6 +72,9 @@ describe("GET /api/ecosystem/tech-stack", () => {
       // Location Scout hosted slot: never verified (CNF-031).
       expect(byId.get("location-scout")?.installed.verified).toBe(false);
       expect(byId.get("location-scout")?.status.conflict).toBe("CNF-031");
+      // Tiny Planet hosted slot: never verified (CNF-032 license gate).
+      expect(byId.get("tiny-planet")?.installed.verified).toBe(false);
+      expect(byId.get("tiny-planet")?.status.conflict).toBe("CNF-032");
     } finally {
       delete process.env.JEV_API_KEY;
       delete process.env.SYMPLECT3D_BIN;

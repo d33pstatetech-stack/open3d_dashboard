@@ -1468,3 +1468,21 @@ attribution Deferred / Needs Review, CNF-031). Sister tools
 Background Gacha / World Gacha noted only, not cataloged.
 Excluded forever list unchanged (OpenMoonRay, Babylon.js,
 dream-textures, paywalled Poly Haven ZIP).
+
+## Tiny Planet (feat/ecosystem-integrations, 2027-01-02)
+
+WORLD-002 registry/router/card: Tiny Planet
+(lasseastrup/Tinyplanet, Oct 2026, TS/Three.js procedural stylized
+planet generator in browser — geodesic terrain, climate/biomes,
+oceans/lava, atmosphere, clouds, rings/moons, diorama
+villages/forests, 13 presets, deterministic seed URL, flight
+prototype, GLB + settings JSON export, DOM-free generator) added as
+pipeline registry slot (world phase, paid=false; +30 eligible below
+sdf-world and Location Scout, real_location logic preserved, slot
+warning always), Tech Stack World & Terrain card (catalog 72 -> 73
+tools, World & Terrain 17 -> 18), cross-linked
+mote/sdf-world/pocket-factory/location-scout (Done; NO LICENSE /
+all-rights-reserved license gate + hosted/manual-export Deferred /
+Needs Review, CNF-032).
+Excluded forever list unchanged (OpenMoonRay, Babylon.js,
+dream-textures, paywalled Poly Haven ZIP).

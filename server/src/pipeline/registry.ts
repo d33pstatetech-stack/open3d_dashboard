@@ -266,6 +266,15 @@ export const TOOL_REGISTRY: ToolDecl[] = [
     when_to_use: "Instant real-location blockout/background: type a place, get that city block in 3D from OpenStreetMap + elevation (buildings/roads/trees/terrain), manga line/tone render, GLB/FBX/OBJ export in about a minute; free, no signup, English UI",
     boundary_cases: "SLOT: third-party hosted browser tool, manual export only, no API — not wired, availability not guaranteed (CNF-031). Extruded footprints with mapped-or-guessed heights, no facades/textures/PBR: blockout/background grade, dress with MapSynth/Poly Haven. OSM + elevation attribution required on use. Sister tools Background Gacha (procedural interiors) and World Gacha (fictional worlds) by same author are NOT cataloged here. NOT fictional/editable world authoring (sdf-world), NOT streaming tiles (Cesium), NOT Blender OSM import (blosm preset)",
     status: "slot", paid: false, url: "https://tools.oyasumi-gamedev.com/rokehan/", conflict: "CNF-031" }),
+  // ---- Stylized planet world source: Tiny Planet (CNF-032) ----
+  T({ id: "tiny-planet", label: "Tiny Planet (procedural stylized planet, browser)", phases: ["world"],
+    asset_types: ["world","environment"], styles: ["stylized"], host: "runtime",
+    profile: { speed: "fast", quality_ceiling: "standard", interaction: "L2", editability: "params", deterministic: true, cost_usd: 0, gpu: true },
+    contracts: { in: ["seed / preset / params (browser GUI, seed in URL)"], out: ["planet.glb (vertex colors, instanced props, params in extras)","settings.json"] },
+    license: "NO LICENSE file in lasseastrup/Tinyplanet (Oct 2026) — all rights reserved by default; hosted tool / exported GLB is the safer path, embedding the generator code in a shipped game needs author permission or license clarification (CNF-032)",
+    when_to_use: "Seeded stylized planet/diorama worlds: geodesic terrain, climate/biome model, oceans/lava, atmosphere scattering, clouds, rings/moons, villages/forests; 13 presets, deterministic seed-in-URL, flight prototype; GLB + settings JSON export, DOM-free generator embeddable in Three.js",
+    boundary_cases: "SLOT: license gate (CNF-032) — no LICENSE, do not vendor/embed code into a shipped game without permission. Hosted browser tool, manual export, not wired. Stylized vertex-color look, no PBR/facades. NOT real-location blockout (Location Scout), NOT splat planet (mote), NOT authored SDF scene (sdf-world), NOT closed Pocket Factory",
+    status: "slot", paid: false, url: "https://lasseastrup.github.io/Tinyplanet/", conflict: "CNF-032" }),
 ];
 
 export interface JobConstraints {
@@ -346,6 +355,10 @@ function domainBoost(tool: ToolDecl, phase: Phase, c: JobConstraints): { boost: 
       ? { boost: 50, why: "real-location OSM city-block blockout niche (slot, CNF-031)" }
       : { boost: 40, why: "real-location OSM blockout niche (slot runner-up to sdf-world, CNF-031)" };
   if (phase === "world" && tool.id === "sdf-world" && !c.real_location) return { boost: 50, why: "SDF scene-graph world niche" };
+  // Tiny Planet: eligible world slot below sdf-world (+50 fictional) and
+  // Location Scout (+40/+50 real place); license-gated (CNF-032).
+  if (phase === "world" && tool.id === "tiny-planet")
+    return { boost: 30, why: "seeded stylized planet/diorama niche (slot, license gate CNF-032)" };
   if (phase === "mesh_gen" && c.asset_type === "world" && tool.id === "sdf-world")
     return { boost: 50, why: "world asset is authored as an SDF scene graph" };
   // World only: environment QA stays on ready threejs/gltf-transform;
