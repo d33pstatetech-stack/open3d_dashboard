@@ -675,6 +675,58 @@ force-upgraded or silently hacked. Dates: 2026-12-31. Branch:
   [ ] GLB export smoked + eyeballed
   [ ] status flipped from slot only after that evidence.
 
+## CNF-033 — GreenLight Forge: paid app NOT OWNED, agent-written GPU shots
+- Wave/ticket: Paid-apps-not-owned category (2027-01-02,
+  Jerry-directed: new category for paid apps he has not got, with
+  description/gap/when/not-for). Component: pipeline registry/router
+  (qa/export), Tech Stack Paid apps — not owned card (catalog 75).
+- Requested vs actual: GreenLight Forge (wpsoul/greenlight-forge,
+  Dec 21 2026) — coding agent writes native GPU code (Metal/CUDA/
+  WebGPU/JS) per shot; Forge gives editor/timeline/takes/controls/
+  segment re-render; films, interactive scenes, browser games, FX
+  sprite-sheet bakes. Fills the agent-native sim/VFX-shot gap
+  fframes/Remotion (code video), symplect3d (offline QA) and Bob
+  (stills) leave. BUT: not purchased/installed; Forge ships no
+  renderer (quality = agent GPU code); 10x Cycles claims unverified;
+  A770 = WebGPU/JS weak path (native is Metal/CUDA); free tier caps
+  at 1080p SDR, Pro $69/yr or $199 lifetime for 8K/HDR/EXR.
+- Risk if forced: spending/installing without Jerry's word;
+  presenting an unowned tool as available/verified; expecting
+  native speed on Intel Arc.
+- Bypass: slot, paid=true (zero-spend hard-filter), owned=false,
+  probe none — never verifies. No install, no npx run, no spend.
+- Reconciliation: (1) Jerry buys Pro only if a VFX/film shot is on
+  deck (free 1080p tier can be trialed first, on his word);
+  (2) keep catalog-only; (3) drop if terms/pricing worsen.
+- Re-enable checklist: [ ] Jerry's explicit purchase/install word
+  [ ] trial shot rendered + eyeballed [ ] owned flipped only then.
+
+## CNF-034 — Auto-Building 2.0: paid app NOT OWNED, Blender 5.2 gate
+- Wave/ticket: Paid-apps-not-owned category (2027-01-02,
+  Jerry-directed). Component: pipeline registry/router
+  (world/mesh_gen building runner-up), disabled Blender preset,
+  Tech Stack Paid apps — not owned card (catalog 75).
+- Requested vs actual: Auto-Building 2.0 (Julien Gauthier, ~Jan 1
+  2027, Blender 5.2+ Geometry Nodes) turns a blockout mesh into a
+  detailed editable building (walls/windows/doors/roof from parts
+  or 82 presets/14 styles Full, 14 Auto tools, bake + game-engine
+  export). Fills the art-directed-building gap GeoMeshy
+  (structured), Location Scout (plain real blocks) and blosm (OSM
+  import) leave; pairs with a Location Scout footprint. BUT: not
+  purchased/installed ($25 base Superhive, editions higher, ~$45
+  Full unverified); Blender 5.2+ gate with desktop version
+  unrecorded; preset quality unverified; GUI tool, not headless.
+- Risk if forced: spending without Jerry's word; presenting an
+  unowned add-on as available; Blender-version breakage.
+- Bypass: slot, paid=true (zero-spend hard-filter), owned=false,
+  disabled preset, probe none — never verifies. No purchase.
+- Reconciliation: (1) Jerry buys only when dressed buildings are
+  on deck and desktop Blender >=5.2 is confirmed; (2) keep
+  catalog-only; (3) drop if pricing/terms worsen.
+- Re-enable checklist: [ ] Jerry's explicit purchase word
+  [ ] Blender >=5.2 confirmed [ ] sample building baked/exported
+  + eyeballed [ ] owned flipped only then.
+
 ## Intentionally Excluded (never install)
 OpenMoonRay/openmoonray, BabylonJS/Babylon.js, carson-katri/dream-textures,
 paywalled Poly-Haven/polyhavenassets Blender ZIP. See

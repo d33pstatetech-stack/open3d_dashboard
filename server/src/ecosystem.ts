@@ -126,6 +126,9 @@ export const BLENDER_PRESETS = [
   { id: "mpfb2", name: "MPFB2 (MakeHuman parametric human)", repo: "makehumancommunity/mpfb2", disabled: true,
     notes: "Parametric human generator in Blender (age/build/face sliders, skin/eyes/hair/clothes packs, rig + weights + finger bones). GPL code, CC0 assets/output — commercial-clean. Blender 4.2+ extension, CPU-only. Generic slider human, no photo likeness. Not installed/verified; desktop Blender version unrecorded (CNF-029).",
     conflict: "CNF-029" },
+  { id: "auto-building", name: "Auto-Building 2.0 (procedural detailed buildings) — NOT OWNED", repo: "superhivemarket.com/products/auto-building", disabled: true,
+    notes: "Paid Blender 5.2+ Geometry Nodes add-on (Julien Gauthier, $25 base Superhive, editions higher): blockout mesh -> detailed editable building, 82 presets/14 styles (Full), 14 Auto tools, bake + game-engine export. NOT OWNED: not purchased/installed, preset disabled, no spend without Jerry's word (CNF-034).",
+    conflict: "CNF-034" },
 ] as const;
 
 export const SPLAT_EXTS = [".ply", ".spz", ".splat", ".ksplat", ".sog", ".rad"] as const;

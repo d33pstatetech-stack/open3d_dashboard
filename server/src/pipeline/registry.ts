@@ -31,6 +31,10 @@ export interface ToolDecl {
    * per-use charge); `paid` is what a spend_cap_usd of 0 hard-filters,
    * so a zero-spend job can never route to a paid tool by accident. */
   paid?: boolean;
+  /** Explicit ownership record: false = paid app Jerry does NOT own
+   * (cataloged for gap analysis only; never install/spend without
+   * his word). Undefined = not tracked here. */
+  owned?: boolean;
   url?: string;
   /** CONFLICTS.md reference, e.g. "CNF-014". */
   conflict?: string;
@@ -275,6 +279,25 @@ export const TOOL_REGISTRY: ToolDecl[] = [
     when_to_use: "Seeded stylized planet/diorama worlds: geodesic terrain, climate/biome model, oceans/lava, atmosphere scattering, clouds, rings/moons, villages/forests; 13 presets, deterministic seed-in-URL, flight prototype; GLB + settings JSON export, DOM-free generator embeddable in Three.js",
     boundary_cases: "SLOT: license gate (CNF-032) — no LICENSE, do not vendor/embed code into a shipped game without permission. Hosted browser tool, manual export, not wired. Stylized vertex-color look, no PBR/facades. NOT real-location blockout (Location Scout), NOT splat planet (mote), NOT authored SDF scene (sdf-world), NOT closed Pocket Factory",
     status: "slot", paid: false, url: "https://lasseastrup.github.io/Tinyplanet/", conflict: "CNF-032" }),
+  // ---- Paid apps NOT owned (Jerry-directed category, 2027-01-02) ----
+  // Cataloged for gap analysis only: paid=true hard-filters zero-spend
+  // jobs, owned=false records no purchase, nothing installs or spends.
+  T({ id: "greenlight-forge", label: "GreenLight Forge (agent-written native GPU VFX/film shots) — NOT OWNED", phases: ["qa","export"],
+    asset_types: "*", styles: ["realistic","stylized"], host: "desktop",
+    profile: { speed: "fast", quality_ceiling: "hero", interaction: "L2", editability: "full", deterministic: false, cost_usd: 0, gpu: true },
+    contracts: { in: ["shot brief + original product/logo files (coding agent writes Metal/CUDA/WebGPU/JS per shot)"], out: ["SDR video <=1080p free / 8K+HDR+EXR Pro","interactive web scene / browser game","baked FX sprite sheets"] },
+    license: "Custom GreenLight Forge License 1.0 (wpsoul/greenlight-forge, Dec 21 2026); output yours incl. commercial; free 1080p SDR no watermark, Pro $69/yr or $199 lifetime for >1080p/8K/10-bit HDR/EXR passes",
+    when_to_use: "USE WHEN: agent-native simulation/VFX or film shots (smoke, liquid, glass, explosions) with takes/versions and segment re-rendering (change one element, only affected frames redraw), or baking game FX sprite sheets. Gap it fills: fframes/Remotion are code-rendered video, symplect3d is offline QA, Bob renders stills — nothing in the roster does agent-written native sim shots with takes + incremental re-render",
+    boundary_cases: "NOT OWNED (owned=false, CNF-033): not purchased, not installed (npx greenlight-forge, Node+FFmpeg), no spend without Jerry's word; zero-spend jobs hard-filter it. NOT for game assets/mesh generation. Forge ships NO renderer — the agent writes simulation/lighting/renderer per shot, quality = agent's GPU code; 10x Cycles / 20x Houdini claims unverified (no scene/samples/hardware published). A770 is the weak path: native = Metal (Mac) or CUDA (NVIDIA), Intel gets WebGPU/JS only. NOT >1080p/HDR/EXR on free tier",
+    status: "slot", paid: true, owned: false, url: "https://github.com/wpsoul/greenlight-forge", conflict: "CNF-033" }),
+  T({ id: "auto-building", label: "Auto-Building 2.0 (procedural detailed buildings, Blender) — NOT OWNED", phases: ["world","mesh_gen"],
+    asset_types: ["building","environment","world"], styles: ["stylized","realistic"], host: "desktop",
+    profile: { speed: "fast", quality_ceiling: "standard", interaction: "L2", editability: "full", deterministic: true, cost_usd: 0, gpu: false },
+    contracts: { in: ["simple blockout mesh / footprint + parts collections or presets (Blender 5.2+ GUI)"], out: ["detailed editable building .blend","baked game-engine export"] },
+    license: "Paid Blender add-on (Julien Gauthier, Superhive; $25 base, editions higher, ~$45 Full per promo — unverified); Geometry Nodes, requires Blender 5.2+; docs auto-building.readthedocs.io",
+    when_to_use: "USE WHEN: art-directed detailed buildings from a blockout mesh — walls/windows/doors/trims/roofs procedurally placed from own parts or 82 presets/14 styles (Full), 14 standalone Auto tools (Auto-Roof/Trim/Pipe...), bake + game-engine export. Gap it fills: GeoMeshy is structured/scripted, Location Scout gives plain real blocks, blosm imports OSM — none dresses a blockout into a detailed editable building; pairs with a Location Scout footprint",
+    boundary_cases: "NOT OWNED (owned=false, CNF-034): not purchased, not installed, disabled Blender preset, no spend without Jerry's word; zero-spend jobs hard-filter it. NOT for characters/props. NOT Blender <5.2 (desktop version unrecorded, same gate family as Tambora 5.3). Preset quality unverified here; GUI artist tool, not a headless pipeline stage yet",
+    status: "slot", paid: true, owned: false, url: "https://superhivemarket.com/products/auto-building", conflict: "CNF-034" }),
 ];
 
 export interface JobConstraints {
@@ -345,6 +368,10 @@ function domainBoost(tool: ToolDecl, phase: Phase, c: JobConstraints): { boost: 
         ? { boost: 50, why: "editable clean-topology rigged human base niche (slot, CNF-029)" }
         : { boost: 40, why: "parametric rigged human base niche (slot runner-up to TRELLIS.2 hero, CNF-029)" };
     if (structured && tool.id === "geomeshy") return { boost: 50, why: "structured procedural niche" };
+    // Auto-Building: paid-not-owned slot runner-up for buildings only;
+    // zero-spend jobs hard-filter it before scoring matters (CNF-034).
+    if (c.asset_type === "building" && tool.id === "auto-building")
+      return { boost: 40, why: "art-directed detailed building from blockout niche (paid slot, NOT OWNED, CNF-034)" };
     if (c.editability === "full" && tool.profile.editability === "full") return { boost: 20, why: "editable source required" };
   }
   // Real place requested: Location Scout (OSM blockout slot) is the pick

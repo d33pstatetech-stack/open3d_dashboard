@@ -23,6 +23,7 @@ function StatusPill({ item }: { item: TechStackItem }) {
     <span className={`chip ${pillClass(item.status.pill)}`}>{item.status.label}</span>
     {item.status.conflict && <span className="chip border-warn/50 text-warn">{item.status.conflict}</span>}
     {item.status.paid && <span className="chip">Paid</span>}
+    {item.status.owned === false && <span className="chip border-warn/50 text-warn">Not owned</span>}
   </span>;
 }
 

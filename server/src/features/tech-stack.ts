@@ -231,6 +231,7 @@ export async function buildTechStack(deps: TechStackDeps) {
       license: ai?.license_warning ?? tool?.license ?? entry.license,
       conflict: tool?.conflict ?? preset?.conflict ?? entry.conflict,
       paid: tool?.paid ?? entry.paid,
+      owned: tool?.owned ?? entry.owned ?? null,
       url: tool?.url ?? entry.url,
     };
   });
@@ -285,7 +286,7 @@ export async function buildTechStack(deps: TechStackDeps) {
       status: { pill: pill.pill, label: pill.label,
         detail: result.detailOverride ?? entry.statusLabel,
         conflict: result.conflictOverride !== undefined ? result.conflictOverride : m.conflict,
-        paid: m.paid },
+        paid: m.paid, owned: m.owned },
       installed: { verified, evidence, missing },
       license: m.license, url: m.url, bullets: entry.bullets,
       skills: entry.skills.map((s) => ({ ...s, present: skillIds.has(s.id) })),

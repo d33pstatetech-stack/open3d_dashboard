@@ -358,6 +358,34 @@ describe("slot honesty + paid filter (review fixes)", () => {
     expect(pinned.status).toBe("slot");
     expect(pinned.warnings.join(" ")).toContain("CNF-032");
   });
+  it("paid-not-owned slots hard-filter at zero spend, owned=false (CNF-033/034)", () => {
+    for (const [id, conflict] of [["greenlight-forge", "CNF-033"], ["auto-building", "CNF-034"]] as const) {
+      const decl = TOOL_REGISTRY.find(t => t.id === id);
+      expect(decl?.status, id).toBe("slot");
+      expect(decl?.paid, id).toBe(true);
+      expect(decl?.owned, id).toBe(false);
+      expect(decl?.conflict, id).toBe(conflict);
+      expect(decl?.when_to_use, id).toContain("Gap it fills");
+      expect(decl?.boundary_cases, id).toContain("NOT OWNED");
+    }
+    expect(TOOL_REGISTRY.find(t => t.id === "greenlight-forge")?.phases).toEqual(["qa", "export"]);
+    // Zero spend: Forge ineligible in qa; Auto-Building ineligible for buildings.
+    const qa = routePhase("qa", { asset_type: "world", interaction: "gates", spend_cap_usd: 0 });
+    expect(qa.candidates.find(c => c.tool_id === "greenlight-forge")?.eligible).toBe(false);
+    expect(qa.candidates.find(c => c.tool_id === "greenlight-forge")?.reason).toContain("paid tool excluded");
+    const mesh = routePhase("mesh_gen", { asset_type: "building", interaction: "gates", spend_cap_usd: 0 });
+    expect(mesh.tool_id).toBe("geomeshy");
+    expect(mesh.candidates.find(c => c.tool_id === "auto-building")?.eligible).toBe(false);
+    // Spend allowed: Auto-Building is the building runner-up below GeoMeshy.
+    const paidMesh = routePhase("mesh_gen", { asset_type: "building", interaction: "gates" });
+    expect(paidMesh.tool_id).toBe("geomeshy");
+    expect(paidMesh.runner_up).toBe("auto-building");
+    expect(paidMesh.candidates.find(c => c.tool_id === "auto-building")?.reason).toContain("NOT OWNED");
+    // Pin honored with slot + conflict warning, never silent.
+    const pinned = routePhase("export", { asset_type: "world", interaction: "gates" }, "greenlight-forge");
+    expect(pinned.tool_id).toBe("greenlight-forge");
+    expect(pinned.warnings.join(" ")).toContain("CNF-033");
+  });
   it("slot tools carry conflict refs; registry ids unique; bm25 carries status", () => {
     for (const id of ["libfive-fidget", "isoform", "womp", "unbound-loop", "shadertoy-iq"])
       expect(TOOL_REGISTRY.find(t => t.id === id)?.conflict, id).toMatch(/^CNF-\d+$/);

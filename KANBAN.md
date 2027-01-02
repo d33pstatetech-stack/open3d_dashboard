@@ -1486,3 +1486,19 @@ all-rights-reserved license gate + hosted/manual-export Deferred /
 Needs Review, CNF-032).
 Excluded forever list unchanged (OpenMoonRay, Babylon.js,
 dream-textures, paywalled Poly Haven ZIP).
+
+## Paid apps — not owned (feat/ecosystem-integrations, 2027-01-02)
+
+PAID-001 new Tech Stack category "Paid apps — not owned" (7th
+category, catalog 73 -> 75 tools) at Jerry's word, for paid apps he
+has not got, each card carrying description / gap filled / when to
+use / what not to use it for / price-terms / owned=false:
+GreenLight Forge (agent-written native GPU VFX/film shots, takes +
+segment re-render; qa/export slot, CNF-033) and Auto-Building 2.0
+(Blender 5.2+ procedural detailed buildings; world/mesh_gen
+building runner-up below GeoMeshy + disabled Blender preset,
+CNF-034). Both paid=true (zero-spend hard-filter), owned=false in
+registry + catalog + payload, "Not owned" chip in UI, probe none —
+never green-check. No purchase, install or spend.
+Excluded forever list unchanged (OpenMoonRay, Babylon.js,
+dream-textures, paywalled Poly Haven ZIP).

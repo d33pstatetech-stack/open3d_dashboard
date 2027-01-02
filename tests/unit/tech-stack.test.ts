@@ -10,10 +10,12 @@ import { buildTechStack, type TechStackDeps } from "../../server/src/features/te
 const EXCLUDED = /openmoonray|babylon|dream-textures|polyhavenassets/i;
 
 describe("tech-stack catalog integrity", () => {
-  it("73 tools, 6 categories, unique ids, keyword/bullet bounds, https urls", () => {
-    expect(TECH_STACK_CATALOG).toHaveLength(73);
-    expect(TECH_STACK_CATEGORIES.length).toBeLessThanOrEqual(6);
-    expect(new Set(TECH_STACK_CATALOG.map((e) => e.id)).size).toBe(73);
+  it("75 tools, 7 categories, unique ids, keyword/bullet bounds, https urls", () => {
+    expect(TECH_STACK_CATALOG).toHaveLength(75);
+    expect(TECH_STACK_CATEGORIES).toHaveLength(7);
+    expect(TECH_STACK_CATEGORIES.map((c) => c.id)).toContain("paid-not-owned");
+    expect(new Set(TECH_STACK_CATALOG.map((e) => e.id)).size).toBe(75);
+    expect(TECH_STACK_CATALOG.filter((e) => e.category === "paid-not-owned")).toHaveLength(2);
     expect(TECH_STACK_CATALOG.filter((e) => e.category === "generate")).toHaveLength(14);
     expect(TECH_STACK_CATALOG.filter((e) => e.category === "world-terrain")).toHaveLength(18);
     expect(TECH_STACK_CATALOG.filter((e) => e.category === "view-render")).toHaveLength(9);
@@ -71,8 +73,8 @@ const item = async (deps: TechStackDeps, id: string) =>
 describe("tech-stack green-check honesty (injected probes)", () => {
   it("dedups: one item per tool, sources merged", async () => {
     const payload = await buildTechStack(baseDeps());
-    expect(payload.items).toHaveLength(73);
-    expect(new Set(payload.items.map((i) => i.id)).size).toBe(73);
+    expect(payload.items).toHaveLength(75);
+    expect(new Set(payload.items.map((i) => i.id)).size).toBe(75);
     const symplect = payload.items.find((i) => i.id === "symplect3d");
     expect(symplect?.sources).toEqual(expect.arrayContaining(
       ["catalog", "pipeline-registry", "ecosystem-registry", "actions"]));
@@ -328,6 +330,28 @@ describe("tech-stack green-check honesty (injected probes)", () => {
       ["mote", "sdf-world", "pocket-factory", "location-scout"]);
     expect(planet?.sources).toEqual(expect.arrayContaining(
       ["catalog", "pipeline-registry"]));
+  });
+  it("Paid-not-owned category: both cards honest, never verify (CNF-033/034)", async () => {
+    for (const [id, conflict] of [["greenlight-forge", "CNF-033"], ["auto-building", "CNF-034"]] as const) {
+      const card = await item(baseDeps(), id);
+      expect(card?.category, id).toBe("paid-not-owned");
+      expect(card?.installed.verified, id).toBe(false);
+      expect(card?.status.conflict, id).toBe(conflict);
+      expect(card?.status.paid, id).toBe(true);
+      expect(card?.status.owned, id).toBe(false);
+      expect(card?.bullets.join(" "), id).toContain("GAP IT FILLS");
+      expect(card?.bullets.join(" "), id).toContain("USE WHEN");
+      expect(card?.bullets.join(" "), id).toContain("NOT FOR");
+      expect(card?.bullets.join(" "), id).toContain("OWNED: NO");
+      expect(card?.sources, id).toEqual(expect.arrayContaining(["catalog", "pipeline-registry"]));
+    }
+    const forge = await item(baseDeps(), "greenlight-forge");
+    expect(forge?.status.pill).toBe("slot");
+    expect(forge?.similar).toEqual(["symplect3d", "tambora", "bob"]);
+    const auto = await item(baseDeps(), "auto-building");
+    expect(auto?.status.pill).toBe("disabled"); // disabled Blender preset wins over slot
+    expect(auto?.similar).toEqual(["geomeshy", "location-scout", "blosm"]);
+    expect(auto?.sources).toContain("blender-presets");
   });
   it("Atlas never green-checks: key presence is configured only (CNF-027)", async () => {
     // No key: slot/disabled, not verified, missing names the key slot.

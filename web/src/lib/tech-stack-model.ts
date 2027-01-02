@@ -1,7 +1,7 @@
 /** Pure helpers for the Tech Stack tab (unit-tested, no React/fetch). */
 export interface TechStackItem {
   id: string; name: string; category: string; keywords: string[];
-  status: { pill: string; label: string; detail: string; conflict: string | null; paid: boolean };
+  status: { pill: string; label: string; detail: string; conflict: string | null; paid: boolean; owned: boolean | null };
   installed: { verified: boolean; evidence: string[]; missing: string[] };
   license: string; url: string | null; bullets: string[];
   skills: Array<{ id: string; label: string; present: boolean }>;

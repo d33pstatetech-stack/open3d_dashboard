@@ -6,7 +6,7 @@ import {
 
 const item = (id: string, category: string, verified = false): TechStackItem => ({
   id, name: id, category, keywords: ['kw'],
-  status: { pill: 'slot', label: 'Slot', detail: '', conflict: null, paid: false },
+  status: { pill: 'slot', label: 'Slot', detail: '', conflict: null, paid: false, owned: null },
   installed: { verified, evidence: [], missing: [] },
   license: 'MIT', url: null, bullets: [],
   skills: [], integrates_with: [], mcp_servers: [], similar: [], sources: ['catalog'],

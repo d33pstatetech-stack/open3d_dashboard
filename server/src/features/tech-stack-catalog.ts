@@ -1,5 +1,6 @@
 /**
- * Curated Tech Stack catalog (73 tools, 6 categories).
+ * Curated Tech Stack catalog (75 tools, 7 categories; 7th is
+ * Paid apps — not owned, Jerry-directed 2027-01-02).
  *
  * Curated metadata only: category, keywords, bullets, relations,
  * depends_on and probe specs. Live fields (license warnings, status,
@@ -35,7 +36,7 @@ export type TechStackProbe =
 export interface TechStackCatalogEntry {
   id: string; name: string; category: string;
   keywords: string[]; bullets: string[]; license: string;
-  url: string | null; paid: boolean; conflict: string | null;
+  url: string | null; paid: boolean; owned?: boolean; conflict: string | null;
   statusKind: TechStackStatusKind; statusLabel: string; surfaces: string[];
   skills: Array<{ id: string; label: string }>;
   integratesWith: string[];
@@ -74,6 +75,11 @@ export const TECH_STACK_CATEGORIES = [
     "id": "agents-mcp-services",
     "label": "Agents, MCP & Services",
     "description": "Agent skills, MCP servers, remote GPU and decision services."
+  },
+  {
+    "id": "paid-not-owned",
+    "label": "Paid apps \u2014 not owned",
+    "description": "Paid tools Jerry has NOT bought: cataloged for gap analysis only (what they fill, when to use, what not to use them for). Nothing here installs or spends without his word."
   }
 ] as const;
 
@@ -3715,5 +3721,109 @@ export const TECH_STACK_CATALOG: TechStackCatalogEntry[] = [
       ]
     },
     "installedEvidence": "none \u2014 adapter interface + export preview only; no opencode binary detection"
+  },
+  {
+    "id": "greenlight-forge",
+    "name": "GreenLight Forge",
+    "category": "paid-not-owned",
+    "keywords": [
+      "agent-written GPU VFX",
+      "simulation film shots",
+      "takes segment re-render",
+      "FX sprite bake"
+    ],
+    "bullets": [
+      "WHAT: wpsoul/greenlight-forge (Dec 21, 2026) \u2014 \u201cnot generated, compiled\u201d: your coding agent writes native GPU code (Metal/CUDA/WebGPU/JS) for each shot's simulation, lighting and renderer; Forge supplies editor, timeline, cameras, agent-built controls, takes/versions and frame cache. Scenes become films, interactive web pages or browser games; FX bake to sprite sheets. Install would be npx greenlight-forge (Node + FFmpeg) \u2014 not installed.",
+      "GAP IT FILLS: agent-native simulation/VFX shots with takes + incremental segment re-rendering (change one element, only affected frames redraw). fframes/Remotion are code-rendered video, symplect3d is offline QA, Bob renders stills \u2014 nothing in the roster does this.",
+      "USE WHEN: a VFX/film shot needs real simulated smoke, liquid, glass or explosions under art direction, multiple takes of one scene, or game FX baked to sprite sheets.",
+      "NOT FOR: game assets or mesh generation; native-speed work on the A770 (native = Metal/CUDA, Intel gets WebGPU/JS only); >1080p, HDR or EXR passes on the free tier. Forge ships NO renderer \u2014 quality is the agent's GPU code, and the 10x Cycles / 20x Houdini claims are unverified.",
+      "PRICE/TERMS: free tier is real (editing, previews, watermark-free SDR export to Full HD); Pro $69/yr or $199 lifetime gates >1080p/8K, 10-bit HDR, EXR passes. Custom license; output is yours including commercial. Agent/cloud costs are yours.",
+      "OWNED: NO \u2014 not purchased, not installed, no spend authorized (CNF-033). Paid slot: zero-spend jobs hard-filter it; router qa/export only, always with the slot warning."
+    ],
+    "license": "Custom GreenLight Forge License 1.0; output yours incl. commercial; free <=1080p SDR, Pro $69/yr or $199 lifetime (CNF-033)",
+    "url": "https://github.com/wpsoul/greenlight-forge",
+    "paid": true,
+    "owned": false,
+    "conflict": "CNF-033",
+    "statusKind": "slot",
+    "statusLabel": "slot (paid app, NOT OWNED \u2014 not purchased/installed, CNF-033)",
+    "surfaces": [
+      "Pipeline registry/router"
+    ],
+    "skills": [
+      {
+        "id": "asset_pipeline",
+        "label": "asset_pipeline"
+      }
+    ],
+    "integratesWith": [
+      "threejs",
+      "symplect3d"
+    ],
+    "mcpServers": [],
+    "similar": [
+      "symplect3d",
+      "tambora",
+      "bob"
+    ],
+    "dependsOn": [],
+    "probe": {
+      "kind": "none",
+      "label": "paid app not owned; not installed, no probe (CNF-033)"
+    },
+    "installedEvidence": "none \u2014 NOT OWNED: cataloged for gap analysis only, never green-checks"
+  },
+  {
+    "id": "auto-building",
+    "name": "Auto-Building 2.0",
+    "category": "paid-not-owned",
+    "keywords": [
+      "procedural detailed buildings",
+      "Blender Geometry Nodes",
+      "blockout to building",
+      "game-engine bake export"
+    ],
+    "bullets": [
+      "WHAT: Auto-Building 2.0 by Julien Gauthier (released ~Jan 1, 2027), Blender 5.2+ Geometry Nodes add-on: simple mesh in, detailed building out \u2014 walls, windows, doors, trims and roofs procedurally placed from your parts/collections or presets, always editable. 82 preset buildings / 14 styles (Full), 14 standalone Auto tools (Auto-Roof, Auto-Trim, Auto-Pipe...), baking + export to game engines. Docs: auto-building.readthedocs.io.",
+      "GAP IT FILLS: art-directed detailed buildings from a blockout mesh. GeoMeshy is structured/scripted procedural, Location Scout gives plain real blocks, blosm imports OSM \u2014 none dresses a blockout into a finished editable building.",
+      "USE WHEN: a level needs dressed buildings fast, especially paired with a Location Scout real footprint: real block in, detailed building out, then bake/export for the engine.",
+      "NOT FOR: characters or props; Blender below 5.2 (desktop version unrecorded \u2014 same gate family as Tambora's 5.3); headless pipeline runs (GUI artist tool, not wired as a stage). Preset quality unverified here.",
+      "PRICE/TERMS: $25 base on Superhive, editions above that (~$45 Full per promo reels, unverified); upgrade pays only the difference. Paid add-on \u2014 purchase is Jerry's call, cataloging costs nothing.",
+      "OWNED: NO \u2014 not purchased, not installed, disabled Blender preset, no spend authorized (CNF-034). Paid slot: zero-spend jobs hard-filter it; building mesh_gen runner-up below GeoMeshy, always with the slot warning."
+    ],
+    "license": "Paid Blender add-on (Superhive $25 base, editions higher); Blender 5.2+ (CNF-034)",
+    "url": "https://superhivemarket.com/products/auto-building",
+    "paid": true,
+    "owned": false,
+    "conflict": "CNF-034",
+    "statusKind": "slot",
+    "statusLabel": "slot (paid app, NOT OWNED \u2014 not purchased/installed, CNF-034)",
+    "surfaces": [
+      "Pipeline registry/router",
+      "Blender presets (disabled)"
+    ],
+    "skills": [
+      {
+        "id": "asset_pipeline",
+        "label": "asset_pipeline"
+      }
+    ],
+    "integratesWith": [
+      "blender",
+      "location-scout",
+      "geomeshy"
+    ],
+    "mcpServers": [],
+    "similar": [
+      "geomeshy",
+      "location-scout",
+      "blosm"
+    ],
+    "dependsOn": [],
+    "probe": {
+      "kind": "none",
+      "label": "paid app not owned; not installed, disabled preset only (CNF-034)"
+    },
+    "installedEvidence": "none \u2014 NOT OWNED: cataloged for gap analysis only, never green-checks"
   }
 ];
